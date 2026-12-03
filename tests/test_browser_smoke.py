@@ -336,6 +336,25 @@ def test_controls_answer_on_press_and_a_confirmation_never_takes_a_click(site):
         context.close()
 
 
+def test_a_date_picker_offers_no_day_past_the_inputs_max(site):
+    """The picker replaces the native input, so it must carry max over itself (#252)."""
+    context, page, problems, base = _signed_in(site, WIDTHS["desktop"])
+    try:
+        page.goto(f"{base}/bloodwork/all?marker=1")
+        picker = page.locator('input.flatpickr-input[name="date"]').first
+        picker.wait_for(state="attached")
+        today = page.evaluate("new Date().toLocaleDateString('sv')")
+        offered = picker.evaluate(
+            "(el, day) => { const next = new Date(day + 'T00:00'); next.setDate(next.getDate() + 1);"
+            " return [el.max, el._flatpickr.isEnabled(day), el._flatpickr.isEnabled(next)]; }",
+            today,
+        )
+        assert offered == [today, True, False]
+        assert not problems, problems
+    finally:
+        context.close()
+
+
 def test_the_daily_count_follows_only_the_routines_it_lists(site):
     context, page, _problems, base = _signed_in(site, WIDTHS["desktop"])
     try:
