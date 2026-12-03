@@ -14,21 +14,6 @@ def _rows(*scores):
     return [{"readiness_score": s} for s in scores]
 
 
-@pytest.mark.to_delete(issue=260)
-def test_no_baseline_without_history():
-    result = readiness_baseline([], 80)
-    assert result["baseline"] is None
-    assert result["status"] == ""
-    assert result["days"] == 0
-
-
-@pytest.mark.to_delete(issue=260)
-def test_no_baseline_without_today():
-    result = readiness_baseline(_rows(70, 72, 74), None)
-    assert result["today"] is None
-    assert result["status"] == ""
-
-
 def test_steady_inside_the_tolerance():
     result = readiness_baseline(_rows(70, 72, 71), 72)
     assert result["baseline"] == 71
@@ -47,6 +32,55 @@ def test_baseline_uses_at_most_the_window_and_skips_gaps():
     result = readiness_baseline(rows, 80)
     assert result["days"] == BASELINE_DAYS, "a missing day must not shrink or pad the window"
     assert result["baseline"] == 80
+
+
+@pytest.fixture
+def only_these_oura_days():
+    """Replace every stored oura_daily row with the given readiness scores, by days ago."""
+    import sqlite3
+    from datetime import date, timedelta
+
+    from conftest import user_db_path
+
+    conn = sqlite3.connect(user_db_path())
+    saved = conn.execute("SELECT * FROM oura_daily").fetchall()
+
+    def store(scores_by_days_ago: dict[int, int]):
+        conn.execute("DELETE FROM oura_daily")
+        conn.executemany(
+            "INSERT INTO oura_daily (date, readiness_score) VALUES (?, ?)",
+            [((date.today() - timedelta(days=ago)).isoformat(), score) for ago, score in scores_by_days_ago.items()],
+        )
+        conn.commit()
+
+    try:
+        yield store
+    finally:
+        conn.execute("DELETE FROM oura_daily")
+        if saved:
+            conn.executemany(f"INSERT INTO oura_daily VALUES ({','.join('?' * len(saved[0]))})", saved)
+        conn.commit()
+        conn.close()
+
+
+def test_page_says_a_first_reading_has_no_baseline_yet(auth_client, only_these_oura_days):
+    only_these_oura_days({0: 81})
+
+    response = auth_client.get("/oura")
+
+    assert response.status_code == 200
+    assert 'id="readiness-baseline"' in response.text
+    assert "Not enough history yet for a baseline." in response.text
+    assert "versus baseline" not in response.text
+
+
+def test_page_without_todays_reading_shows_no_baseline(auth_client, only_these_oura_days):
+    only_these_oura_days({ago: 70 for ago in range(1, BASELINE_DAYS + 1)})
+
+    response = auth_client.get("/oura")
+
+    assert response.status_code == 200
+    assert 'id="readiness-baseline"' not in response.text
 
 
 def test_page_orders_the_baseline_above_the_charts(auth_client):
