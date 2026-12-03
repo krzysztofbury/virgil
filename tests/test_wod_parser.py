@@ -803,3 +803,63 @@ def test_every_expected_answer_in_the_eval_cases_passes_the_controls(tmp_path, m
 
     assert len(cases) >= 30
     assert asyncio.run(scenario()) == []
+
+
+def _parse_seeded(tmp_path, monkeypatch, note, entries):
+    """Against the library every account starts with, aliases included."""
+    from app.migrations.runner import run_migrations
+
+    _stub_llm(monkeypatch, {"entries": entries, "unmatched": []})
+
+    async def scenario():
+        db = await aiosqlite.connect(tmp_path / "seeded.db")
+        db.row_factory = aiosqlite.Row
+        try:
+            await run_migrations(db)
+            return await wod_parser.parse_wod(db, note)
+        finally:
+            await db.close()
+
+    return asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("note", "guesses", "kept"),
+    [
+        ("3 rows of 10 burpees", ["Row", "Burpee"], ["Burpee"]),
+        ("bench press 5x5 @70", ["Overhead Press", "Bench Press"], ["Bench Press"]),
+        ("bent-over row 3x10", ["Row", "Bent-over Row"], ["Bent-over Row"]),
+        ("power clean 3x2", ["Clean", "Power Clean"], ["Power Clean"]),
+        ("ring dips 8", ["Dip (chairs/bars)", "Ring Dip"], ["Ring Dip"]),
+    ],
+)
+def test_a_movement_written_only_inside_a_longer_one_is_refused(tmp_path, monkeypatch, note, guesses, kept):
+    """The longest listed movement owns the words it covers (#250)."""
+    result = _parse_seeded(tmp_path, monkeypatch, note, [_entry(name) for name in guesses])
+    assert [e.movement for e in result.entries] == kept
+
+
+@pytest.mark.parametrize(
+    ("note", "movement"),
+    [
+        ("pull-ups 3x8", "Pull-up"),
+        ("rowing 500m", "Row"),
+        ("row erg 500m", "Row"),
+        ("5 back squats", "Back Squat"),
+        ("press 5x5", "Overhead Press"),
+        ("bent-over rows 3x10", "Bent-over Row"),
+        ("5 rounds of burpees", "Burpee"),
+    ],
+)
+def test_a_movement_written_on_its_own_still_matches_the_seeded_library(tmp_path, monkeypatch, note, movement):
+    result = _parse_seeded(tmp_path, monkeypatch, note, [_entry(movement)])
+    assert [e.movement for e in result.entries] == [movement]
+    assert result.unmatched == []
+
+
+def test_rows_counted_as_sets_are_not_the_row_erg():
+    note = wod_parser._words("3 rows of 10 burpees")
+    assert wod_parser._occurrences("Row", note) == []
+    assert wod_parser._occurrences("rows", note) == [(2, 6)], "an alias spelled rows would still say so"
+    assert wod_parser._occurrences("Bent-over Row", wod_parser._words("bent-over rows")) == [(0, 14)]
+    assert wod_parser._occurrences("Row", wod_parser._words("rowing 500m")) == [(0, 6)]

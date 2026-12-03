@@ -76,6 +76,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- The WOD note check credits each written phrase to the longest listed
+  movement it names, so "bench press" no longer also accepts Overhead Press
+  (alias "press"), and "bent-over row", "power clean" and "ring dips" no longer
+  accept Row, Clean or Dip as well. "3 rows of 10 burpees" no longer accepts
+  Row: a set-counting "rows" matches only an alias spelled that way (#250).
 - Restoring a JSON export no longer refuses an account whose tables got a
   column by `ALTER TABLE`, so their columns sit in another order than in a
   freshly migrated copy. The check before the swap compares which columns each

@@ -98,26 +98,17 @@ def test_a_truncated_answer_is_repaired_and_still_scored(client, tmp_path):
 
 
 def test_a_mapped_unknown_movement_shows_as_hallucinated(client, tmp_path):
-    """The parser refuses a movement the note never writes (#187), but a mapped
-    name still gets through when the note writes the movement inside another
-    one: "hang snatch" writes Snatch. The harness must count that."""
+    """The parser refuses a movement the note never writes (#187, #250), but a
+    mapped name still gets through when its numbers go to a movement the note
+    does write: "sled push 4 x 20m" read into Hang Snatch. The harness must
+    count that."""
 
     def map_sled(case, text):
         if case["id"] != "en-sled-oov":
             return text
         payload = json.loads(text)
         payload["unmatched"] = []
-        payload["entries"].append(
-            {
-                "movement": "Snatch",
-                "set_number": 1,
-                "reps": None,
-                "weight": None,
-                "duration": None,
-                "equipment": None,
-                "note": "",
-            }
-        )
+        payload["entries"][0]["reps"] = 4
         return json.dumps(payload)
 
     (result,), _cut, _spent, _skipped = _run(tmp_path, _provider(map_sled))

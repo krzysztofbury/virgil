@@ -57,7 +57,7 @@ def _cindy_entries() -> list[dict]:
         {"movement": "Row", "set_number": 1, "reps": None, "weight": None, "duration": 180.0, "note": "warmup"},
     ]
     entries += [
-        {"movement": "Snatch", "set_number": n, "reps": 2, "weight": 30.0, "duration": None, "note": "high hang"}
+        {"movement": "Hang Snatch", "set_number": n, "reps": 2, "weight": 30.0, "duration": None, "note": "high"}
         for n in range(1, 7)
     ]
     for rnd in range(1, 8):
@@ -80,7 +80,7 @@ def _stub_raw(monkeypatch, raw: str):
         # The prompt must actually offer the movements this payload names,
         # otherwise the assertions below would pass against a stub that has
         # drifted from the real vocabulary.
-        for name in ("Air Squat", "Row", "Snatch", "Push-up", "Pull-up"):
+        for name in ("Air Squat", "Row", "Hang Snatch", "Push-up", "Pull-up"):
             assert f"- {name}" in system_prompt, f"{name} missing from the parser's vocabulary"
         return raw
 
