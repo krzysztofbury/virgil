@@ -293,7 +293,6 @@
     "tests/test_schema_fixes.py": 1,
     "tests/test_settings_library.py": 2,
     "tests/test_training_page.py": 3,
-    "tests/test_training_schedule.py": 9,
     "tests/test_wod_capture.py": 1,
     "tests/test_wod_eval_scoring.py": 1,
     "tests/test_wod_parser.py": 6,
