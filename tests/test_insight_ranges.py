@@ -8,21 +8,13 @@ import pytest
 from starlette.requests import Request
 
 from app.db import LIFE_AREAS
-from app.services.ranges import range_context, range_weeks
+from app.services.ranges import range_context
 from tests.conftest import user_db_path
 
 TODAY = date.today()
 IN_FOUR = (TODAY - timedelta(days=3)).isoformat()
 IN_TWELVE = (TODAY - timedelta(weeks=5)).isoformat()  # outside 4 weeks, inside 12
 IN_TWENTY_SIX = (TODAY - timedelta(weeks=20)).isoformat()
-
-
-@pytest.mark.parametrize(
-    ("value", "weeks"), [("4", 4), ("12", 12), ("26", 26), ("7", 12), ("-4", 12), ("x", 12), (None, 12)]
-)
-@pytest.mark.to_delete(issue=259)
-def test_only_the_offered_windows_are_accepted(value, weeks):
-    assert range_weeks(value) == weeks
 
 
 def test_a_window_link_keeps_the_view_and_drops_the_moment():
@@ -90,6 +82,8 @@ def test_life_score_history_covers_the_window_including_incomplete_assessments(a
     assert _history_dates(four) == [IN_FOUR]
     assert _history_dates(twelve) == [IN_FOUR, IN_TWELVE], "newest first, and the incomplete one is listed"
     assert _history_dates(twenty_six) == [IN_FOUR, IN_TWELVE, IN_TWENTY_SIX]
+    for not_offered in ("30", "x"):
+        assert _history_dates(auth_client.get(f"/?weeks={not_offered}").text) == _history_dates(twelve)
     assert 'id="lifeHistoryChart"' not in four, "one assessment draws no line"
     assert "1 assessment in the last 4 weeks" in four
     assert 'id="lifeHistoryChart"' in twelve

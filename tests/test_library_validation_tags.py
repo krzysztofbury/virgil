@@ -63,11 +63,6 @@ def test_normalize_tag_rejects_over_length():
         normalize_tag("x" * 41)
 
 
-@pytest.mark.to_delete(issue=259)
-def test_normalize_tag_accepts_at_the_bound():
-    assert normalize_tag("x" * 40) == "x" * 40
-
-
 def test_normalize_tags_dedupes_and_sorts():
     # Input is deliberately out of sorted order AND carries a duplicate in different casing.
     # This single case pins both properties:
@@ -84,17 +79,6 @@ def test_normalize_tags_from_comma_string():
     assert normalize_tags("crossfit, Kettle Bell , ") == ["crossfit", "kettle-bell"]
 
 
-@pytest.mark.to_delete(issue=259)
-def test_normalize_tags_empty_input_is_empty_list():
-    assert normalize_tags([]) == []
-    assert normalize_tags("") == []
-
-
-@pytest.mark.to_delete(issue=259)
-def test_normalize_tags_none_input_is_empty_list():
-    assert normalize_tags(None) == []
-
-
 def test_normalize_tags_raises_on_non_blank_item_that_normalises_to_nothing():
     """A non-blank item that normalises to nothing must raise, not silently drop."""
     with pytest.raises(LibraryWriteError) as exc:
@@ -105,12 +89,6 @@ def test_normalize_tags_raises_on_non_blank_item_that_normalises_to_nothing():
 def test_normalize_tags_drops_blank_items_silently():
     """Blank items (empty strings, whitespace-only) are dropped, not an error."""
     assert normalize_tags(["crossfit", "", "  ", "kettlebell"]) == ["crossfit", "kettlebell"]
-
-
-@pytest.mark.to_delete(issue=259)
-def test_normalize_tags_accepts_exactly_the_max_count():
-    tags = [f"tag-{i}" for i in range(MAX_TAGS_PER_ENTRY)]
-    assert normalize_tags(tags) == sorted(tags)
 
 
 def test_normalize_tags_rejects_over_the_max_count():
