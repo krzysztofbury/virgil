@@ -11,7 +11,6 @@ import asyncio
 import importlib
 
 import aiosqlite
-import pytest
 
 from app.services.wod_parser import canonical_movements
 
@@ -137,22 +136,6 @@ def test_rerunning_does_not_duplicate_or_overwrite(tmp_path):
             assert rows[0]["section"] == "Cardio", "the user's own row must not be overwritten"
             assert rows[0]["metric"] == "time"
             assert rows[0]["display_order"] == 5
-        finally:
-            await db.close()
-
-    asyncio.run(run())
-
-
-@pytest.mark.to_delete(issue=262)
-def test_missing_exercise_library_is_tolerated(tmp_path):
-    """A database predating 009 has no vocabulary to extend; the migration must
-    return quietly rather than raise and block every later migration."""
-
-    async def run():
-        db = await aiosqlite.connect(tmp_path / "bare.db")
-        db.row_factory = aiosqlite.Row
-        try:
-            await m021.up(db)
         finally:
             await db.close()
 

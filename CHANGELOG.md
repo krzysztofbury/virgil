@@ -81,6 +81,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (alias "press"), and "bent-over row", "power clean" and "ring dips" no longer
   accept Row, Clean or Dip as well. "3 rows of 10 burpees" no longer accepts
   Row: a set-counting "rows" matches only an alias spelled that way (#250).
+- A finance balance typed ahead of today no longer puts an archived account
+  back into the cushion and total: its last balance is taken up to today. Past
+  days are unchanged. Recording a balance after today is refused, and the
+  form's date stops at today; removing a balance stored ahead still works (#251).
+- Training refuses a session dated after today: the log form, `POST
+  /api/training/sessions` and moving a session with `PATCH`, and the form's
+  date stops at today. A session already stored ahead no longer counts in this
+  week's sessions, volume and reps, `/api/summary` `training_week`,
+  `/api/training` and `/api/training/detail`, the recent-movement picker or
+  personal bests (#249).
+- The date picker now honours an input's `min` and `max`. Freedom, life
+  scores, experiment entries and Blood Work already set them, but the picker
+  that replaces the native input ignored them and offered any day.
+- Blood Work refuses a result dated after today, on add and on correction,
+  and both date fields stop at today. A result already stored ahead of today
+  stays in the matrix but no longer becomes the marker's current value, change
+  and trend (#252).
 - Restoring a JSON export no longer refuses an account whose tables got a
   column by `ALTER TABLE`, so their columns sit in another order than in a
   freshly migrated copy. The check before the swap compares which columns each

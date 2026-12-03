@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 FORMAT = "virgil-user-data"
 FORMAT_VERSION = 1
 
-# Every table of the account's own data. Restore deletes and refills exactly these.
+# Why: restore deletes and refills exactly these tables.
 DATA_TABLES = (
     "user_profiles",
     "daily_logs",
@@ -77,9 +77,7 @@ DATA_TABLES = (
     "sync_log",
 )
 
-# Never exported, never written by an import: credentials encrypted with this
-# server's key, the job queue, and schema bookkeeping. app_settings is handled
-# key by key below.
+# Why: server-bound state (credentials under this server's key, the job queue, schema bookkeeping) never travels.
 EXCLUDED_TABLES = frozenset(
     {
         "llm_providers",
@@ -92,9 +90,7 @@ EXCLUDED_TABLES = frozenset(
     }
 )
 
-# Preferences travel with the data. Everything else in app_settings is this
-# server's state: an Oura webhook id from another server would misroute
-# notifications, and copied last-run times would skip a due backup.
+# Why: other settings are server state: a foreign Oura webhook id misroutes, copied run times skip a due backup.
 PORTABLE_SETTINGS = frozenset(
     {
         "theme",
@@ -321,8 +317,7 @@ async def _stage(source: Path, staged: Path) -> dict:
                 schema_version=schema_version,
             )
 
-        # Off while loading: the order of tables in the file must not matter.
-        # foreign_key_check below reports every broken reference instead.
+        # Why: off while loading so table order does not matter; foreign_key_check below reports broken references.
         await db.execute("PRAGMA foreign_keys=OFF")
         await db.execute("BEGIN IMMEDIATE")
         for table in sorted(expected):
@@ -332,7 +327,7 @@ async def _stage(source: Path, staged: Path) -> dict:
             rows = tables.pop(table)
             if not isinstance(rows, list):
                 raise ImportRefused(N_("{table} is not a list of rows."), table=table)
-            # One statement per run of rows with the same columns: a thread hop per row is slow.
+            # Why: one statement per run of same-column rows, since a thread hop per row is slow.
             batches: list[tuple[tuple[str, ...], list[list]]] = []
             for row in rows:
                 names, values = _row_values(table, row, columns)
@@ -362,8 +357,7 @@ async def _stage(source: Path, staged: Path) -> dict:
         await db.commit()
 
         await db.execute("PRAGMA foreign_keys=ON")
-        # Settled at the export's own schema first: the newer migrations run
-        # with foreign keys on, as they do at startup, and may rebuild tables.
+        # Why: settle at the export's schema; newer migrations run with foreign keys on and may rebuild tables.
         dropped = await _settle_orphans(db)
         await run_migrations(db)
         dropped += await _settle_orphans(db)
@@ -400,7 +394,7 @@ async def _settle_orphans(db: aiosqlite.Connection) -> int:
     """
     before = sum((await current_counts(db)).values())
     keys: dict[str, dict[int, tuple[str, str]]] = {}
-    # A dropped row can orphan its own children, so check again until settled.
+    # Why: a dropped row can orphan its own children, so check again until settled.
     for _attempt in range(8):
         broken = await db.execute_fetchall("PRAGMA foreign_key_check")
         if not broken:
@@ -431,8 +425,7 @@ async def _settle_orphans(db: aiosqlite.Connection) -> int:
 def _paths(stem: str, token: str) -> tuple[Path, Path, Path]:
     if not _TOKEN.fullmatch(token) or not stem or "/" in stem or ".." in stem:
         raise ImportRefused(N_("That import was not found. Upload the file again."))
-    # Both parts are checked above; the resolved path is checked again, so no
-    # value from a request can name a file outside the import directory.
+    # Why: the resolved path is checked too, so no request value can name a file outside the import directory.
     root = os.path.realpath(IMPORT_DIR)
     base = os.path.realpath(os.path.join(root, f"{stem}-{token}"))
     if not base.startswith(root + os.sep):
@@ -528,17 +521,14 @@ async def apply_staged(db: aiosqlite.Connection, stem: str, token: str) -> None:
         rows = await db.execute_fetchall("SELECT name FROM staged.sqlite_master WHERE type = 'table'")
         incoming = {row[0] for row in rows}
         tables = [table for table in DATA_TABLES if table in await _tables(db)]
-        # Compared as sets: an account older than a column got it appended by
-        # ALTER TABLE, and the copy below names every column anyway.
+        # Why: as sets, since an older account got later columns appended by ALTER TABLE.
         for table in tables:
             if table not in incoming or set(await _columns(db, table)) != set(await _columns(db, table, "staged")):
                 raise ImportRefused(N_("The server was updated after this file was checked. Upload it again."))
 
         await db.execute("BEGIN IMMEDIATE")
         try:
-            # Every reference is checked at COMMIT, against the finished tables.
-            # Deleting all before inserting any keeps ON DELETE actions from
-            # reaching rows that were just inserted.
+            # Why: references are checked at COMMIT, and deleting all first keeps ON DELETE off the new rows.
             await db.execute("PRAGMA defer_foreign_keys=ON")
             for table in tables:
                 await db.execute(f'DELETE FROM main."{table}"')  # noqa: S608 - fixed table list
@@ -553,7 +543,7 @@ async def apply_staged(db: aiosqlite.Connection, stem: str, token: str) -> None:
             for key, value in settings:
                 if is_portable_setting(key):
                     await db.execute("INSERT INTO main.app_settings (key, value) VALUES (?, ?)", (key, value))
-            # Queued model work names rows by id, and those ids now hold other rows.
+            # Why: queued model work names rows by id, and those ids now hold other rows.
             now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")
             await db.execute(
                 "UPDATE main.jobs SET status = 'cancelled', finished_at = ?, updated_at = ? "

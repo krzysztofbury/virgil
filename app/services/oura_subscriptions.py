@@ -64,9 +64,7 @@ def _parse_expiration(value: object) -> datetime:
     except ValueError:
         raise RuntimeError("Oura subscription expiration_time is invalid") from None
     if parsed.tzinfo is None:
-        # Oura's API answers in UTC and sends this field without an offset, for
-        # example 2026-11-20T10:21:41.123456. Refusing it failed every
-        # subscription Oura created, and the retries could never succeed.
+        # Why: Oura sends UTC without an offset (2026-11-20T10:21:41.123456); refusing it failed every subscription.
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
 
@@ -95,7 +93,7 @@ def parse_oura_subscription(payload: object) -> RemoteSubscription:
 
 
 def _is_missing(error: httpx.HTTPStatusError) -> bool:
-    # Oura documents 403, rather than 404, when a webhook ID does not exist.
+    # Why: Oura documents 403, rather than 404, when a webhook ID does not exist.
     return error.response.status_code == 403
 
 

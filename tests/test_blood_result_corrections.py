@@ -1,6 +1,7 @@
 """A blood result can be corrected or deleted from the page, with validation."""
 
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 
@@ -79,6 +80,7 @@ def test_a_lab_flag_still_overrides_the_range(auth_client, marker):
         ({"date": "2026-01-10", "value": "nan"}, "as a number"),
         ({"date": "2026-01-10", "value": "inf"}, "as a number"),
         ({"date": "2026-01-10", "value": "50", "flag": "X"}, "valid bloodwork result flag"),
+        ({"date": (date.today() + timedelta(days=1)).isoformat(), "value": "50"}, "today or earlier"),
     ],
 )
 def test_an_invalid_correction_changes_nothing(auth_client, marker, fields, error):
@@ -171,3 +173,33 @@ def test_adding_a_result_refuses_infinity(auth_client, marker):
         )
     finally:
         conn.close()
+
+
+def test_adding_a_result_dated_after_today_is_refused(auth_client, marker):
+    marker_id, *_ = marker
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    today = date.today().isoformat()
+
+    refused = _post(auth_client, "/bloodwork/result", marker_id=marker_id, date=tomorrow, value="40")
+    accepted = _post(auth_client, "/bloodwork/result", marker_id=marker_id, date=today, value="40")
+
+    assert "today+or+earlier" in refused.headers["location"]
+    assert "msg=" in accepted.headers["location"]
+    conn = sqlite3.connect(user_db_path())
+    try:
+        stored = conn.execute(
+            "SELECT date FROM blood_results WHERE marker_id = ? AND date >= ? ORDER BY date", (marker_id, today)
+        ).fetchall()
+    finally:
+        conn.close()
+    assert stored == [(today,)]
+
+
+def test_both_result_date_inputs_stop_at_today(auth_client, marker):
+    marker_id, *_ = marker
+
+    html = auth_client.get(f"/bloodwork/all?marker={marker_id}").text
+    inputs = [tag for tag in html.split("<input")[1:] if 'name="date"' in tag.split(">")[0]]
+
+    assert len(inputs) == 3, "the new-result form and one correction form per result"
+    assert all(f'max="{date.today().isoformat()}"' in tag.split(">")[0] for tag in inputs)

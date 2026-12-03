@@ -46,13 +46,12 @@ class JobContext:
     attempt: int
 
 
-# Handlers are trusted application code. They must propagate cancellation and
-# must not await external I/O while their database connection is in a transaction.
+# Why: handlers are trusted code; they must propagate cancellation and never await I/O inside a transaction.
 JobHandler = Callable[[JobContext, Mapping[str, Any]], Awaitable[Mapping[str, Any] | None]]
 DbOpener = Callable[[str], Awaitable[aiosqlite.Connection]]
 DbCloser = Callable[[aiosqlite.Connection], Awaitable[None]]
 
-# Payload data can never select an import path or arbitrary callable.
+# Why: a fixed import, so payload data can never select an import path or callable.
 from app.services.job_handlers import (  # noqa: E402
     handle_andy_generation,
     handle_backup,
@@ -86,13 +85,9 @@ class AmbiguousJobError(RuntimeError):
         self.public_error = public_error
 
 
-# A woken pass may run a short burst, so two quick clicks do not leave the
-# second job for the tick. It stays small: each job can hold the worker for
-# DEFAULT_EXECUTION_TIMEOUT_SECONDS.
+# Why: a burst serves two quick clicks; small, as each job may hold the worker for its execution timeout.
 WAKE_JOBS_MAX = 3
-# Concurrent woken passes are pointless past a handful - the claim is
-# single-runner per database, so the rest find nothing and exit - but the bound
-# is what stops a click-happy page spawning tasks without limit.
+# Why: the claim is single-runner, so extra passes find nothing; the bound stops a page spawning tasks without limit.
 WAKE_TASKS_MAX = 8
 _wake_tasks: set[asyncio.Task] = set()
 
@@ -130,8 +125,7 @@ def wake_worker(user_id: str, db_filename: str) -> bool:
         logger.warning("Skipping a worker wake: %d passes already in flight", len(_wake_tasks))
         return False
     worker_id = f"wake:{socket.gethostname()[:52]}:{os.getpid()}"
-    # Held in a set: a task with no strong reference can be garbage collected
-    # mid-run, which would look exactly like the job silently never starting.
+    # Why: a task without a strong reference can be collected mid-run and look like a job that never started.
     task = loop.create_task(_wake_once(user_id, db_filename, worker_id))
     _wake_tasks.add(task)
     task.add_done_callback(_wake_tasks.discard)

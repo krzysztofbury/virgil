@@ -50,16 +50,6 @@ def test_feedback_url_preserves_destination_query_and_bounds_message():
     assert "err" not in query
 
 
-@pytest.mark.to_delete(issue=261)
-def test_feedback_url_requires_exactly_one_outcome():
-    from app.feedback import feedback_url
-
-    with pytest.raises(ValueError, match="exactly one"):
-        feedback_url("/oura")
-    with pytest.raises(ValueError, match="exactly one"):
-        feedback_url("/oura", msg="ok", err="bad")
-
-
 @pytest.mark.parametrize("path", ["//evil.example/path", "////evil.example/path", r"/\\evil.example/path"])
 def test_feedback_url_rejects_ambiguous_external_paths(path):
     from app.feedback import feedback_url
@@ -161,24 +151,6 @@ def test_oura_sync_htmx_queues_with_hx_redirect(auth_client, connected_oura):
     assert parse_qs(target.query)["msg"] == ["Oura sync queued."]
     assert parse_qs(target.query)["job_id"]
     assert response.text == ""
-
-
-@pytest.mark.to_delete(issue=261)
-def test_shared_js_distinguishes_transport_and_http_failures(client):
-    source = client.get("/static/js/app.js").text
-
-    # A lost request is driven in tests/test_browser_smoke.py.
-    assert "htmx:timeout" in source
-    assert "htmx:responseError" in source
-    assert "Request timed out. Your changes were not confirmed." in source
-    assert "Server error. Your changes were not confirmed." in source
-    assert "sessionStorage" in source
-    assert "data-draft-fields" in source
-    assert "HTMX_TIMEOUT_MS = 30000" in source
-    assert "DRAFT_COUNT_MAX = 12" in source
-    assert "event.defaultPrevented" in source
-    assert "form._feedbackSubmitter = control" in source
-    assert "(form && form._feedbackSubmitter)" in source
 
 
 def test_mutation_forms_declare_pending_and_bounded_draft_contract(auth_client):

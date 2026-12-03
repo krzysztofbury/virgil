@@ -410,13 +410,6 @@ def test_template_gettext_strings_escape_a_literal_percent():
     assert bare == []
 
 
-@pytest.mark.to_delete(issue=261)
-def test_every_onboarding_step_renders_in_english(auth_client):
-    for step in range(1, 7):
-        response = auth_client.get(f"/onboarding?step={step}", follow_redirects=False)
-        assert response.status_code == 200, step
-
-
 def test_every_template_compiles():
     """A template Jinja cannot parse is skipped by extraction without an error,
     so its strings would silently drop out of the catalog."""

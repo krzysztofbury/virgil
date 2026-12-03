@@ -1,4 +1,5 @@
-"""Days after today are refused on the daily log, measurements and life scores,
+"""Days after today are refused on the daily log, measurements, life scores and
+training,
 and the streak and "latest" reads stop at today, as Freedom does (#240).
 
 One accidental tap on tomorrow's daily page used to store a pending day that
@@ -6,12 +7,16 @@ reset every habit streak, and a measurement or life score dated ahead became
 the dashboard's "latest".
 """
 
+import asyncio
 import re
 import sqlite3
 from datetime import date, timedelta
 
+import aiosqlite
 import pytest
 from conftest import csrf_token, user_db_path
+
+from app.routers.training import recent_movements
 
 KEY = {"X-API-Key": "test-key-123"}
 TABLES = ("daily_logs", "body_measurements", "life_scores")
@@ -203,3 +208,91 @@ def test_suggestions_for_a_day_after_today_are_not_queued(auth_client, db):
     )
     assert resp.status_code == 303
     assert "today+or+earlier" in resp.headers["location"]
+
+
+TRAINING_TABLES = ("training_entries", "training_sessions")
+
+
+@pytest.fixture
+def training_db():
+    """Training sessions and sets emptied for the test and restored after it."""
+    conn = sqlite3.connect(user_db_path())
+    saved = {table: conn.execute(f"SELECT * FROM {table}").fetchall() for table in TRAINING_TABLES}  # noqa: S608
+    for table in TRAINING_TABLES:
+        conn.execute(f"DELETE FROM {table}")  # noqa: S608
+    conn.commit()
+    yield conn
+    for table in TRAINING_TABLES:
+        conn.execute(f"DELETE FROM {table}")  # noqa: S608
+    for table in reversed(TRAINING_TABLES):
+        rows = saved[table]
+        if rows:
+            conn.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(rows[0]))})", rows)  # noqa: S608
+    conn.commit()
+    conn.close()
+
+
+def _training(client, day: str, *entries: tuple[str, int, float]):
+    body = {"date": day, "entries": [{"movement": m, "reps": reps, "weight": kg} for m, reps, kg in entries]}
+    return client.post("/api/training/sessions", json=body, headers=KEY)
+
+
+def test_a_training_session_after_today_is_refused(auth_client, training_db):
+    for day in (_day(1), "2099-12-31"):
+        resp = _training(auth_client, day, ("Back Squat", 5, 60.0))
+        assert resp.status_code == 422, (day, resp.text)
+        assert "today or earlier" in resp.json()["detail"]
+    assert training_db.execute("SELECT COUNT(*) FROM training_sessions").fetchone()[0] == 0
+
+    created = _training(auth_client, _day(0), ("Back Squat", 5, 60.0))
+    assert created.status_code == 200, created.text
+    moved = auth_client.patch(f"/api/training/sessions/{created.json()['id']}", json={"date": _day(1)}, headers=KEY)
+    assert moved.status_code == 422
+    assert "today or earlier" in moved.json()["detail"]
+    assert training_db.execute("SELECT date FROM training_sessions").fetchall() == [(_day(0),)]
+
+
+def test_a_training_note_for_a_day_after_today_is_refused(auth_client, training_db):
+    token = csrf_token(auth_client, "/training")
+    resp = auth_client.post(
+        "/training/wod",
+        data={"date": _day(1), "wod_text": "back squat 5x5 60", "_csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert "today+or+earlier" in resp.headers["location"]
+    assert training_db.execute("SELECT COUNT(*) FROM training_sessions").fetchone()[0] == 0
+    assert f'max="{_day(0)}"' in auth_client.get("/training").text
+
+
+def _recent(limit: int = 10) -> list[str]:
+    async def scenario():
+        conn = await aiosqlite.connect(user_db_path())
+        conn.row_factory = aiosqlite.Row
+        try:
+            return await recent_movements(conn, limit)
+        finally:
+            await conn.close()
+
+    return asyncio.run(scenario())
+
+
+def test_a_stored_training_session_after_today_counts_nowhere(auth_client, training_db):
+    """Today is inside every bound; a row already stored for tomorrow is in none."""
+    today = _training(auth_client, _day(0), ("Back Squat", 5, 60.0)).json()["id"]
+    ahead = _training(auth_client, _day(0), ("Back Squat", 5, 200.0), ("Deadlift", 3, 150.0)).json()["id"]
+    training_db.execute("UPDATE training_sessions SET date = ? WHERE id = ?", (_day(1), ahead))
+    training_db.commit()
+
+    html = auth_client.get("/training").text
+    week = html[html.index("This Week") : html.index('id="personal-bests"')]
+    assert re.findall(r'<div class="stat-value">([\d,]+)', week) == ["1", "300", "5"]
+    assert 'data-pb-exercise="Back Squat" data-pb-best="60.0"' in html
+    assert 'data-pb-exercise="Deadlift"' not in html
+
+    summary = auth_client.get("/api/summary", headers=KEY).json()
+    assert summary["training_week"] == {"sessions": 1, "last_date": _day(0)}
+    for path in ("/api/training", "/api/training/detail"):
+        sessions = auth_client.get(path, headers=KEY).json()["sessions"]
+        assert [s["id"] for s in sessions] == [today], path
+    assert _recent() == ["Back Squat"]

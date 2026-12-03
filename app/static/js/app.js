@@ -34,6 +34,8 @@ function initDatePickers(root) {
         flatpickr(el, {
             dateFormat: 'Y-m-d',
             defaultDate: el.value || undefined,
+            minDate: el.min || undefined,
+            maxDate: el.max || undefined,
             allowInput: true,
             disableMobile: true,
             locale: datePickerLocale(),

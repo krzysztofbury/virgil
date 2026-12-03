@@ -98,8 +98,7 @@ async def handle_morning_briefing(context: JobContext, payload: Mapping[str, Any
         lambda: generate_briefing_text(context.db, day),
         publish,
     )
-    # Only a stored briefing may close the day, or one provider outage would
-    # silently skip the day entirely.
+    # Why: only a stored briefing closes the day, so one provider outage cannot skip it.
     if trigger == "scheduled":
         await set_setting(context.db, "briefing_last_day", day)
     return result
@@ -241,11 +240,10 @@ async def handle_medical_import(context: JobContext, payload: Mapping[str, Any])
     if not isinstance(token, str):
         raise ValueError("Stored medical upload token must be a string")
     key = paid_llm_job_key("medical_import", token)
-    # Outside the publish transaction: ensure_profile commits when it inserts,
-    # and a commit inside publish would split the write from its marker.
+    # Why: ensure_profile commits when it inserts, which inside publish would split the write from its marker.
     await ensure_profile(context.db)
 
-    # A finished import has no staged bytes left to extract from.
+    # Why: a finished import has no staged bytes left to extract from.
     if source == "pdf" and not await llm_result_published(context.db, "medical_import", key):
 
         async def publish_extract(text: str) -> Mapping[str, Any]:
@@ -269,8 +267,7 @@ async def handle_medical_import(context: JobContext, payload: Mapping[str, Any])
             raise ValueError("The medical upload held nothing to import")
         markers = await parse_medical_text(context.db, text)
         if not markers:
-            # A produce-side failure: the charge happened, nothing is worth
-            # storing, and the message names what the user should check.
+            # Why: the charge happened but nothing is worth storing, and the message names what to check.
             raise ValueError("No blood test markers were found in the upload")
         return markers
 
@@ -282,7 +279,7 @@ async def handle_medical_import(context: JobContext, payload: Mapping[str, Any])
         return {"markers": imported}
 
     result = await run_paid_llm_job(context, "medical_import", key, produce, publish)
-    # The bytes exist only to be imported. Once they are, they go.
+    # Why: the bytes exist only to be imported.
     discard_staged(context.user_id, token)
     return result
 
@@ -327,7 +324,7 @@ async def handle_onboarding_enrichment(context: JobContext, payload: Mapping[str
             outcomes[unit["step"]] = "failed"
             continue
         outcomes[unit["step"]] = "published" if result.get("published") else "already_published"
-        # The summary a step just wrote is context for the next one.
+        # Why: the summary a step just wrote is context for the next one.
         profile = await get_profile(context.db) or profile
 
     if ambiguous:
