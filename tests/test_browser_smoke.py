@@ -314,7 +314,7 @@ def test_a_date_picker_offers_no_day_past_the_inputs_max(site):
         picker.wait_for(state="attached")
         today = page.evaluate("new Date().toLocaleDateString('sv')")
         offered = picker.evaluate(
-            "(el, day) => { const next = new Date(day); next.setDate(next.getDate() + 1);"
+            "(el, day) => { const next = new Date(day + 'T00:00'); next.setDate(next.getDate() + 1);"
             " return [el.max, el._flatpickr.isEnabled(day), el._flatpickr.isEnabled(next)]; }",
             today,
         )
