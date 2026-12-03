@@ -13,9 +13,7 @@ logger = logging.getLogger(__name__)
 MAX_GOAL_EXPANSIONS = 20
 
 
-# Four independent purchases, run in this order because each later one reads the
-# profile summary the first may have written. Each publishes on its own, so a
-# retry after a partial failure re-buys only what is still missing.
+# Why: later steps read the first's profile summary; each publishes alone, so a retry re-buys only what is missing.
 ENRICHMENT_STEPS = ("profile_summary", "realistic_day", "goal_expansion", "habit_experiment")
 ENRICHMENT_STEP_LABELS = {
     "profile_summary": "Profile summary",

@@ -82,7 +82,7 @@ async def cycle_status(db, day: str, field: str) -> dict:
 
 async def _rewrite(db, day: str, apply) -> dict:
     """Load the day (or the defaults), let `apply` change it in place, store it."""
-    # A day still ahead has nothing to record, and a stored one would reset every streak.
+    # Why: a day still ahead has nothing to record, and a stored one would reset every streak.
     day = past_or_today(day)
     if day is None:
         raise DailyLogError(N_("Choose a date of today or earlier."))
@@ -145,7 +145,7 @@ async def completion_weeks(db, last: date, weeks: int) -> list[dict]:
         result.append(
             {
                 "start": start.isoformat(),
-                # Label a column only where a month starts, as a calendar does.
+                # Why: label a column only where a month starts, as a calendar does.
                 "month": month_short(start.month) if index == 0 or start.day <= 7 else "",
                 "days": [
                     {"date": day.isoformat(), "done": done_by_day.get(day.isoformat()), "future": day > last}

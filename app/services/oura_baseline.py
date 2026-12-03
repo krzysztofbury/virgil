@@ -8,9 +8,7 @@ calls an LLM - a page that states a verdict was explicitly not wanted.
 from datetime import date, timedelta
 
 BASELINE_DAYS = 7
-# Oura's own scores move a few points day to day without meaning anything. Below
-# this the honest word is "steady", which is why a threshold exists rather than a
-# strict comparison.
+# Why: Oura's scores move a few points daily without meaning anything; below this the honest word is "steady".
 BASELINE_TOLERANCE = 3
 BASELINE_LOOKBACK_DAYS = 30
 

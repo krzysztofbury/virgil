@@ -118,13 +118,8 @@ async def _section_training(db, start: str, end: str) -> list[str]:
             lines.append("|----------|-----|------|--------|----------|-------|")
             for e in entries:
                 w = f"{_fmt_val(e['weight'])} kg" if e["weight"] else "-"
-                # duration is seconds (migration 020). This table dropped the
-                # column entirely, so the export omitted the one value that had
-                # just gained a canonical unit.
                 dur = format_duration_seconds(e["duration"]) or "-"
-                # notes carries the metcon result the parser prompt designates
-                # (a finishing time, or rounds plus reps). Escape the pipe and
-                # fold newlines so one note cannot break the table.
+                # Why: notes carry the metcon result, and one pipe or newline in it must not break the table.
                 note = (e["notes"] or "-").replace("|", "\\|").replace("\n", " ")
                 lines.append(
                     f"| {e['exercise_name']} | {e['set_number']} | {e['reps'] or '-'} | {w} | {dur} | {note} |"
@@ -169,8 +164,7 @@ async def _section_feniks(db, start: str, end: str) -> list[str]:
         "WHERE e.date BETWEEN ? AND ? ORDER BY e.date",
         (start, end),
     )
-    # A near miss breaks the streak without a relapse marker, so it is listed
-    # on its own; otherwise a shorter streak has no explanation here.
+    # Why: a near miss breaks the streak without a relapse marker, so listing it explains a shorter streak.
     near_misses = await db.execute_fetchall(
         "SELECT d.date, h.name AS habit, h.near_miss_label FROM feniks_daily d JOIN habits h ON h.id = d.habit_id "
         "WHERE d.near_miss = 1 AND d.date BETWEEN ? AND ? ORDER BY d.date",
@@ -229,7 +223,7 @@ async def _section_feniks(db, start: str, end: str) -> list[str]:
 
 
 async def _section_oura(db, start: str, end: str) -> list[str]:
-    # Oura months are "YYYY-MM" — filter by month prefix range
+    # Why: Oura months are "YYYY-MM", so filter by month prefix.
     start_month = start[:7]
     end_month = end[:7]
     rows = await db.execute_fetchall(

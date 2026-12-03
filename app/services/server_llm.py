@@ -75,7 +75,7 @@ async def server_model_and_key() -> tuple[str, str] | None:
         try:
             key = decrypt(rows[0]["api_key_enc"])
         except Exception:
-            # Saved under another encryption key: no server key, not an error page.
+            # Why: a key saved under another encryption key means no server key, not an error page.
             logger.error("The server AI key in use cannot be decrypted; add it again in Settings > Server")
             return None
         if key and rows[0]["model"]:

@@ -25,9 +25,8 @@ TARGET_MAX = 3650
 WHY_MAX = 2000
 WEEKLY_TARGET_PCT = 75
 
-# The catalog offered in Settings and on the Freedom page. A slip is a day with
-# at least `slip_threshold` of `amount_unit`; a habit without a unit has no
-# amount to ask, and one without a near-miss label has no near miss to record.
+# Why: a slip is a day with at least slip_threshold of amount_unit; without a unit there is no amount to ask.
+# Why: a habit without a near-miss label has no near miss to record.
 PRESETS = (
     {
         "slug": "porn",
@@ -128,7 +127,7 @@ def _today() -> str:
     return calendar_date.today().isoformat()
 
 
-# Letters NFKD does not split into an ASCII base and a combining mark.
+# Why: NFKD does not split these letters into an ASCII base and a combining mark.
 _ASCII_FOLDS = str.maketrans({"ł": "l", "đ": "d", "ø": "o", "ħ": "h", "ı": "i", "ß": "ss", "æ": "ae", "œ": "oe"})
 
 
@@ -196,8 +195,7 @@ async def add_custom(db, name: str) -> dict:
     name = (name or "").strip()[:NAME_MAX]
     if not name:
         raise HabitError(N_("Name the habit you want to break."))
-    # "Alcohol" typed by hand is the catalog's Alcohol, and a name already in use
-    # resumes that habit: either way its history stays in one place.
+    # Why: a catalog name typed by hand, or a name in use, resumes that habit so its history stays in one place.
     slug = slugify(name)
     if slug in PRESETS_BY_SLUG:
         return await track(db, slug)
@@ -205,7 +203,7 @@ async def add_custom(db, name: str) -> dict:
     same_name = next((habit for habit in habits if _name_key(habit["name"]) == _name_key(name)), None)
     if same_name is not None:
         return await track(db, same_name["slug"])
-    # A different name that folds to a slug in use gets its own: "habit-2", "habit-3".
+    # Why: a different name folding to a taken slug gets its own ("habit-2"), not the other's history.
     taken = {habit["slug"] for habit in habits} | set(PRESETS_BY_SLUG)
     base, suffix = slug, 2
     while slug in taken:
@@ -280,8 +278,7 @@ async def update_habit(db, slug: str, changes: dict) -> dict:
         raise HabitError(N_("Unknown habit fields: {choices}"), choices=", ".join(sorted(unknown)))
     if db.in_transaction:
         raise RuntimeError("Habit writes require a connection without pending writes")
-    # Read, merge and write in one transaction: two concurrent edits of different
-    # fields would otherwise each write back the other's old value.
+    # Why: one transaction, so concurrent edits of different fields do not write back each other's old values.
     await db.execute("BEGIN IMMEDIATE")
     try:
         habit = await get_habit(db, slug)
