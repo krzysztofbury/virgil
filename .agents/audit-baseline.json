@@ -265,8 +265,6 @@
     "tests/test_wod_parser.py": 12
   },
   "to_delete": {
-    "tests/test_api.py": 7,
-    "tests/test_api_library.py": 1,
     "tests/test_backup.py": 1,
     "tests/test_blood_result_corrections.py": 1,
     "tests/test_bloodwork_mobile.py": 2,
