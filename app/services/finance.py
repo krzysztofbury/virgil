@@ -215,22 +215,15 @@ async def _balances_as_of(db: aiosqlite.Connection, day: str) -> dict[int, dict]
     return {row["account_id"]: dict(row) for row in rows}
 
 
-async def _last_balance_dates(db: aiosqlite.Connection) -> dict[int, str]:
-    rows = await db.execute_fetchall("SELECT account_id, MAX(date) FROM finance_balances GROUP BY account_id")
-    return {row[0]: row[1] for row in rows}
-
-
 async def _state(db: aiosqlite.Connection, day: str, layers: list[dict], accounts: list[dict]) -> dict:
     balances = await _balances_as_of(db, day)
-    last_dates = await _last_balance_dates(db)
 
-    # A closed account's last balance holds on the day it was recorded, not on
-    # any later day, whatever other accounts recorded. Earlier days are unchanged.
+    # Why: a closed account counts only on a day it was recorded; a later row must not reopen it.
     def counts(account: dict) -> bool:
         balance = balances.get(account["id"])
         if not account["archived"]:
             return True
-        return balance is not None and not (balance["date"] == last_dates.get(account["id"]) and balance["date"] < day)
+        return balance is not None and balance["date"] == day
 
     counted = [account for account in accounts if counts(account)]
     snapshot = max((balances[a["id"]]["date"] for a in counted if a["id"] in balances), default=None)
@@ -403,6 +396,8 @@ async def record_balances(db: aiosqlite.Connection, day: object, entries: list, 
     day = iso_day(day)
     if not isinstance(entries, list) or not entries:
         raise FinanceError(N_("entries must list at least one account"))
+    if day > date.today().isoformat() and any(isinstance(e, dict) and e.get("amount") is not None for e in entries):
+        raise FinanceError(N_("Choose a date of today or earlier."))
     if len(entries) > 200:
         raise FinanceError(N_("entries can list at most 200 accounts"))
     base = await base_currency(db)

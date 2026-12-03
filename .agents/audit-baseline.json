@@ -79,7 +79,7 @@
     "app/services/encryption.py": 2,
     "app/services/experiment_card.py": 2,
     "app/services/experiment_summary.py": 10,
-    "app/services/finance.py": 7,
+    "app/services/finance.py": 5,
     "app/services/freedom_log.py": 3,
     "app/services/goal_data.py": 14,
     "app/services/habits.py": 9,
