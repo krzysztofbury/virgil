@@ -76,6 +76,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- Training refuses a session dated after today: the log form, `POST
+  /api/training/sessions` and moving a session with `PATCH`, and the form's
+  date stops at today. A session already stored ahead no longer counts in this
+  week's sessions, volume and reps, `/api/summary` `training_week`,
+  `/api/training` and `/api/training/detail`, the recent-movement picker or
+  personal bests (#249).
 - Restoring a JSON export no longer refuses an account whose tables got a
   column by `ALTER TABLE`, so their columns sit in another order than in a
   freshly migrated copy. The check before the swap compares which columns each

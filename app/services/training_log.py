@@ -14,6 +14,7 @@ silently dropped set would be lost history.
 from app.i18n import N_, LocalizedError
 from app.services.movement_vocab import EQUIPMENT, valid_equipment
 from app.services.wod_movements import resolve_movement
+from app.validation import past_or_today
 
 # Server-side sanity bounds, shared with the form routes.
 REPS_MAX = 1000
@@ -126,6 +127,14 @@ async def _begin(db) -> None:
     await db.execute("BEGIN IMMEDIATE")
 
 
+def _session_day(day: str) -> str:
+    """A session records a day that happened: one typed ahead would lead every read."""
+    session_day = past_or_today(day)
+    if session_day is None:
+        raise TrainingWriteError(422, N_("Choose a date of today or earlier."))
+    return session_day
+
+
 async def create_session(
     db,
     *,
@@ -140,6 +149,7 @@ async def create_session(
     A reused idempotency key with the same date and note replays the first
     session; with different content it is a conflict, not a second session.
     """
+    day = _session_day(day)
     _check_duration(duration_minutes)
     notes = (notes or "").strip()[:NOTES_MAX]
     rows = _validate_entries(entries)
@@ -174,6 +184,8 @@ async def update_session(db, session_id: int, changes: dict) -> dict:
     Replacing the sets also settles a pending parse: confirming it later would
     write a second set of entries on top of the ones sent here.
     """
+    if "date" in changes:
+        changes = {**changes, "date": _session_day(changes["date"])}
     if "duration_minutes" in changes:
         _check_duration(changes["duration_minutes"])
     rows = _validate_entries(changes["entries"]) if changes.get("entries") is not None else None
