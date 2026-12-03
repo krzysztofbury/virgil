@@ -118,8 +118,7 @@ async def delete_day(db, habit: dict, day: str) -> None:
         raise
 
 
-# Relapse records shown for correction. A habit relapsing daily for years would
-# still fit; the page says when there are more.
+# Why: a habit relapsing daily for years still fits, and the page says when there are more.
 RELAPSE_LIST_MAX = 200
 
 
@@ -271,7 +270,7 @@ async def add_brick(db, habit: dict, day: str, *, hook: str, craving: int | None
 async def update_brick(db, brick_id: int, changes: dict) -> dict:
     """Change only the supplied brick fields; the hook cannot become blank."""
     _require_idle(db)
-    # One transaction from read to write, so concurrent edits of different fields both land.
+    # Why: one transaction from read to write, so concurrent edits of different fields both land.
     await db.execute("BEGIN IMMEDIATE")
     try:
         brick = await _edited_brick(db, brick_id, changes)

@@ -160,20 +160,6 @@ def test_summary_shows_freedom_status_only_in_the_sensitive_scope(auth_client, m
     assert "streak_days" in shown["freedom"]
 
 
-@pytest.mark.to_delete(issue=256)
-def test_habits_range(auth_client):
-    resp = auth_client.get("/api/habits?range=7", headers=KEY)
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["range_days"] == 7
-    assert isinstance(body["logs"], list)
-
-
-@pytest.mark.to_delete(issue=256)
-def test_habits_range_out_of_bounds_422(auth_client):
-    assert auth_client.get("/api/habits?range=999", headers=KEY).status_code == 422
-
-
 def _far_future(monkeypatch):
     """A week no other test has logged anything in: the suite shares one database."""
 
@@ -185,46 +171,40 @@ def _far_future(monkeypatch):
     monkeypatch.setattr("app.routers.api.date", FarFuture)
 
 
-@pytest.mark.to_delete(issue=256)
-def test_training_empty(auth_client, monkeypatch):
+FIRST_DAY_IN_A_WEEK, LAST_DAY_BEFORE_IT = "2098-12-26", "2098-12-25"
+
+
+def test_a_habit_range_reads_the_last_n_days_including_today(auth_client, monkeypatch):
     _far_future(monkeypatch)
-    resp = auth_client.get("/api/training", headers=KEY)
-    assert resp.status_code == 200
-    assert resp.json()["sessions"] == []
-
-
-@pytest.mark.to_delete(issue=256)
-def test_experiments_active(auth_client):
-    resp = auth_client.get("/api/experiments/active", headers=KEY)
-    assert resp.status_code == 200
-    assert "experiments" in resp.json()
-
-
-@pytest.mark.to_delete(issue=256)
-def test_oura_today_404_when_no_data(auth_client):
     conn = sqlite3.connect(user_db_path())
     try:
-        conn.execute("CREATE TEMP TABLE oura_daily_aside AS SELECT * FROM oura_daily")
-        conn.execute("DELETE FROM oura_daily")
+        for day in ("2099-01-01", FIRST_DAY_IN_A_WEEK, LAST_DAY_BEFORE_IT):
+            conn.execute("INSERT INTO daily_logs (date, water) VALUES (?, 'done')", (day,))
         conn.commit()
-        assert auth_client.get("/api/oura/today", headers=KEY).status_code == 404
+        body = auth_client.get("/api/habits?range=7", headers=KEY).json()
     finally:
-        conn.execute("INSERT INTO oura_daily SELECT * FROM oura_daily_aside")
+        conn.execute("DELETE FROM daily_logs WHERE date >= ?", (LAST_DAY_BEFORE_IT,))
         conn.commit()
         conn.close()
+    assert (body["range_days"], body["since"]) == (7, FIRST_DAY_IN_A_WEEK)
+    assert [log["date"] for log in body["logs"]] == ["2099-01-01", FIRST_DAY_IN_A_WEEK]
 
 
-@pytest.mark.to_delete(issue=256)
-def test_training_detail_empty(auth_client, monkeypatch):
+@pytest.mark.parametrize("path", ["/api/training", "/api/training/detail"])
+def test_a_training_range_reads_the_last_n_days_including_today(auth_client, monkeypatch, path):
     _far_future(monkeypatch)
-    resp = auth_client.get("/api/training/detail", headers=KEY)
-    assert resp.status_code == 200
-    assert resp.json()["sessions"] == []
-
-
-@pytest.mark.to_delete(issue=256)
-def test_training_detail_range_out_of_bounds_422(auth_client):
-    assert auth_client.get("/api/training/detail?range=999", headers=KEY).status_code == 422
+    conn = sqlite3.connect(user_db_path())
+    try:
+        for day in ("2099-01-01", FIRST_DAY_IN_A_WEEK, LAST_DAY_BEFORE_IT):
+            conn.execute("INSERT INTO training_sessions (date, notes) VALUES (?, 'range edge')", (day,))
+        conn.commit()
+        body = auth_client.get(f"{path}?range=7", headers=KEY).json()
+    finally:
+        conn.execute("DELETE FROM training_sessions WHERE notes = 'range edge'")
+        conn.commit()
+        conn.close()
+    assert (body["range_days"], body["since"]) == (7, FIRST_DAY_IN_A_WEEK)
+    assert [session["date"] for session in body["sessions"]] == ["2099-01-01", FIRST_DAY_IN_A_WEEK]
 
 
 def test_the_no_porn_read_is_gone(auth_client, monkeypatch):

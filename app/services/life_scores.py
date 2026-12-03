@@ -16,8 +16,8 @@ TEXT_FIELDS = ("diagnostic", "priorities")
 FIELDS = (*LIFE_AREAS, "power_level", *TEXT_FIELDS)
 TEXT_MAX_LENGTH = 2000
 SCORED = " OR ".join(f"{column} IS NOT NULL" for column in ("power_level", *LIFE_AREAS))
-# A row holding only metrics from an older form is a measurement, not an assessment.
-# COALESCE because a restored row can hold NULL text, which the app never writes.
+# Why: a row holding only metrics from an older form is a measurement, not an assessment.
+# Why: COALESCE, as a restored row can hold NULL text, which the app never writes.
 ASSESSED = " OR ".join((SCORED, *(f"COALESCE({column}, '') != ''" for column in TEXT_FIELDS)))
 _DROP_EMPTY = (
     "DELETE FROM life_scores WHERE date = ? AND weight IS NULL AND waist IS NULL AND energy_avg IS NULL "
@@ -44,7 +44,7 @@ def _validate(changes: dict) -> dict:
     clean = {}
     for field, value in changes.items():
         if field in TEXT_FIELDS:
-            # A browser submits a line break as two characters but counts it as one.
+            # Why: a browser submits a line break as two characters but counts it as one.
             clean[field] = (value or "").replace("\r\n", "\n").strip()
             if len(clean[field]) > TEXT_MAX_LENGTH:
                 raise LifeScoreError(N_("{field} is too long"), field=field)
@@ -71,7 +71,7 @@ async def upsert_life_scores(db, day: str, changes: dict) -> dict:
     if day is None:
         raise LifeScoreError(N_("Choose a date of today or earlier."))
     columns = ", ".join(clean)
-    # Column names come from FIELDS through _validate, never from the caller.
+    # Why: column names come from FIELDS through _validate, never from the caller.
     await db.execute(
         f"INSERT INTO life_scores (date, {columns}) VALUES (?{', ?' * len(clean)}) "  # noqa: S608
         f"ON CONFLICT(date) DO UPDATE SET {', '.join(f'{column} = excluded.{column}' for column in clean)}",

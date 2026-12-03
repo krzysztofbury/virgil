@@ -21,16 +21,14 @@ from datetime import date, timedelta
 
 from app.db import get_setting
 
-# Indexed by date.weekday(), so DAY_KEYS[d.weekday()] is d's own key.
+# Why: indexed by date.weekday(), so DAY_KEYS[d.weekday()] is d's own key.
 DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DAY_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 DAY_FULL = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 SETTING_DAYS = "training_days"
 SETTING_SWIM = "training_swim_per_week"
-# Empty on purpose. A default of "mon,wed,fri" made every new user look like they
-# had chosen a CrossFit week, and the planner then reasoned about a schedule
-# nobody had set. normalize_days("") already renders the honest sentence.
+# Why: empty, since a "mon,wed,fri" default made the planner reason about a week nobody had set.
 DEFAULT_DAYS = ""
 DEFAULT_SWIM = "0"
 SWIM_PER_WEEK_MAX = 7
@@ -60,16 +58,11 @@ def format_days(days: list[str]) -> str:
     return ", ".join(DAY_SHORT[DAY_KEYS.index(day)] for day in days)
 
 
-# A session counts as a swim when any of its movements carries this library tag.
-# Tags are the user's own vocabulary (migration 019), so this needs no second
-# place to configure and no column of its own.
+# Why: tags are the user's own vocabulary (migration 019), so a swim needs no setting or column of its own.
 SWIM_TAG = "swim"
 
-# COUNT(DISTINCT te.id), not COUNT(te.id): the tag join multiplies rows, so a
-# single entry whose movement carries three tags would otherwise count as three.
-# {order} is a template slot with two literal callers below, never a value. A
-# str.replace() on the ORDER BY text would break the moment another column in
-# this list is called "date".
+# Why: COUNT(DISTINCT te.id), since the tag join repeats an entry once per tag.
+# Why: {order} is a slot with two literal callers; str.replace() on "date" would also hit other columns.
 _SESSIONS_SQL = """
     SELECT ts.date AS date,
            ts.duration_minutes AS duration_minutes,
@@ -128,9 +121,7 @@ async def schedule_block(db, target: date) -> str:
     days = normalize_days(await get_setting(db, SETTING_DAYS, DEFAULT_DAYS))
     swim = parse_swim_per_week(await get_setting(db, SETTING_SWIM, DEFAULT_SWIM))
 
-    # Sport-neutral wording. The schedule is a set of days, not a program: the
-    # box decides what the session is, and the sport can change without this
-    # block having to be edited around it.
+    # Why: sport-neutral, as the box decides what a session is and the sport can change.
     plan = f"Training days: {format_days(days)}." if days else "No fixed training days set."
     if swim:
         plan += f" Swimming: {swim}x/week, any day."
@@ -140,16 +131,14 @@ async def schedule_block(db, target: date) -> str:
     on_plan = "a scheduled training day" if DAY_KEYS[weekday] in days else "not a scheduled training day"
     lines = ["--- Training plan ---", plan, f"Today is {DAY_FULL[weekday]} - {on_plan}."]
 
-    # Bounded at both ends: the planner can be run for a past date, and a
-    # session logged after `target` is not something that day could know about.
+    # Why: bounded at target too: the planner can run for a past date, which cannot know later sessions.
     monday = target - timedelta(days=weekday)
     week_rows = await _labelled_sessions(db, monday.isoformat(), target.isoformat())
     if week_rows:
         lines.append("Logged this week (since Monday): " + ", ".join(_session_label(r) for r in week_rows) + ".")
     else:
         lines.append("Logged this week (since Monday): nothing yet.")
-        # Only worth naming the previous session when the week is still empty —
-        # otherwise it is noise the planner has to reason past.
+        # Why: the previous session is named only for an empty week; otherwise it is noise for the planner.
         last_rows = await _labelled_sessions(
             db,
             "0000-01-01",
@@ -161,8 +150,6 @@ async def schedule_block(db, target: date) -> str:
             lines.append(f"Last session before this week: {_session_label(last_rows[0])}.")
 
     if swim:
-        # The target was unscorable before: nothing in the session list said
-        # which of them was a swim.
         swims = sum(1 for r in week_rows if r["has_swim"])
         lines.append(f"Swims this week: {swims} of {swim}.")
 

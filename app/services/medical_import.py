@@ -157,8 +157,7 @@ async def extract_pdf_markers(db, pdf_bytes: bytes) -> str:
             timeout=120.0,
         )
     except (litellm.Timeout, litellm.APIError) as exc:
-        # Same reasoning as call_llm: transport failure does not prove the
-        # provider refused the request, and this one is multimodal and costly.
+        # Why: see docs/adr/0001-paid-llm-calls-run-once.md
         from app.services.llm import LLMCallAmbiguousError
 
         raise LLMCallAmbiguousError(f"Medical PDF extraction outcome is uncertain: {exc}") from exc

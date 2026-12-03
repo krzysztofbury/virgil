@@ -3,7 +3,8 @@
 Seeds a throwaway instance with scripts/seed_demo.py, serves it on a free port
 and drives Chromium through Playwright: each page loads without console errors
 or horizontal overflow at desktop and phone width, a Daily change saves over
-HTMX and a lost one is reported, the notification tray behaves, and the pages
+HTMX and a lost one is reported and kept as a draft, the notification tray and
+its job cards behave, a navigation form carries no CSRF token, and the pages
 with Alpine components or page scripts run under the Content-Security-Policy.
 
 Needs a Chromium: `uv run --locked --extra dev playwright install chromium`, or
@@ -237,6 +238,36 @@ def test_a_daily_change_saves_over_htmx_and_a_lost_one_is_reported(site):
         context.close()
 
 
+def test_a_lost_note_survives_a_reload_and_a_server_error_is_named(site):
+    """A failed save keeps what was typed for this tab, and a 500 is not reported as a lost connection."""
+    context, page, _problems, base = _signed_in(site, WIDTHS["desktop"])
+    try:
+        page.goto(f"{base}/daily")
+        notes = page.locator("#daily-form textarea[name=notes]")
+        page.locator("#daily-form .card", has=page.locator("textarea[name=notes]")).get_by_role(
+            "button", name="Edit"
+        ).click()
+        error = page.locator("#feedback-error")
+
+        page.route("**/daily/save", lambda route: route.fulfill(status=500, body="boom"))
+        notes.fill("Server error probe")
+        notes.blur()
+        error.get_by_text("Server error. Your changes were not confirmed.").wait_for()
+        page.unroute("**/daily/save")
+
+        page.route("**/daily/save", lambda route: route.abort())
+        notes.fill("Smoke test draft note")
+        notes.blur()
+        error.get_by_text("Network error. Your changes were not confirmed.").wait_for()
+        page.unroute("**/daily/save")
+
+        page.reload()
+        error.get_by_text("A draft from a failed network request was restored.").wait_for()
+        assert notes.input_value() == "Smoke test draft note"
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize("width", WIDTHS.values(), ids=WIDTHS.keys())
 def test_the_tray_stays_clear_of_the_page_and_success_clears_itself(site, width):
     context, page, problems, base = _signed_in(site, width)
@@ -301,6 +332,25 @@ def test_controls_answer_on_press_and_a_confirmation_never_takes_a_click(site):
         page.click("#theme-toggle")
         assert page.evaluate(color) == "#ffffff", "the status bar follows the chosen theme"
         page.click("#theme-toggle")
+    finally:
+        context.close()
+
+
+def test_a_date_picker_offers_no_day_past_the_inputs_max(site):
+    """The picker replaces the native input, so it must carry max over itself (#252)."""
+    context, page, problems, base = _signed_in(site, WIDTHS["desktop"])
+    try:
+        page.goto(f"{base}/bloodwork/all?marker=1")
+        picker = page.locator('input.flatpickr-input[name="date"]').first
+        picker.wait_for(state="attached")
+        today = page.evaluate("new Date().toLocaleDateString('sv')")
+        offered = picker.evaluate(
+            "(el, day) => { const next = new Date(day + 'T00:00'); next.setDate(next.getDate() + 1);"
+            " return [el.max, el._flatpickr.isEnabled(day), el._flatpickr.isEnabled(next)]; }",
+            today,
+        )
+        assert offered == [today, True, False]
+        assert not problems, problems
     finally:
         context.close()
 
@@ -443,6 +493,32 @@ def test_a_job_card_does_not_replay_its_entrance_on_every_poll(site):
         page.locator("#job-status-9").wait_for()
         page.wait_for_timeout(2500)
         assert page.evaluate("window.__entrances") == 1, "one card, one entrance, however many polls"
+    finally:
+        context.close()
+
+
+def test_a_finished_job_clears_itself_unless_held_and_a_failed_one_stays(site):
+    context, page, _problems, base = _signed_in(site, WIDTHS["desktop"])
+    cards = "".join(
+        f'<article id="job-status-{job_id}"><div id="job-status-body-{job_id}" class="job-status-card" '
+        f'data-job-id="{job_id}" data-job-kind="oura_sync" data-job-status="{status}">{status}'
+        '<button type="button" data-job-dismiss>x</button></div></article>'
+        for job_id, status in ((9, "succeeded"), (10, "failed"))
+    )
+    try:
+        page.route("**/api/jobs/active*", lambda route: route.fulfill(content_type="text/html", body=cards))
+        page.goto(f"{base}/settings?tab=general&job_id=9")
+        succeeded, failed = page.locator("#job-status-9"), page.locator("#job-status-10")
+        succeeded.wait_for()
+        # Why: well inside the card's 6 s, so its own dismissal cannot be what clears the URL.
+        page.wait_for_url(lambda url: "job_id" not in url, timeout=2000)
+
+        succeeded.hover()
+        page.wait_for_timeout(7000)  # Why: past the 6 s a finished job is shown for.
+        assert succeeded.count() == 1, "a card under the pointer must not vanish"
+        page.mouse.move(0, 0)
+        succeeded.wait_for(state="detached", timeout=8000)
+        assert failed.count() == 1, "a failure stays until it is read"
     finally:
         context.close()
 
@@ -765,5 +841,30 @@ def test_the_training_dialog_stays_inside_the_safe_area(site):
             "el => { const s = getComputedStyle(el); return [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)]; }"
         )
         assert padding == [47, 47]
+    finally:
+        context.close()
+
+
+def test_the_day_jump_navigates_without_a_token_and_its_select_follows_the_theme(site):
+    """A GET form must not carry the CSRF token into the URL, history and logs.
+
+    The day jump shows only on a phone, where the calendar is too small to tap."""
+    context, page, _problems, base = _signed_in(site, WIDTHS["phone"])
+    popup = """() => {
+        const select = document.querySelector('.training-date-jump select');
+        return [getComputedStyle(select).colorScheme, getComputedStyle(select.options[0]).backgroundColor];
+    }"""
+    try:
+        page.goto(f"{base}/training")
+        assert page.evaluate(popup) == ["dark", "rgb(21, 26, 40)"], "the dark theme opens a dark popup"
+        page.click("#theme-toggle")
+        assert page.evaluate(popup) == ["light", "rgb(255, 255, 255)"], "the light theme opens a light popup"
+
+        jump = page.locator(".training-date-jump")
+        day = jump.locator("option").first.get_attribute("value")
+        jump.locator("select").select_option(day)
+        jump.locator("button[type=submit]").click()
+        page.wait_for_url(lambda url: f"day={day}" in url)
+        assert "_csrf_token" not in page.url
     finally:
         context.close()

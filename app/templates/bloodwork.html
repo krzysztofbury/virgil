@@ -72,7 +72,7 @@
     <div class="bw-edit-row">
         <form method="POST" action="/bloodwork/result/{{ r.id }}/edit" class="bw-edit-form">
             <input type="hidden" name="category" value="{{ current_category }}">
-            <label class="bw-edit-wide">{{ _("Date") }} <input type="date" name="date" value="{{ r.date }}" required></label>
+            <label class="bw-edit-wide">{{ _("Date") }} <input type="date" name="date" value="{{ r.date }}" max="{{ today }}" required></label>
             <label>{{ _("Value") }} <input type="number" name="value" step="any" value="{{ r.value }}" required></label>
             <label>{{ _("Text") }} <input type="text" name="value_text" value="{{ r.value_text or '' }}" maxlength="200"></label>
             <label class="bw-edit-wide">{{ _("Flag") }}
@@ -155,7 +155,7 @@
                 </label>
             </div>
             <div>
-                <label>{{ _("Date") }} <input type="date" name="date" required></label>
+                <label>{{ _("Date") }} <input type="date" name="date" max="{{ today }}" required></label>
             </div>
         </div>
         <div class="grid" style="margin-top: 0.75rem;">
