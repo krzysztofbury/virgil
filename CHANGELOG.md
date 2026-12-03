@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The image, CI and `.python-version` move to Python 3.14.10 and uv 0.13.8
   together; uv 0.13.5 cannot install 3.14.10, so Dependabot's Dockerfile-only
   bump failed the toolchain pin test. Both lockfiles are unchanged.
+- The image, CI and `.python-version` move to Python 3.15.2, and
+  `requires-python`, the classifier and Ruff's target to 3.15 (#203). The lock
+  takes `litellm` 1.109.0, which needs `fastuuid` (no cp315 wheel) only below
+  3.15, and `pyyaml` 6.0.4, the first release with cp315 wheels; `fastuuid`
+  leaves the lock. Every compiled dependency now installs from a wheel on 3.15,
+  so the slim image still needs no compiler. Dependabot no longer ignores
+  Python 3.15 image updates, and `tests/test_toolchain_pins.py` checks that
+  `pyproject.toml` targets the pinned Python minor version.
 - The WOD parser matches a written word to a listed one only when it is the
   same word or takes a plural or Polish ending ("pull-upy", "rowing"). A longer
   word that merely starts with it ("backpack", "wallet", "cleaner") no longer
