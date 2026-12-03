@@ -62,12 +62,7 @@ async def _context_parts(db, target_date: date_module) -> list[str]:
             )
         context_parts.append("\n".join(week_lines))
 
-    # 3. Weekly training schedule + what has actually been logged.
-    # This used to list every non-archived, non-ad_hoc row of training_exercises
-    # as a prescription. That block described a basement kettlebell program the
-    # user no longer follows, and the rows outlive the program by design (they
-    # anchor training_entries), so the staleness had no natural end. See
-    # app/services/training_schedule.py.
+    # Why: the schedule, not training_exercises rows, which outlive a program by design and listed a stale one.
     context_parts.append(await schedule_block(db, target_date))
 
     return context_parts
@@ -80,9 +75,7 @@ async def generate_andy_suggestions(db, day_iso: str) -> dict[str, str]:
     for part in await _context_parts(db, target_date):
         user_parts.append(part + "\n")
 
-    # Generous max_tokens: when litellm cannot map reasoning_effort for a model
-    # (e.g. newer Gemini flashes), drop_params discards the flag and the model
-    # thinks unbounded - a 2048 budget then truncates mid-JSON.
+    # Why: when litellm drops an unmapped reasoning_effort the model thinks unbounded, and 2048 truncated mid-JSON.
     raw = await call_llm(db, _SYSTEM_PROMPT, "\n".join(user_parts), json_mode=True, max_tokens=8192)
     data = parse_andy_response(raw)
     suggestions = {key: str(data.get(key) or "").strip()[:ANDY_VALUE_MAX] for key in ANDY_KEYS}

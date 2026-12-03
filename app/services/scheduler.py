@@ -108,7 +108,7 @@ async def _enqueue_due_summaries(db) -> None:
             continue
         if job_id is not None:
             logger.info("Experiment %s week summary job queued: %d", row["id"], job_id)
-            # One queued paid job per kind, so the rest wait for the next tick.
+            # Why: one queued paid job per kind, so the rest wait for the next tick.
             return
 
 
@@ -134,11 +134,9 @@ async def _enqueue_briefing(db, day_iso: str) -> None:
         logger.info("Scheduled morning briefing job queued: %d", result.job_id)
 
 
-# Morning briefings generate once per local day, but not before people wake up —
-# Oura sleep data usually lands after the night ends.
+# Why: not before people wake, since Oura sleep data usually lands after the night ends.
 BRIEFING_EARLIEST_HOUR = 6
-# On failure (LLM down, no provider), wait before retrying instead of hammering
-# the LLM every 60-second tick.
+# Why: after a failure, wait rather than call the LLM every 60-second tick.
 BRIEFING_RETRY_HOURS = 1.0
 
 
@@ -155,8 +153,7 @@ async def _check_and_run(db, user_id: str) -> None:
     """Run scheduled work that has not migrated to durable jobs yet."""
     now_iso = datetime.now(UTC).isoformat()
 
-    # Deleted goals past their restore window go even if nothing else is
-    # ever deleted, so no copy outlives what the page promises.
+    # Why: even if nothing else is ever deleted, no goal copy outlives the restore window the page promises.
     try:
         await purge_deleted_goals(db)
         await db.commit()
@@ -164,9 +161,7 @@ async def _check_and_run(db, user_id: str) -> None:
         await db.rollback()
         logger.exception("Failed to purge expired deleted goals")
 
-    # Morning briefing — once per local day, after BRIEFING_EARLIEST_HOUR.
-    # briefing_last_day is stamped by the handler once the briefing is stored,
-    # so a provider outage retries tomorrow instead of skipping the day.
+    # Why: the handler stamps briefing_last_day only once stored, so an outage retries rather than skipping the day.
     if await get_setting(db, "briefing_enabled", "0") == "1":
         from app.services.llm import llm_available
 
@@ -253,24 +248,22 @@ async def scheduler_tick() -> None:
     except Exception:
         logger.exception("Subscription lifecycle scheduler pass failed")
 
-    # Per-user backups never cover the registry. This function self-limits to
-    # once per 24 hours.
+    # Why: per-user backups never cover the registry; it limits itself to once per 24 hours.
     await maybe_backup_central()
 
-    # Security events are kept 180 days, so a public login form cannot fill the disk.
+    # Why: events are kept 180 days, so a public login form cannot fill the disk.
     try:
         await prune_auth_events()
     except Exception:
         logger.exception("Pruning auth events failed")
 
-    # A JSON import nobody confirmed holds a copy of someone's data.
+    # Why: an unconfirmed JSON import holds a copy of someone's data.
     try:
         await asyncio.to_thread(remove_stale_imports)
     except Exception:
         logger.exception("Removing stale imports failed")
 
-    # Self-limits to one run a day; account deletions go out every tick. In the
-    # background: an upload on a slow line must not hold up everyone's jobs.
+    # Why: in the background, so an upload on a slow line does not hold up everyone's jobs.
     global _offsite_task
     if _offsite_task is None or _offsite_task.done():
         _offsite_task = asyncio.create_task(_run_offsite())

@@ -35,11 +35,10 @@ logger = logging.getLogger(__name__)
 DAILY_PREFIX = "daily/"
 MONTHLY_PREFIX = "monthly/"
 UPLOAD_INTERVAL = timedelta(hours=24)
-# After a failure: soon enough to recover from a blip the same day, rarely
-# enough not to hammer a provider that is down.
+# Why: soon enough to recover from a blip the same day, rarely enough not to hammer a provider that is down.
 RETRY_AFTER = timedelta(hours=1)
 ALERT_EVERY = timedelta(hours=24)
-# One missed day is a retry; two mean nothing recent is off the machine.
+# Why: one missed day is a retry; two mean nothing recent is off the machine.
 OVERDUE_AFTER = timedelta(hours=48)
 
 _SETTINGS = {
@@ -75,8 +74,7 @@ def offsite_settings() -> OffsiteSettings | None:
     if missing:
         from app import server_settings
 
-        # Name where the gap is: an empty value saved in the app hides the
-        # environment's, so pointing at the variable alone would mislead.
+        # Why: an empty value saved in the app hides the environment's, so name where the gap is.
         where = [
             f"{name} (empty in Settings > Server)" if server_settings.source(_SETTINGS[name]) == "app" else name
             for name in missing
@@ -108,8 +106,7 @@ def _client(settings: OffsiteSettings):
         aws_secret_access_key=settings.secret_access_key,
         region_name="auto",
         config=Config(
-            # Only the checksums S3 itself requires: R2 does not take every
-            # default newer boto3 versions add.
+            # Why: R2 does not take every default checksum newer boto3 versions add.
             request_checksum_calculation="when_required",
             response_checksum_validation="when_required",
             retries={"mode": "standard", "max_attempts": 5},
@@ -120,7 +117,7 @@ def _client(settings: OffsiteSettings):
 
 
 def _state_dir() -> Path:
-    # Resolved at call time, like every backup path, so tests can move it.
+    # Why: resolved at call time, like every backup path, so tests can move it.
     return backup.BACKUP_DIR / "offsite"
 
 
@@ -154,8 +151,7 @@ def queue_deletion(db_filename: str) -> None:
         configured = offsite_settings() is not None
     except OffsiteConfigError:
         configured = True
-    # Turned off or half set now does not mean no copies were made before: the
-    # marker waits until copies are configured again.
+    # Why: off now does not mean no copies were made before; the marker waits until copies are configured.
     if not configured and not _state_dir().exists():
         return
     if not USER_FILE.fullmatch(db_filename):
@@ -202,7 +198,7 @@ def _delete_account_copies(settings: OffsiteSettings, names: list[str]) -> int:
 
 
 def _run_name(now: datetime) -> str:
-    # UTC, sortable: the newest run is the last one listed.
+    # Why: UTC and sortable, so the newest run is listed last.
     return now.astimezone(UTC).strftime("%Y-%m-%dT%H%M%SZ")
 
 
@@ -212,8 +208,7 @@ def _upload_run(settings: OffsiteSettings, now: datetime, monthly: str | None) -
     run = _run_name(now)
     workspace = backup.BACKUP_DIR
     workspace.mkdir(parents=True, exist_ok=True)
-    # Left by a run the container was killed in: plain database copies. Only
-    # this job writes these, and it holds the lock.
+    # Why: a killed run leaves plain database copies; only this job writes them, and it holds the lock.
     for stale in workspace.glob(".offsite-*"):
         shutil.rmtree(stale, ignore_errors=True)
     keys, total = [], 0
@@ -235,7 +230,7 @@ def _upload_run(settings: OffsiteSettings, now: datetime, monthly: str | None) -
             keys.append(key)
             total += size
     if monthly:
-        # Server-side copies, manifest last again.
+        # Why: copied in upload order, so the manifest lands last here too.
         for key in keys:
             client.copy_object(
                 Bucket=settings.bucket,
@@ -295,7 +290,7 @@ async def offsite_tick(now: datetime | None = None) -> None:
     try:
         settings = offsite_settings()
     except OffsiteConfigError:
-        # Reported once at startup and in Settings, not every minute.
+        # Why: reported once at startup and in Settings, not every minute.
         return
     if settings is None:
         return
@@ -317,8 +312,7 @@ async def offsite_tick(now: datetime | None = None) -> None:
             for name in pending:
                 (_pending_dir() / name).unlink(missing_ok=True)
             logger.info("Deleted %d off-site object(s) of %d account(s)", deleted, len(pending))
-            # The runs that held those files no longer restore as a whole: make
-            # a complete one now rather than tomorrow.
+            # Why: runs that held those files no longer restore whole, so make a complete one now.
             state["upload_now"] = True
             _write_state(state)
 
