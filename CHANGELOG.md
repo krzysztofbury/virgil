@@ -76,6 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- The date picker now honours an input's `min` and `max`. Freedom, life
+  scores, experiment entries and Blood Work already set them, but the picker
+  that replaces the native input ignored them and offered any day.
 - Blood Work refuses a result dated after today, on add and on correction,
   and both date fields stop at today. A result already stored ahead of today
   stays in the matrix but no longer becomes the marker's current value, change
