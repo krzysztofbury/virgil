@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- Blood Work refuses a result dated after today, on add and on correction,
+  and both date fields stop at today. A result already stored ahead of today
+  stays in the matrix but no longer becomes the marker's current value, change
+  and trend (#252).
 - Restoring a JSON export no longer refuses an account whose tables got a
   column by `ALTER TABLE`, so their columns sit in another order than in a
   freshly migrated copy. The check before the swap compares which columns each
