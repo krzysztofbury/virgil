@@ -8,7 +8,7 @@ guessed movement corrupts history silently.
 from app.i18n import N_
 from app.library_validation import LibraryWriteError
 
-# Mirrors the CHECK constraint written by migration 033.
+# Why: mirrors the CHECK constraint written by migration 033.
 EQUIPMENT = ("barbell", "dumbbell", "kettlebell", "plate", "bodyweight", "ball", "band", "machine", "other")
 ALIAS_MAX = 80
 MAX_ALIASES_PER_ENTRY = 20

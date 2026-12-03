@@ -12,7 +12,6 @@ renders empty, which is the failure it is supposed to catch.
 
 import sqlite3
 from datetime import date
-from pathlib import Path
 
 import pytest
 from conftest import csrf_token, user_db_path
@@ -22,14 +21,6 @@ def _page(auth_client) -> str:
     resp = auth_client.get("/training")
     assert resp.status_code == 200, f"training page must render, got {resp.status_code}"
     return resp.text
-
-
-@pytest.mark.to_delete(issue=261)
-def test_capture_form_is_the_only_input(auth_client):
-    html = _page(auth_client)
-
-    assert 'action="/training/wod"' in html, "the capture form is the page's one input"
-    assert 'name="wod_text"' in html
 
 
 def test_kpis_and_history_survive(auth_client):
@@ -262,23 +253,6 @@ def test_personal_best_efforts_are_bounded_and_disclosed(auth_client):
             conn.execute("DELETE FROM training_exercises WHERE id = ?", (exercise_id,))
         conn.commit()
         conn.close()
-
-
-@pytest.mark.to_delete(issue=261)
-def test_native_movement_picker_uses_theme_aware_popup_colors():
-    css = (Path(__file__).parents[1] / "app/static/css/app.css").read_text()
-    assert "select option, select optgroup" in css
-    assert "background-color: var(--bg-dropdown)" in css
-    assert "color-scheme: dark" in css
-    assert "color-scheme: light" in css
-
-
-@pytest.mark.to_delete(issue=261)
-def test_global_csrf_injector_excludes_navigation_forms():
-    script = (Path(__file__).parents[1] / "app/static/js/app.js").read_text()
-    assert "form.method.toUpperCase() === 'POST'" in script
-    assert "if (mutates && !form.querySelector" in script
-    # An hx-post form without method=POST getting its token: tests/test_browser_smoke.py saves one.
 
 
 def test_timed_personal_bests_group_by_duration(auth_client):

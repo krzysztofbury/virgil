@@ -2,7 +2,6 @@
 
 import sqlite3
 
-import pytest
 from conftest import user_db_path
 
 
@@ -22,17 +21,5 @@ def test_llm_provider_accepts_litellm_names(auth_client):
         assert n >= 5
         conn.execute("DELETE FROM llm_providers")
         conn.commit()
-    finally:
-        conn.close()
-
-
-@pytest.mark.to_delete(issue=262)
-def test_backup_enabled_on_after_migration_014(auth_client):
-    """Existing installs carried a seeded '0' that masked the new default —
-    migration 014 must flip it so backups actually run everywhere."""
-    conn = sqlite3.connect(user_db_path())
-    try:
-        value = conn.execute("SELECT value FROM app_settings WHERE key = 'backup_enabled'").fetchone()[0]
-        assert value == "1"
     finally:
         conn.close()

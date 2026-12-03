@@ -9,7 +9,6 @@ be lost to a cap.
 import re
 import sqlite3
 
-import pytest
 from conftest import csrf_token, user_db_path
 
 from app.routers.goals import FOCUS_SOFT_LIMIT
@@ -42,16 +41,6 @@ def _is_active(goal_id):
         return conn.execute("SELECT active FROM goals WHERE id = ?", (goal_id,)).fetchone()[0]
     finally:
         conn.close()
-
-
-@pytest.mark.to_delete(issue=262)
-def test_migration_adds_the_active_column(auth_client):
-    conn = sqlite3.connect(user_db_path())
-    try:
-        cols = {row[1] for row in conn.execute("PRAGMA table_info(goals)")}
-    finally:
-        conn.close()
-    assert "active" in cols
 
 
 def test_toggle_focus_flips_the_flag_both_ways(auth_client):
