@@ -25,60 +25,6 @@ def _any_builtin_id():
         conn.close()
 
 
-@pytest.mark.to_delete(issue=259)
-def test_configuration_tab_renders(auth_client):
-    resp = auth_client.get("/settings?tab=configuration")
-    assert resp.status_code == 200
-    assert "Exercise library" in resp.text
-    assert "built-in" in resp.text
-
-
-@pytest.mark.to_delete(issue=259)
-def test_add_edit_delete_user_row(auth_client):
-    token = csrf_token(auth_client, "/settings?tab=configuration")
-    resp = auth_client.post(
-        "/settings/library/add",
-        data={
-            "name": "Nordic Curl",
-            "section": "Core",
-            "sets": "3",
-            "reps": "5-8",
-            "notes": "slow eccentric",
-            "_csrf_token": token,
-        },
-        follow_redirects=False,
-    )
-    assert resp.status_code == 303
-    row = _row("Nordic Curl")
-    assert row is not None
-    assert row["builtin"] == 0
-    assert row["archived"] == 0
-
-    auth_client.post(
-        "/settings/library/update",
-        data={
-            "entry_id": str(row["id"]),
-            "name": "Nordic Curl (band)",
-            "section": "Core",
-            "sets": "4",
-            "reps": "5",
-            "notes": "",
-            "_csrf_token": token,
-        },
-        follow_redirects=False,
-    )
-    assert _row("Nordic Curl") is None
-    edited = _row("Nordic Curl (band)")
-    assert edited["sets"] == 4
-
-    auth_client.post(
-        "/settings/library/delete",
-        data={"entry_id": str(edited["id"]), "_csrf_token": token},
-        follow_redirects=False,
-    )
-    assert _row("Nordic Curl (band)") is None
-
-
 def test_add_with_metric_time_is_persisted(auth_client):
     """A user adding a cardio/erg movement through Settings -> App Config with
     metric=time must not silently fall back to the reps column default: a
