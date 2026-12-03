@@ -4,13 +4,13 @@ version = "0.10.0"
 description = "Personal life-tracking dashboard built with FastAPI, SQLite, Jinja2, and HTMX"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Framework :: FastAPI",
     "Intended Audience :: End Users/Desktop",
     "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
@@ -49,7 +49,9 @@ exclude-newer = "2026-10-21T00:00:00Z"
 # virtualenv: GHSA-cx6f-vjhg-g3cc. litellm 1.108.3 is the first release that
 # allows filelock 4, which fixes the filelock advisories (#154); it needs boto3
 # and botocore 1.43.117. opentelemetry-api 1.45.2 fixes CVE-2026-126360.
-exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-08T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z" }
+# Python 3.15 (#203): litellm 1.109.0 requires fastuuid, which has no cp315
+# wheel, only below 3.15; pyyaml 6.0.4 is the first release with cp315 wheels.
+exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-12T00:00:00Z", pyyaml = "2026-11-21T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z" }
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI idioms: Form()/Query()/Depends() in parameter defaults are the framework's API.
@@ -62,7 +64,7 @@ markers = ["to_delete(issue): marked by a test audit for replacement; see the is
 faulthandler_timeout = 120
 
 [tool.ruff]
-target-version = "py314"
+target-version = "py315"
 line-length = 120
 
 [tool.ruff.lint]

@@ -29,6 +29,20 @@ def test_image_python_matches_ci_and_checkout():
     )
 
 
+def test_project_targets_the_pinned_python_minor():
+    pinned = ".".join((ROOT / ".python-version").read_text().strip().split(".")[:2])
+    declared = {
+        "requires-python": _match(r'^requires-python = ">=([\d.]+)"$', "pyproject.toml"),
+        "classifier": _match(r'^    "Programming Language :: Python :: ([\d.]+)",$', "pyproject.toml"),
+        "ruff target-version": "3." + _match(r'^target-version = "py3(\d+)"$', "pyproject.toml"),
+    }
+    assert set(declared.values()) == {pinned}, (
+        f"The pinned Python is {pinned}, but pyproject.toml declares {declared}. "
+        "A minor version move updates requires-python, the classifier and Ruff's "
+        "target-version with the pins, then relocks with `uv lock`."
+    )
+
+
 def test_image_uv_matches_ci():
     image = _match(r"^COPY --from=ghcr\.io/astral-sh/uv:([\d.]+)@", "Dockerfile")
     ci = _match(r"^  UV_VERSION: '([\d.]+)'$", ".github/workflows/ci.yml")

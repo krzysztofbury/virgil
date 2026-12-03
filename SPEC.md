@@ -6,9 +6,9 @@ This document describes the architecture, conventions, and design decisions for 
 
 **Virgil** is a multi-user, self-hosted life-tracking dashboard built with FastAPI, SQLite, Jinja2, and HTMX. Identities live in a central registry database; each user's data lives in an isolated per-user SQLite database.
 
-- **Language:** Python 3.14
+- **Language:** Python 3.15
 - **Package manager:** [uv](https://github.com/astral-sh/uv)
-- **Formatter/Linter:** [ruff](https://github.com/astral-sh/ruff) (line-length: 120, target: py314)
+- **Formatter/Linter:** [ruff](https://github.com/astral-sh/ruff) (line-length: 120, target: py315)
 - **Security scanner:** [bandit](https://github.com/PyCQA/bandit)
 - **Database:** SQLite with WAL mode, versioned migration system
 - **Frontend:** Jinja2 templates + HTMX + Alpine.js + Chart.js
@@ -71,7 +71,7 @@ tests/                  - pytest suite; snapshots/ holds the schema snapshots
 ### Setup
 
 ```bash
-uv sync --locked --extra dev --python 3.14.10
+uv sync --locked --extra dev --python 3.15.2
 cp .env.example .env  # Fill in optional API keys
 ```
 
