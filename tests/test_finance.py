@@ -8,6 +8,7 @@ property 7, vehicle 5, income loss 5 out of 35.
 """
 
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 from conftest import user_db_path
@@ -276,3 +277,60 @@ def test_the_monthly_update_works_over_mcp(finance, client, monkeypatch):
     assert (overview["cushion"], overview["cushion_months"]) == (30005, 6.0)
     scoring = call("get_finance_scoring", {})
     assert [layer["name"] for layer in scoring["layers"]][:1] == ["Cash cushion"]
+
+
+def _tomorrow() -> str:
+    return (date.today() + timedelta(days=1)).isoformat()
+
+
+def test_a_balance_stored_ahead_of_today_does_not_reopen_a_closed_account(finance):
+    """The last balance that closes an account is the last one up to today (#251)."""
+    _setup(finance)
+    _record(finance, "2026-08-31", [{"account": "Savings", "amount": 30000}, {"account": "Bonds", "amount": 10000}])
+    _account(finance, name="Bonds", archived=True)
+    conn = sqlite3.connect(user_db_path())
+    conn.execute(
+        "INSERT INTO finance_balances (account_id, date, amount_minor) "
+        "SELECT id, ?, 500000 FROM finance_accounts WHERE name = 'Bonds'",
+        (_tomorrow(),),
+    )
+    conn.commit()
+    conn.close()
+
+    today = finance.get("/api/finance", headers=KEY).json()
+    assert today["cushion"] == today["total"] == 30000
+    on_the_day = finance.get("/api/finance", params={"date": "2026-08-31"}, headers=KEY).json()
+    assert on_the_day["cushion"] == 40000, "the day it was last recorded still counts it"
+
+
+def test_a_later_past_balance_still_carries_a_closed_account_across_the_days_between(finance):
+    """Past days keep #239's rule: the account was open then, so its balance carries."""
+    _setup(finance)
+    _record(finance, "2026-08-31", [{"account": "Savings", "amount": 30000}, {"account": "Bonds", "amount": 10000}])
+    _record(finance, "2026-09-30", [{"account": "Bonds", "amount": 9000}])
+    _account(finance, name="Bonds", archived=True)
+    between = finance.get("/api/finance", params={"date": "2026-09-15"}, headers=KEY).json()
+    assert between["cushion"] == 40000
+    after = finance.get("/api/finance", params={"date": "2026-10-15"}, headers=KEY).json()
+    assert after["cushion"] == 30000
+
+
+def test_a_balance_after_today_is_refused_but_a_stored_one_can_be_removed(finance):
+    _setup(finance)
+    refused = _record(finance, _tomorrow(), [{"account": "Savings", "amount": 30000}])
+    assert refused.status_code == 422
+    assert "today or earlier" in refused.json()["detail"]
+    assert _record(finance, date.today().isoformat(), [{"account": "Savings", "amount": 30000}]).status_code == 200
+
+    conn = sqlite3.connect(user_db_path())
+    conn.execute(
+        "INSERT INTO finance_balances (account_id, date, amount_minor) "
+        "SELECT id, ?, 500000 FROM finance_accounts WHERE name = 'Savings'",
+        (_tomorrow(),),
+    )
+    conn.commit()
+    removed = _record(finance, _tomorrow(), [{"account": "Savings", "amount": None}])
+    left = conn.execute("SELECT date FROM finance_balances").fetchall()
+    conn.close()
+    assert removed.status_code == 200, removed.text
+    assert left == [(date.today().isoformat(),)]

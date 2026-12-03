@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- A finance balance typed ahead of today no longer puts an archived account
+  back into the cushion and total: its last balance is taken up to today. Past
+  days are unchanged. Recording a balance after today is refused, and the
+  form's date stops at today; removing a balance stored ahead still works (#251).
 - Training refuses a session dated after today: the log form, `POST
   /api/training/sessions` and moving a session with `PATCH`, and the form's
   date stops at today. A session already stored ahead no longer counts in this
