@@ -863,3 +863,17 @@ def test_rows_counted_as_sets_are_not_the_row_erg():
     assert wod_parser._occurrences("rows", note) == [(2, 6)], "an alias spelled rows would still say so"
     assert wod_parser._occurrences("Bent-over Row", wod_parser._words("bent-over rows")) == [(0, 14)]
     assert wod_parser._occurrences("Row", wod_parser._words("rowing 500m")) == [(0, 6)]
+
+
+@pytest.mark.parametrize(
+    ("note", "movements"),
+    [
+        ("AMRAP 10: burpees, pull-ups", ["Burpee", "Pull-up"]),
+        ("warmup 20 squats\nclean 5x3", ["Air Squat", "Clean"]),
+    ],
+)
+def test_a_longer_name_never_spans_two_parts_of_the_note(tmp_path, monkeypatch, note, movements):
+    """ "burpees, pull-ups" is two movements, not the Burpee Pull-up alias across the comma."""
+    result = _parse_seeded(tmp_path, monkeypatch, note, [_entry(name) for name in movements])
+    assert [e.movement for e in result.entries] == movements
+    assert result.unmatched == []

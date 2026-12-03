@@ -338,10 +338,15 @@ async def parse_wod(db, text: str) -> ParsedWod:
     # for a movement the note never writes is refused (#187): the smaller models
     # map an unlisted name ("bieg", "pul ups") onto a listed movement, which
     # would hide exactly the gap `unmatched` exists to show.
-    note_words = _words(text)
+    note_parts = [[(w, s + p.start(), e + p.start()) for w, s, e in _words(p.group())] for p in _PART.finditer(text)]
     written = _longest_written(
         {
-            m["name"]: [span for term in [m["name"], *m["aliases"]] for span in _occurrences(term, note_words)]
+            m["name"]: [
+                span
+                for term in [m["name"], *m["aliases"]]
+                for words in note_parts
+                for span in _occurrences(term, words)
+            ]
             for m in movements
         }
     )
