@@ -76,6 +76,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
+- Training refuses a session dated after today: the log form, `POST
+  /api/training/sessions` and moving a session with `PATCH`, and the form's
+  date stops at today. A session already stored ahead no longer counts in this
+  week's sessions, volume and reps, `/api/summary` `training_week`,
+  `/api/training` and `/api/training/detail`, the recent-movement picker or
+  personal bests (#249).
 - The date picker now honours an input's `min` and `max`. Freedom, life
   scores, experiment entries and Blood Work already set them, but the picker
   that replaces the native input ignored them and offered any day.
