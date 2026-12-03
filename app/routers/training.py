@@ -27,7 +27,7 @@ from app.services.training_log import (
 from app.services.wod_movements import resolve_movement
 from app.services.wod_parser import canonical_movements
 from app.user_db import get_user_db_from_request
-from app.validation import truncate, valid_date
+from app.validation import past_or_today, truncate, valid_date
 
 WOD_PARSE_JOB_KIND = "wod_parse"
 
@@ -126,14 +126,15 @@ async def movement_tags(db) -> dict[str, list[str]]:
 async def recent_movements(db, limit: int = RECENT_MOVEMENT_LIMIT) -> list[str]:
     """Movement names the user logged most recently, newest first."""
     assert limit > 0, f"limit must be positive, got {limit}"
-    since = (date.today() - timedelta(days=RECENT_MOVEMENT_DAYS)).isoformat()
+    today = date.today()
+    since = (today - timedelta(days=RECENT_MOVEMENT_DAYS)).isoformat()
     rows = await db.execute_fetchall(
         "SELECT tex.name AS name, MAX(ts.date) AS last_date "
         "FROM training_entries te "
         "JOIN training_sessions ts ON te.session_id = ts.id "
         "JOIN training_exercises tex ON te.exercise_id = tex.id "
-        "WHERE ts.date >= ? GROUP BY tex.name ORDER BY last_date DESC LIMIT ?",
-        (since, limit),
+        "WHERE ts.date BETWEEN ? AND ? GROUP BY tex.name ORDER BY last_date DESC LIMIT ?",
+        (since, today.isoformat(), limit),
     )
     return [r["name"] for r in rows]
 
@@ -480,8 +481,8 @@ async def training_page(
 
     # Session count (simple count, no join inflation)
     session_count_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM training_sessions WHERE date >= ?",
-        (monday_str,),
+        "SELECT COUNT(*) as cnt FROM training_sessions WHERE date BETWEEN ? AND ?",
+        (monday_str, today.isoformat()),
     )
     kpi_sessions = session_count_row[0]["cnt"] if session_count_row else 0
 
@@ -493,8 +494,8 @@ async def training_page(
            FROM training_entries te
            JOIN training_sessions ts ON te.session_id = ts.id
            JOIN training_exercises tex ON te.exercise_id = tex.id
-           WHERE ts.date >= ?""",
-        (monday_str,),
+           WHERE ts.date BETWEEN ? AND ?""",
+        (monday_str, today.isoformat()),
     )
     kpi_volume = 0
     kpi_reps = 0
@@ -515,9 +516,9 @@ async def training_page(
            JOIN training_sessions ts ON te.session_id = ts.id
            JOIN training_exercises tex ON te.exercise_id = tex.id
            {_PB_LIBRARY_JOIN}
-           WHERE ts.date >= ? AND {_PB_COUNTED}
+           WHERE ts.date BETWEEN ? AND ? AND {_PB_COUNTED}
            ORDER BY ts.date DESC, te.id DESC LIMIT ?""",  # noqa: S608
-        (pb_since, MAX_PB_SOURCE_ENTRIES + 1),
+        (pb_since, today.isoformat(), MAX_PB_SOURCE_ENTRIES + 1),
     )
     personal_bests_overflow = len(pb_rows) > MAX_PB_SOURCE_ENTRIES
     # A load on other equipment than the movement's usual one is a separate
@@ -667,9 +668,11 @@ async def capture_wod(request: Request):
     form = await request.form()
 
     session_date = form.get("date", date.today().isoformat())
-    session_date = valid_date(session_date)
-    if not session_date:
+    if not valid_date(session_date):
         return error_redirect(request, "/training", _("That training date is not valid."))
+    session_date = past_or_today(session_date)
+    if not session_date:
+        return error_redirect(request, "/training", _("Choose a date of today or earlier."))
 
     wod_text = truncate(form.get("wod_text", "").strip(), 4000)
     if not wod_text:

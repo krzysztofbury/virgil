@@ -37,8 +37,7 @@ async def resolve_movement(db, name: str) -> int | None:
         "SELECT id, archived FROM training_exercises WHERE lower(name) = lower(?) LIMIT 1", (clean,)
     )
     if not existing:
-        # An alias ("T2B", "pistols") names a library movement; history lives
-        # under that movement's name, so look it up again by the canonical one.
+        # Why: history lives under the library movement's canonical name, not the alias typed ("T2B").
         canonical = await canonical_name(db, clean)
         if canonical and canonical.lower() != clean.lower():
             clean = canonical
@@ -54,21 +53,7 @@ async def resolve_movement(db, name: str) -> int | None:
             )
         return ex_id
 
-    # Unlike canonical_movements()'s unscoped full-table scan in
-    # wod_parser.py, this WHERE targets one specific name, so no tie-break is
-    # needed here even though exercise_library.name's UNIQUE(name COLLATE
-    # NOCASE) (migration 019) is ASCII-only and can't stop two rows differing
-    # only in a non-ASCII letter's case ('Ćwiczenie' vs 'ćwiczenie') from both
-    # existing (confirmed: SQLite lets that second INSERT through — see
-    # test_non_ascii_duplicate_names_each_resolve_unambiguously below). What
-    # that leaves is not ambiguity, though: `lower(name) = lower(?)` compares
-    # both sides with the SAME SQL lower() the UNIQUE constraint is built on,
-    # so if two rows both matched a given `clean`, they would — by
-    # transitivity of equality — also match each other's lower(name), which
-    # is exactly what UNIQUE(name COLLATE NOCASE) already forbids. So at most
-    # one row can ever satisfy this WHERE clause, for any `clean`, whether or
-    # not a Unicode-only duplicate of it exists elsewhere in the table —
-    # there is nothing left to order or limit among.
+    # Why: no tie-break: lower() folds as UNIQUE(name COLLATE NOCASE) does (ASCII only), so one row matches.
     lib = await db.execute_fetchall(
         "SELECT name, section, metric FROM exercise_library WHERE lower(name) = lower(?) AND archived = 0",
         (clean,),
@@ -78,17 +63,8 @@ async def resolve_movement(db, name: str) -> int | None:
         return None
 
     row = lib[0]
-    # ad_hoc = 1 below has no reader today, and that is a decision, not an
-    # oversight. It records provenance: this training_exercises row came from a
-    # note, not from the user's curated dictionary. The Settings listing reads
-    # exercise_library, not this table, so nothing surfaces the flag - do not
-    # read that as dead weight and drop the column without deciding how
-    # provenance gets recorded instead.
-    #
-    # `archived` on this table is the same shape in reverse: this module only
-    # ever CLEARS it (above, when a logged movement turns out to be archived).
-    # Setting it happens in Settings, on the exercise_library row. Two tables,
-    # two flags, one direction each.
+    # Why: ad_hoc = 1 records that the row came from a note; nothing reads it, but it is provenance, not dead weight.
+    # Why: this module only clears archived; Settings sets it on the exercise_library row.
     order_row = await db.execute_fetchall("SELECT COALESCE(MAX(display_order), 0) as m FROM training_exercises")
     next_order = (order_row[0]["m"] if order_row else 0) + 1
     cursor = await db.execute(

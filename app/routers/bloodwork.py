@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date as calendar_date
 from math import isfinite
 from urllib.parse import quote
 
@@ -9,7 +10,7 @@ from app.feedback import error_redirect, success_redirect
 from app.i18n import _
 from app.main import templates
 from app.user_db import get_user_db_from_request
-from app.validation import OptionalFormFloat, truncate, valid_date
+from app.validation import OptionalFormFloat, past_or_today, truncate, valid_date
 
 router = APIRouter()
 
@@ -60,7 +61,7 @@ def _trend(previous: float, latest: float, low, high) -> str:
 
 
 def marker_summary(marker_results: dict, marker: dict | None = None) -> dict:
-    """Latest value, its flag, and the change from the result before it.
+    """Latest value on or before today, its flag, and the change from the result before it.
 
     The mobile list answers one question - "where is this marker now, and which
     way did it move" - which the full date matrix can only answer by scrolling
@@ -77,7 +78,10 @@ def marker_summary(marker_results: dict, marker: dict | None = None) -> dict:
     marker = marker or {}
     decimals = marker_decimals(marker, marker_results)
 
-    dates = sorted(marker_results)
+    today = calendar_date.today().isoformat()
+    dates = sorted(day for day in marker_results if day <= today)
+    if not dates:
+        return empty
     latest = marker_results[dates[-1]]
     previous = marker_results[dates[-2]] if len(dates) > 1 else None
 
@@ -191,6 +195,7 @@ async def bloodwork_page(request: Request, category: str = "all"):
             "chart_values": chart_values,
             "chart_ref_low": chart_ref_low,
             "chart_ref_high": chart_ref_high,
+            "today": calendar_date.today().isoformat(),
         },
     )
 
@@ -213,9 +218,11 @@ async def save_result(
     value_text: str = Form(""),
     flag: str = Form(""),
 ):
-    date = valid_date(date)
-    if not date:
+    if not valid_date(date):
         return error_redirect(request, "/bloodwork", _("Choose a valid bloodwork date."))
+    date = past_or_today(date)
+    if not date:
+        return error_redirect(request, "/bloodwork", _("Choose a date of today or earlier."))
     if flag and flag not in ("", "H", "L"):
         return error_redirect(request, "/bloodwork", _("Choose a valid bloodwork result flag."))
     if not isfinite(value):
@@ -314,9 +321,11 @@ async def edit_result(
         return error_redirect(request, "/bloodwork", _("That blood result no longer exists."))
     marker = dict(rows[0])
     destination = _marker_page(category, marker["marker_id"])
-    date = valid_date(date)
-    if not date:
+    if not valid_date(date):
         return error_redirect(request, destination, _("Choose a valid bloodwork date."))
+    date = past_or_today(date)
+    if not date:
+        return error_redirect(request, destination, _("Choose a date of today or earlier."))
     if not isfinite(value):
         return error_redirect(request, destination, _("Enter the result as a number."))
     if flag == "auto":

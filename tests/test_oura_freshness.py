@@ -52,25 +52,22 @@ def test_a_connected_account_that_never_synced_says_so(tmp_path):
     assert _freshness(tmp_path, "connected") == {"age": None, "local": None, "stale": True}
 
 
-@pytest.mark.parametrize("status", [None, "configured", "error"])
-@pytest.mark.to_delete(issue=260)
-def test_nothing_is_said_without_a_connected_oura(tmp_path, status):
-    assert _freshness(tmp_path, status, _NOW.isoformat()) is None
-
-
 @pytest.fixture
-def connected_oura():
+def oura_synced_two_days_ago():
     conn = sqlite3.connect(user_db_path())
     synced = (datetime.now(UTC) - timedelta(days=2, hours=1)).isoformat()
-    conn.execute("DELETE FROM integrations WHERE provider = 'oura'")
-    conn.execute(
-        "INSERT INTO integrations (provider, client_id, client_secret_enc, status, last_sync_at) "
-        "VALUES ('oura', 'id', 'secret', 'connected', ?)",
-        (synced,),
-    )
-    conn.commit()
+
+    def store(status: str):
+        conn.execute("DELETE FROM integrations WHERE provider = 'oura'")
+        conn.execute(
+            "INSERT INTO integrations (provider, client_id, client_secret_enc, status, last_sync_at) "
+            "VALUES ('oura', 'id', 'secret', ?, ?)",
+            (status, synced),
+        )
+        conn.commit()
+
     try:
-        yield
+        yield store
     finally:
         conn.execute("DELETE FROM integrations WHERE provider = 'oura'")
         conn.commit()
@@ -78,8 +75,20 @@ def connected_oura():
 
 
 @pytest.mark.parametrize("page", ["/", "/oura"])
-def test_the_dashboard_and_oura_page_show_a_stale_sync(auth_client, connected_oura, page):
+def test_the_dashboard_and_oura_page_show_a_stale_sync(auth_client, oura_synced_two_days_ago, page):
+    oura_synced_two_days_ago("connected")
+
     html = auth_client.get(page).text
 
     assert '<small class="oura-freshness is-stale"' in html
     assert "Last synced 2 days ago</small>" in html
+
+
+@pytest.mark.parametrize("page", ["/", "/oura"])
+@pytest.mark.parametrize("status", ["configured", "error"])
+def test_pages_say_nothing_about_syncing_without_a_connected_oura(auth_client, oura_synced_two_days_ago, status, page):
+    oura_synced_two_days_ago(status)
+
+    html = auth_client.get(page).text
+
+    assert 'class="oura-freshness' not in html

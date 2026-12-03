@@ -227,8 +227,8 @@ async def api_summary(request: Request, db: ApiDb):
 
     week_start = (today - timedelta(days=today.weekday())).isoformat()
     sess = await db.execute_fetchall(
-        "SELECT COUNT(*) AS n, MAX(date) AS last_date FROM training_sessions WHERE date >= ?",
-        (week_start,),
+        "SELECT COUNT(*) AS n, MAX(date) AS last_date FROM training_sessions WHERE date BETWEEN ? AND ?",
+        (week_start, today_iso),
     )
 
     meas_rows = await db.execute_fetchall(
@@ -736,15 +736,16 @@ async def api_training(
     days: int = Query(7, ge=1, le=90, alias="range"),
 ):
     """Training sessions in the last N days with entry counts and core volume."""
-    since = (date.today() - timedelta(days=days - 1)).isoformat()
+    today = date.today()
+    since = (today - timedelta(days=days - 1)).isoformat()
     rows = await db.execute_fetchall(
         "SELECT s.id, s.date, s.duration_minutes, s.notes, COUNT(e.id) AS entries, "
         "COALESCE(SUM(CASE WHEN ex.metric = 'reps' THEN e.reps * COALESCE(e.weight, 0) ELSE 0 END), 0) AS volume_kg "
         "FROM training_sessions s "
         "LEFT JOIN training_entries e ON e.session_id = s.id "
         "LEFT JOIN training_exercises ex ON e.exercise_id = ex.id "
-        "WHERE s.date >= ? GROUP BY s.id ORDER BY s.date DESC",
-        (since,),
+        "WHERE s.date BETWEEN ? AND ? GROUP BY s.id ORDER BY s.date DESC",
+        (since, today.isoformat()),
     )
     return {"range_days": days, "since": since, "sessions": [dict(r) for r in rows]}
 
@@ -757,10 +758,11 @@ async def api_training_detail(
     """Full per-set training detail for the last N days (?range=7): each session broken
     into exercises (grouped) and every set — reps+weight, or weight+seconds for timed
     lifts (carries/holds, metric='time')."""
-    since = (date.today() - timedelta(days=days - 1)).isoformat()
+    today = date.today()
+    since = (today - timedelta(days=days - 1)).isoformat()
     sessions = await db.execute_fetchall(
-        "SELECT id, date, duration_minutes, notes FROM training_sessions WHERE date >= ? ORDER BY date DESC",
-        (since,),
+        "SELECT id, date, duration_minutes, notes FROM training_sessions WHERE date BETWEEN ? AND ? ORDER BY date DESC",
+        (since, today.isoformat()),
     )
     # One batched entries query instead of one per session (a 90-day range
     # would otherwise fire dozens of serialized SQLite queries).
