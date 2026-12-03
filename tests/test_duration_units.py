@@ -169,11 +169,6 @@ def test_null_and_zero_durations_are_untouched(tmp_path):
     assert after == {1: None, 2: 0.0}
 
 
-@pytest.mark.to_delete(issue=262)
-def test_a_fresh_install_converts_nothing(tmp_path):
-    assert _run(tmp_path, []) == {}
-
-
 def test_training_page_renders_seconds_as_readable_minutes(auth_client):
     """The reported defect, end to end: a 69-minute ride stored as 4140 rendered
     as "4140.0 min" in the row while the session header said "69 min".

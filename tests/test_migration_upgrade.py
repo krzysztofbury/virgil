@@ -81,3 +81,26 @@ def test_pre007_db_with_claude_provider_upgrades_cleanly(tmp_path):
     assert provider["model"] == "anthropic/claude-sonnet-4-20250514"
     assert provider["is_active"] == 1
     assert max(versions) >= 13, "Migration chain must complete past 007"
+
+
+def test_migration_014_turns_backups_on_for_an_install_seeded_off(tmp_path):
+    async def scenario():
+        import aiosqlite
+
+        from app.migrations.runner import run_migrations
+
+        db = await aiosqlite.connect(tmp_path / "pre014.db")
+        db.row_factory = aiosqlite.Row
+        try:
+            await run_migrations(db, up_to=13)
+            await db.execute("UPDATE app_settings SET value = '0' WHERE key = 'backup_enabled'")
+            await db.commit()
+
+            await run_migrations(db)
+
+            rows = await db.execute_fetchall("SELECT value FROM app_settings WHERE key = 'backup_enabled'")
+            return [r["value"] for r in rows]
+        finally:
+            await db.close()
+
+    assert asyncio.run(scenario()) == ["1"]

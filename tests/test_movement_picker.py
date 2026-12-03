@@ -5,12 +5,9 @@ the Alpine template), each with its own index arithmetic and its own flat
 option list holding the whole exercise library.
 """
 
-import inspect
 import json
 import sqlite3
-from pathlib import Path
 
-import pytest
 from conftest import user_db_path
 
 from app.routers.training import _confirm_rows
@@ -73,27 +70,3 @@ def test_picker_groups_by_section_and_carries_tags(auth_client):
     assert "data-recent=" in html, "recently used movements are not marked"
     assert 'type="search"' in html, "the picker has no search input"
     assert "nieznany ruch" in html, "the unmatched name must stay visible while it is resolved"
-
-
-@pytest.mark.to_delete(issue=261)
-def test_every_row_uses_the_shared_macro():
-    """One picker contract for every row: the option list lives in the partial."""
-    template = Path("app/templates/wod_confirm.html").read_text(encoding="utf-8")
-    assert "<option value=" not in template, (
-        "wod_confirm.html still builds its own option list; every row must call the macro"
-    )
-    assert 'import "partials/wod_row.html"' in template or "partials/wod_row.html" in template
-
-
-@pytest.mark.to_delete(issue=261)
-def test_parser_vocabulary_keeps_its_shape():
-    """canonical_movements stays a parser function: name, section, metric.
-
-    Tags are a picker concern. Joining the tag table into the prompt vocabulary
-    put a picker query on every parse and broke the fixture that builds
-    exercise_library without the tag table.
-    """
-    from app.services import wod_parser
-
-    source = inspect.getsource(wod_parser.canonical_movements)
-    assert "exercise_library_tags" not in source

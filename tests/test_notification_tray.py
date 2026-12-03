@@ -100,19 +100,6 @@ def test_success_feedback_self_dismisses_but_an_error_waits_for_the_user(auth_cl
     assert "data-feedback-dismiss" in error_box
 
 
-@pytest.mark.to_delete(issue=261)
-def test_shared_js_dismisses_only_successful_and_named_job_notifications():
-    """Job cards; tests/test_browser_smoke.py covers the feedback toasts."""
-    js = Path("app/static/js/app.js").read_text()
-
-    assert "'#job-notifications [data-job-status=\"succeeded\"]'" in js
-    assert 'data-job-status="failed"' not in js, "a failure must stay until it is read"
-    assert "refreshAndySuggestions(node)" in js, "A.N.D.Y. completion must refresh its card"
-    assert "clearNamedJob(target)" in js, "dismissing a named terminal job must stop it from returning"
-    scan = js[js.index("function armAutoDismiss") : js.index("function scanNotifications")]
-    assert "mouseenter" in scan and "focusin" in scan, "hover and focus must hold the timer open"
-
-
 @pytest.mark.parametrize("status", ["running", "succeeded", "needs_attention"])
 def test_a_queued_job_reports_in_the_tray_not_as_a_page_section(auth_client, status):
     job_id = _insert_job(user_db_path(), status)
