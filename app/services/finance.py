@@ -215,15 +215,26 @@ async def _balances_as_of(db: aiosqlite.Connection, day: str) -> dict[int, dict]
     return {row["account_id"]: dict(row) for row in rows}
 
 
+async def _last_balance_dates(db: aiosqlite.Connection) -> dict[int, str]:
+    """Each account's last balance date up to today: a row typed ahead of today never counts as the last."""
+    rows = await db.execute_fetchall(
+        "SELECT account_id, MAX(date) FROM finance_balances WHERE date <= ? GROUP BY account_id",
+        (date.today().isoformat(),),
+    )
+    return {row[0]: row[1] for row in rows}
+
+
 async def _state(db: aiosqlite.Connection, day: str, layers: list[dict], accounts: list[dict]) -> dict:
     balances = await _balances_as_of(db, day)
+    last_dates = await _last_balance_dates(db)
 
-    # Why: a closed account counts only on a day it was recorded; a later row must not reopen it.
+    # A closed account's last balance holds on the day it was recorded, not on
+    # any later day, whatever other accounts recorded. Earlier days are unchanged.
     def counts(account: dict) -> bool:
         balance = balances.get(account["id"])
         if not account["archived"]:
             return True
-        return balance is not None and balance["date"] == day
+        return balance is not None and not (balance["date"] == last_dates.get(account["id"]) and balance["date"] < day)
 
     counted = [account for account in accounts if counts(account)]
     snapshot = max((balances[a["id"]]["date"] for a in counted if a["id"] in balances), default=None)

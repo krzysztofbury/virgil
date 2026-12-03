@@ -76,11 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
 
 ### Fixed
-- Finance decides whether an archived account still counts from its balance
-  on or before the viewed day, so a balance dated later, including one typed
-  ahead of today, no longer puts a closed account back into the cushion and
-  total. Recording a balance after today is refused, and the form's date stops
-  at today; removing a balance stored ahead still works (#251).
+- A finance balance typed ahead of today no longer puts an archived account
+  back into the cushion and total: its last balance is taken up to today. Past
+  days are unchanged. Recording a balance after today is refused, and the
+  form's date stops at today; removing a balance stored ahead still works (#251).
 - Restoring a JSON export no longer refuses an account whose tables got a
   column by `ALTER TABLE`, so their columns sit in another order than in a
   freshly migrated copy. The check before the swap compares which columns each

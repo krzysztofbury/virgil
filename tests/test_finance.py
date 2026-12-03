@@ -283,18 +283,11 @@ def _tomorrow() -> str:
     return (date.today() + timedelta(days=1)).isoformat()
 
 
-def test_a_later_balance_does_not_bring_a_closed_account_back(finance):
-    """Excluded by its balance on or before the viewed day, not by its latest row anywhere (#251)."""
+def test_a_balance_stored_ahead_of_today_does_not_reopen_a_closed_account(finance):
+    """The last balance that closes an account is the last one up to today (#251)."""
     _setup(finance)
     _record(finance, "2026-08-31", [{"account": "Savings", "amount": 30000}, {"account": "Bonds", "amount": 10000}])
     _account(finance, name="Bonds", archived=True)
-    assert _record(finance, "2026-09-30", [{"account": "Bonds", "amount": 9000}]).status_code == 200
-
-    between = finance.get("/api/finance", params={"date": "2026-09-15"}, headers=KEY).json()
-    assert between["cushion"] == between["total"] == 30000
-    on_the_later_day = finance.get("/api/finance", params={"date": "2026-09-30"}, headers=KEY).json()
-    assert on_the_later_day["cushion"] == 39000, "a closed account still counts on a day it was recorded"
-
     conn = sqlite3.connect(user_db_path())
     conn.execute(
         "INSERT INTO finance_balances (account_id, date, amount_minor) "
@@ -303,8 +296,23 @@ def test_a_later_balance_does_not_bring_a_closed_account_back(finance):
     )
     conn.commit()
     conn.close()
+
     today = finance.get("/api/finance", headers=KEY).json()
-    assert today["cushion"] == today["total"] == 30000, "a row stored ahead of today does not reopen it"
+    assert today["cushion"] == today["total"] == 30000
+    on_the_day = finance.get("/api/finance", params={"date": "2026-08-31"}, headers=KEY).json()
+    assert on_the_day["cushion"] == 40000, "the day it was last recorded still counts it"
+
+
+def test_a_later_past_balance_still_carries_a_closed_account_across_the_days_between(finance):
+    """Past days keep #239's rule: the account was open then, so its balance carries."""
+    _setup(finance)
+    _record(finance, "2026-08-31", [{"account": "Savings", "amount": 30000}, {"account": "Bonds", "amount": 10000}])
+    _record(finance, "2026-09-30", [{"account": "Bonds", "amount": 9000}])
+    _account(finance, name="Bonds", archived=True)
+    between = finance.get("/api/finance", params={"date": "2026-09-15"}, headers=KEY).json()
+    assert between["cushion"] == 40000
+    after = finance.get("/api/finance", params={"date": "2026-10-15"}, headers=KEY).json()
+    assert after["cushion"] == 30000
 
 
 def test_a_balance_after_today_is_refused_but_a_stored_one_can_be_removed(finance):
