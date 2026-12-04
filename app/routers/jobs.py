@@ -26,8 +26,7 @@ _STATUS_LABELS = {
     "cancelled": N_("Cancelled"),
     "needs_attention": N_("Needs review"),
 }
-# Title-casing the kind reads as "Wod Parse" and "Andy Generation". These are
-# the names the user knows the features by.
+# Why: title-casing the kind reads as "Wod Parse"; these are the names the user knows the features by.
 _KIND_LABELS = {
     "andy_generation": N_("A.N.D.Y. suggestions"),
     "backup": N_("Backup"),
@@ -144,8 +143,7 @@ async def active_jobs(request: Request):
     db = get_user_db_from_request(request)
     jobs = [build_job_view(row) for row in await list_active_job_statuses(db)]
 
-    # Whatever this page just enqueued stays visible once it settles, so the
-    # outcome does not vanish the moment the job leaves the queue.
+    # Why: the job this page enqueued stays visible once settled, so its outcome does not vanish with the queue.
     named = request.query_params.get("job_id", "")
     named_status = next((job["status"] for job in jobs if str(job["id"]) == named), "")
     if named.isdigit() and not named_status:
@@ -154,8 +152,7 @@ async def active_jobs(request: Request):
             named_status = row["status"]
             jobs.append(build_job_view(row))
 
-    # A successful result is announced once, then the next poll returns to the
-    # active queue. Keeping its id here resurrects the toast after dismissal.
+    # Why: a success is announced once; keeping its id here resurrects the toast after dismissal.
     tray_query = f"?job_id={named}" if named.isdigit() and named_status != "succeeded" else ""
 
     return templates.TemplateResponse(

@@ -38,7 +38,7 @@ async def daily_page(request: Request, day: str | None = None, job_id: int | Non
     except ValueError, TypeError:
         return RedirectResponse("/daily", status_code=303)
     today = date_module.today()
-    # A day still ahead has nothing to record: every write refuses it.
+    # Why: every write refuses a day still ahead, so there is nothing to record for it.
     if target > today:
         return RedirectResponse("/daily", status_code=303)
     db = get_user_db_from_request(request)
@@ -83,7 +83,7 @@ async def daily_page(request: Request, day: str | None = None, job_id: int | Non
         expected = None
         for row in all_logs:
             row_date = row["date"]
-            # Skip today if this field isn't done yet (day not over)
+            # Why: today is not over, so a field not yet done does not count against it.
             if row_date == today_str and row[field] != "done":
                 continue
             d = date_module.fromisoformat(row_date)
@@ -98,8 +98,7 @@ async def daily_page(request: Request, day: str | None = None, job_id: int | Non
                 break
         habit_streaks[field] = {"label": label, "streak": streak}
 
-    # Completion heatmaps: the last 7 days, and 12 weeks for the longer trend.
-    # The 12 weeks always hold the last 7 days, so one query serves both.
+    # Why: the 12 weeks always hold the last 7 days, so one query serves both heatmaps.
     weeks = await completion_weeks(db, target, HEATMAP_WEEKS)
     done_by_day = {day["date"]: day["done"] or 0 for week in weeks for day in week["days"]}
     day_short_names = [weekday_short(index) for index in range(7)]
@@ -181,7 +180,7 @@ async def save_daily(
     date = valid_date(date)
     if not date:
         return error_redirect(request, "/daily", _("Invalid daily-log date."))
-    # Blank means the day was not rated. A number is still clamped into 1-10.
+    # Why: blank means the day was not rated, so only a given number is clamped into 1-10.
     if energy is not None:
         energy = max(1, min(10, energy))
     andy_body_desc = truncate(andy_body_desc, 500)
