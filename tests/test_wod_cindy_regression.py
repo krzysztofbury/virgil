@@ -22,7 +22,8 @@ import json
 import sqlite3
 
 import pytest
-from conftest import csrf_token, drain_jobs, user_db_path
+
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 WOD_TEXT = (
     "ZZ crossfit:\n"

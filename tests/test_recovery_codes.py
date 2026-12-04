@@ -3,19 +3,18 @@
 import asyncio
 import re
 import sqlite3
-from pathlib import Path
 
 import pyotp
 import pytest
-from conftest import _TMP, TEST_EMAIL, TEST_PASSWORD, csrf_token
 
 from app.central_db import count_recovery_codes, replace_recovery_codes
+from tests.helpers import TEST_EMAIL, TEST_PASSWORD, TMP, csrf_token
 
 CODE = re.compile(r"<code>([a-z2-9]{5}-[a-z2-9]{5})</code>")
 
 
 def _central():
-    conn = sqlite3.connect(Path(_TMP) / "central.db")
+    conn = sqlite3.connect(TMP / "central.db")
     conn.row_factory = sqlite3.Row
     return conn
 

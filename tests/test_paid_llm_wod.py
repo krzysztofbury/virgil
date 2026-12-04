@@ -14,7 +14,7 @@ from app.services.job_worker import AmbiguousJobError, JobContext
 from app.services.llm import LLMCallAmbiguousError
 from app.services.llm_jobs import enqueue_paid_llm_job, llm_result_published, paid_llm_job_key
 from app.services.wod_parser import ParsedEntry, ParsedWod
-from tests.conftest import csrf_token, drain_jobs, record_provider_calls, user_db_path
+from tests.helpers import csrf_token, drain_jobs, record_provider_calls, user_db_path
 
 _KIND = "wod_parse"
 

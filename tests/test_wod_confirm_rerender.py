@@ -9,7 +9,7 @@ invisible until they looked.
 import json
 import sqlite3
 
-from conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _new_session(parsed=None):

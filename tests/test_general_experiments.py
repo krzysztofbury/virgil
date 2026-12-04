@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
-from conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _create_general(auth_client, **overrides):

@@ -3,10 +3,8 @@
 import asyncio
 import sqlite3
 import uuid
-from pathlib import Path
 
 import pytest
-from conftest import _TMP
 
 from app.central_db import (
     RECOVERY_CODE_COUNT,
@@ -20,13 +18,14 @@ from app.central_db import (
     use_recovery_code,
     use_sign_in_link,
 )
+from tests.helpers import TMP
 
 
 @pytest.fixture
 def account(client):
     user_id = str(uuid.uuid4())
     email = f"link-{user_id[:8]}@example.com"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename) VALUES (?, ?, '', ?)",
         (user_id, email, f"{user_id}.db"),

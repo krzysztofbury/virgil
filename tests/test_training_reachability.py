@@ -5,7 +5,7 @@ import re
 import sqlite3
 from datetime import date
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 PENDING = json.dumps({"entries": [], "unmatched": [], "parse_error": ""})
 

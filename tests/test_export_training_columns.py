@@ -9,9 +9,9 @@ import asyncio
 import sqlite3
 
 import aiosqlite
-from conftest import user_db_path
 
 from app.services.markdown_export import _section_training
+from tests.helpers import user_db_path
 
 EXPORT_DATE = "2026-08-20"
 

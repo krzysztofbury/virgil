@@ -26,7 +26,7 @@ def test_no_template_has_an_inline_event_handler():
 def test_a_quote_in_an_exercise_name_stays_inside_its_confirm_text(auth_client):
     import sqlite3
 
-    from tests.conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     exercise = conn.execute(

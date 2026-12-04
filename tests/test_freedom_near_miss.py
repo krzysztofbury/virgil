@@ -12,12 +12,12 @@ import sqlite3
 from datetime import date
 
 import pytest
-from conftest import csrf_token, track_porn, user_db_path
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.freedom_log import FreedomWriteError, save_day
 from mcp_server import virgil_mcp
+from tests.helpers import csrf_token, track_porn, user_db_path
 
 # Why: a Wednesday: the week so far is three days, and an unbroken streak from the 1st is 13 days.
 TODAY = date(2026, 10, 14)

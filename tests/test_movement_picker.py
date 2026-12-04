@@ -8,9 +8,8 @@ option list holding the whole exercise library.
 import json
 import sqlite3
 
-from conftest import user_db_path
-
 from app.routers.training import _confirm_rows
+from tests.helpers import user_db_path
 
 
 def _new_parsed_session(parsed):

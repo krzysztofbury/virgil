@@ -7,7 +7,7 @@ week strip first and nothing actionable above the fold.
 import sqlite3
 from datetime import date
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 
 def _positions(html: str, *markers: str) -> list[int]:

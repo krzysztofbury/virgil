@@ -10,8 +10,9 @@ import os
 import sqlite3
 from datetime import date
 
-from conftest import csrf_token
 from fastapi.testclient import TestClient
+
+from tests.helpers import TMP, csrf_token
 
 # Why: Freedom days use today, since a habit tracked today refuses days before its start.
 DAY = "2024-02-29"
@@ -48,7 +49,7 @@ def test_one_accounts_writes_never_reach_another_account(auth_client, monkeypatc
     from app.main import app
 
     monkeypatch.setattr("app.config.REGISTRATION_OPEN", True)
-    users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
+    users_dir = os.path.join(TMP, "users")
     second = TestClient(app)
     second.portal = auth_client.portal
     try:

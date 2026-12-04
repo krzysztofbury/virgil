@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 _NOW = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")
 

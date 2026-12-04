@@ -177,7 +177,7 @@ def test_training_page_renders_seconds_as_readable_minutes(auth_client):
     """
     import sqlite3
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     ex_id = session_id = None

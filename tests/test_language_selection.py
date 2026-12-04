@@ -5,15 +5,15 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, TEST_PASSWORD, csrf_token
 from fastapi.testclient import TestClient
 
 from app.i18n import LANGUAGE_COOKIE
 from app.main import app
+from tests.helpers import TEST_EMAIL, TEST_PASSWORD, TMP, csrf_token
 
 
 def _account_language() -> str:
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     try:
         return central.execute("SELECT language FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     finally:
@@ -21,7 +21,7 @@ def _account_language() -> str:
 
 
 def _set_account_language(language: str) -> None:
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute("UPDATE users SET language = ? WHERE email = ?", (language, TEST_EMAIL))
     central.commit()
     central.close()
@@ -133,7 +133,7 @@ def test_signup_keeps_the_language_chosen_before_it(anonymous, monkeypatch):
         },
         follow_redirects=False,
     )
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     try:
         row = central.execute("SELECT id, language, db_filename FROM users WHERE email = ?", (email,)).fetchone()
         assert response.status_code == 303, response.text
@@ -143,7 +143,7 @@ def test_signup_keeps_the_language_chosen_before_it(anonymous, monkeypatch):
             central.execute("DELETE FROM users WHERE id = ?", (row[0],))
             central.commit()
             for suffix in ("", "-wal", "-shm"):
-                Path(_TMP, "users", row[2] + suffix).unlink(missing_ok=True)
+                Path(TMP, "users", row[2] + suffix).unlink(missing_ok=True)
         central.close()
 
 

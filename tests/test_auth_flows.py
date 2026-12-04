@@ -6,8 +6,9 @@ import re
 import sqlite3
 
 import pytest
-from conftest import TEST_EMAIL, TEST_PASSWORD, csrf_token
 from fastapi import HTTPException
+
+from tests.helpers import TEST_EMAIL, TEST_PASSWORD, csrf_token
 
 
 def _central_conn():

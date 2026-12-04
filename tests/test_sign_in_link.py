@@ -4,12 +4,11 @@ import asyncio
 import re
 import sqlite3
 import uuid
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, csrf_token
 
 from app.central_db import create_sign_in_link
+from tests.helpers import TMP, csrf_token
 
 EXPIRED = "That link has expired. Ask for a new one."
 
@@ -18,7 +17,7 @@ EXPIRED = "That link has expired. Ask for a new one."
 def account(client):
     user_id = str(uuid.uuid4())
     email = f"opener-{user_id[:8]}@example.com"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename) VALUES (?, ?, '', ?)",
         (user_id, email, f"{user_id}.db"),

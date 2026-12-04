@@ -4,7 +4,7 @@ Regression: parse_qs() cannot parse multipart boundaries, so every
 multipart/form-data POST (medical-PDF onboarding upload) was rejected 403.
 """
 
-from conftest import csrf_token
+from tests.helpers import csrf_token
 
 
 def test_multipart_form_token_accepted(auth_client):

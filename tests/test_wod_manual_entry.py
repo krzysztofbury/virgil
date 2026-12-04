@@ -16,9 +16,8 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from conftest import csrf_token, drain_jobs, user_db_path
-
 from app.routers.training import MAX_CONFIRM_ENTRIES, SEED_ROWS_ON_PARSE_FAILURE
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 
 def _fail_parse(monkeypatch):

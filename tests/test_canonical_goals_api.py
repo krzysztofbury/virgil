@@ -5,9 +5,9 @@ from urllib.parse import urlsplit
 
 import aiosqlite
 import pytest
-from conftest import csrf_token, user_db_path
 
 from app.services.goal_data import GoalDataError, create_rep, delete_goal_record, update_goal
+from tests.helpers import csrf_token, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 

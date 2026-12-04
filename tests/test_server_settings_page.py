@@ -2,12 +2,11 @@
 
 import re
 import sqlite3
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, csrf_token
 
 from app import server_settings
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 
 @pytest.fixture
@@ -23,7 +22,7 @@ def admin(auth_client, client, monkeypatch):
     yield auth_client, sent
     for setting in server_settings.SETTINGS:
         client.portal.call(server_settings.reset, setting.attribute)
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         central.execute("DELETE FROM server_llm_providers")
 
 
@@ -33,7 +32,7 @@ def _post(client, path: str, **data):
 
 
 def _role(role: str) -> None:
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         central.execute("UPDATE users SET role = ? WHERE email = ?", (role, TEST_EMAIL))
 
 
@@ -73,7 +72,7 @@ def test_a_saved_secret_is_never_shown_back_and_the_change_is_recorded(admin):
     page = client.get("/settings?tab=server").text
     assert "hunter2" not in page and "...wxyz" in page
     assert "old-hook" not in page and "...abcd" in page
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         detail = central.execute(
             "SELECT detail FROM auth_events WHERE event = 'server_setting' ORDER BY id DESC LIMIT 1"
         ).fetchone()[0]
@@ -108,7 +107,7 @@ def test_the_server_ai_key_is_added_and_put_in_use_from_the_page(admin):
     client, _sent = admin
     key = "xai-key-0000-9876"  # pragma: allowlist secret - synthetic fixture
     _post(client, "/admin/server/llm/add", provider="xai", model="xai/grok-4.7", api_key=key)
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         (provider_id,) = central.execute("SELECT id FROM server_llm_providers").fetchone()
     _post(client, "/admin/server/llm/activate", provider_id=str(provider_id))
     page = client.get("/settings?tab=server").text
@@ -155,7 +154,7 @@ def _unreadable_server_key(client, *, active: bool) -> None:
     provider_id = client.portal.call(server_llm.add_provider, "xai", "xai/grok-4.7", "xai-key")
     if active:
         client.portal.call(server_llm.activate_provider, provider_id)
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         unreadable = "not-a-fernet-token"  # pragma: allowlist secret - synthetic fixture
         central.execute("UPDATE server_llm_providers SET api_key_enc = ?", (unreadable,))
 

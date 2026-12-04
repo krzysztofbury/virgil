@@ -7,7 +7,7 @@ The tri-state button showed a colour and an icon. A yellow minus does not say
 import re
 import sqlite3
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 PROBE_DATE = "2026-08-19"
 
@@ -109,7 +109,7 @@ def _stored_energy(day: str):
 
 
 def _save_daily(client, day: str, energy: str, notes: str):
-    from conftest import csrf_token
+    from tests.helpers import csrf_token
 
     token = csrf_token(client, f"/daily/{day}")
     return client.post(

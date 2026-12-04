@@ -14,7 +14,7 @@ from app.services.job_handlers import handle_experiment_summary
 from app.services.job_worker import AmbiguousJobError, JobContext
 from app.services.llm import LLMCallAmbiguousError
 from app.services.llm_jobs import enqueue_paid_llm_job, llm_result_published, paid_llm_job_key
-from tests.conftest import csrf_token, drain_jobs, user_db_path
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 
 def _reset() -> None:

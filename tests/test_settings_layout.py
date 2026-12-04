@@ -9,7 +9,8 @@ import re
 import sqlite3
 
 import pytest
-from conftest import csrf_token, user_db_path
+
+from tests.helpers import csrf_token, user_db_path
 
 _GROUPS = {
     "backup_enabled": "1",

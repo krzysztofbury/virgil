@@ -4,21 +4,20 @@ import asyncio
 import re
 import sqlite3
 import uuid
-from pathlib import Path
 
 import pyotp
 import pytest
-from conftest import _TMP, TEST_EMAIL, csrf_token
 from fastapi.testclient import TestClient
 
 from app import config
 from app.central_db import create_invite, create_password_reset, create_sign_in_link, get_open_reset
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 FINISH = "Check your email to finish creating your account."
 
 
 def _central():
-    conn = sqlite3.connect(Path(_TMP) / "central.db")
+    conn = sqlite3.connect(TMP / "central.db")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -45,7 +44,7 @@ def cleanup():
         row = central.execute("SELECT id, db_filename FROM users WHERE email = ?", (email,)).fetchone()
         if row:
             central.execute("DELETE FROM users WHERE id = ?", (row["id"],))
-            (Path(_TMP) / "users" / row["db_filename"]).unlink(missing_ok=True)
+            (TMP / "users" / row["db_filename"]).unlink(missing_ok=True)
         central.execute("DELETE FROM sign_in_links WHERE email = ?", (email,))
     central.commit()
     central.close()
@@ -346,7 +345,7 @@ def _finish_onboarding(email: str) -> None:
     central = _central()
     db_filename = central.execute("SELECT db_filename FROM users WHERE email = ?", (email,)).fetchone()["db_filename"]
     central.close()
-    user_db = sqlite3.connect(Path(_TMP) / "users" / db_filename)
+    user_db = sqlite3.connect(TMP / "users" / db_filename)
     user_db.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('onboarding_completed', '1')")
     user_db.commit()
     user_db.close()

@@ -5,13 +5,12 @@ import re
 import sqlite3
 import time
 import uuid
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, csrf_token
 
 from app import config
 from app.services import mailer
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 CHECK_EMAIL = "Check your email"
 LINK_BUTTON = "Email me a sign-in link instead"
@@ -22,7 +21,7 @@ def link_only(auth_client):
     """A link-only account (no password), with the test admin signed up first."""
     user_id = str(uuid.uuid4())
     email = f"linkonly-{user_id[:8]}@example.com"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename, language) VALUES (?, ?, '', ?, 'pl')",
         (user_id, email, f"{user_id}.db"),
@@ -40,7 +39,7 @@ def link_only(auth_client):
 @pytest.fixture(autouse=True)
 def _forget_links():
     yield
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute("DELETE FROM sign_in_links")
     central.commit()
     central.close()

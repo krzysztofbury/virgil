@@ -6,18 +6,18 @@ import uuid
 from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, TEST_PASSWORD
 from fastapi.testclient import TestClient
 
 from app.main import app
 from mcp_server import virgil_mcp
+from tests.helpers import TEST_EMAIL, TEST_PASSWORD, TMP
 
 DAY = "2026-07-05"
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
 
 def _central():
-    return sqlite3.connect(Path(_TMP) / "central.db")
+    return sqlite3.connect(TMP / "central.db")
 
 
 def _token(email: str, scopes: list[str], days: int | None = 90) -> str:
@@ -48,7 +48,7 @@ def other_account(client):
     )
     central.commit()
     asyncio.run(create_user_db(filename))
-    path = Path(_TMP, "users", filename)
+    path = Path(TMP, "users", filename)
     conn = sqlite3.connect(path)
     conn.execute("INSERT INTO daily_logs (date, energy) VALUES (?, 2)", (DAY,))
     conn.commit()
@@ -69,7 +69,7 @@ def own_day(auth_client):
     central = _central()
     filename = central.execute("SELECT db_filename FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     central.close()
-    conn = sqlite3.connect(Path(_TMP, "users", filename))
+    conn = sqlite3.connect(Path(TMP, "users", filename))
     conn.execute("INSERT OR REPLACE INTO daily_logs (date, energy) VALUES (?, 9)", (DAY,))
     conn.commit()
     try:
@@ -188,7 +188,7 @@ def test_hosted_mcp_tools_act_as_the_token_with_its_scopes(auth_client, client, 
 
 
 def _settings_post(client, path: str, data: dict):
-    from conftest import csrf_token
+    from tests.helpers import csrf_token
 
     token = csrf_token(client, "/settings?tab=security")
     return client.post(path, data={**data, "_csrf_token": token}, follow_redirects=False)

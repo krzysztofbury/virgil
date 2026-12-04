@@ -12,7 +12,7 @@ import pytest
 
 import app.services.wod_parser as wod_parser
 from app.services.wod_parser import ParsedWod
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _reset() -> None:

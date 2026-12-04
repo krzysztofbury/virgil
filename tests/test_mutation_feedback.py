@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from tests.conftest import csrf_token, track_porn, user_db_path
+from tests.helpers import csrf_token, track_porn, user_db_path
 
 
 def test_mutation_handlers_do_not_return_silent_redirects():

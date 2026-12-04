@@ -6,7 +6,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from conftest import csrf_token
+from tests.helpers import csrf_token
 
 _USERS_DIR = Path(os.environ["VIRGIL_CENTRAL_DB_PATH"]).parent / "users"
 

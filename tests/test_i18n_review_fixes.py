@@ -2,26 +2,25 @@
 
 import asyncio
 import sqlite3
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL
 
 from app.i18n import N_, reset_language, set_language
+from tests.helpers import TEST_EMAIL, TMP
 
 
 @pytest.fixture
 def token(auth_client):
     from app.central_db import create_api_token
 
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     user_id = central.execute("SELECT id FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     central.close()
     secret = asyncio.run(create_api_token(user_id, "review", ["read", "write", "finance"], 1))
     try:
         yield {"Authorization": f"Bearer {secret}"}
     finally:
-        central = sqlite3.connect(Path(_TMP) / "central.db")
+        central = sqlite3.connect(TMP / "central.db")
         central.execute("DELETE FROM api_tokens WHERE name = 'review'")
         central.commit()
         central.close()

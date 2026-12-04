@@ -8,11 +8,11 @@ import re
 import sqlite3
 
 import pytest
-from conftest import user_db_path
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routers.api import router
+from tests.helpers import user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 
@@ -137,9 +137,8 @@ def test_no_session_route_falls_inside_an_api_key_pattern():
 def token_for(auth_client):
     import asyncio
 
-    from conftest import TEST_EMAIL
-
     from app.central_db import create_api_token, get_central_db
+    from tests.helpers import TEST_EMAIL
 
     async def make(scopes):
         db = await get_central_db()

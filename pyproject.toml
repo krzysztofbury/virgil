@@ -69,8 +69,14 @@ line-length = 120
 
 [tool.ruff.lint]
 # Why: shortcuts and dead code go to issues, not comments (AGENTS.md, Comments).
-select = ["E", "F", "I", "UP", "B", "SIM", "FIX", "ERA001"]
+select = ["E", "F", "I", "UP", "B", "SIM", "FIX", "ERA001", "TID251"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Why: pytest loads conftest.py itself; a test module importing it, or tests.helpers under a second name, loads it twice.
+"conftest".msg = "Import shared test helpers from tests.helpers; pytest loads conftest.py itself."
+"tests.conftest".msg = "Import shared test helpers from tests.helpers; pytest loads conftest.py itself."
+"helpers".msg = "Import the test helpers as tests.helpers, the one name they load under."
 
 [tool.ruff.format]
 quote-style = "double"

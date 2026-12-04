@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 
 def test_llm_provider_accepts_litellm_names(auth_client):

@@ -3,18 +3,17 @@
 import asyncio
 import sqlite3
 import uuid
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, csrf_token
 from fastapi.testclient import TestClient
 
 from app import config
 from app.central_db import count_recovery_codes, create_invite, replace_recovery_codes
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 
 def _central():
-    conn = sqlite3.connect(Path(_TMP) / "central.db")
+    conn = sqlite3.connect(TMP / "central.db")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -42,7 +41,7 @@ def make_account(auth_client, client):
         response = browser.post("/signup", data=data, follow_redirects=False)
         assert response.status_code == 303, response.text[:300]
         user = central.execute("SELECT id, db_filename FROM users WHERE email = ?", (email,)).fetchone()
-        user_db = sqlite3.connect(Path(_TMP) / "users" / user["db_filename"])
+        user_db = sqlite3.connect(TMP / "users" / user["db_filename"])
         user_db.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('onboarding_completed', '1')")
         user_db.commit()
         user_db.close()
@@ -57,7 +56,7 @@ def make_account(auth_client, client):
             row = central.execute("SELECT id, db_filename FROM users WHERE email = ?", (email,)).fetchone()
             if row:
                 central.execute("DELETE FROM users WHERE id = ?", (row["id"],))
-                (Path(_TMP) / "users" / row["db_filename"]).unlink(missing_ok=True)
+                (TMP / "users" / row["db_filename"]).unlink(missing_ok=True)
         central.commit()
         central.close()
 
@@ -196,7 +195,7 @@ def test_a_new_password_account_can_set_up_totp_before_onboarding(auth_client, c
         if row:
             central.execute("DELETE FROM users WHERE id = ?", (row["id"],))
             central.commit()
-            (Path(_TMP) / "users" / row["db_filename"]).unlink(missing_ok=True)
+            (TMP / "users" / row["db_filename"]).unlink(missing_ok=True)
         central.close()
 
 

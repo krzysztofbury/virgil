@@ -4,7 +4,7 @@ training sessions and body measurements."""
 import sqlite3
 from datetime import date, timedelta
 
-from conftest import csrf_token, track_porn, user_db_path
+from tests.helpers import csrf_token, track_porn, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 

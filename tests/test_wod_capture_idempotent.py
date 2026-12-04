@@ -10,9 +10,8 @@ import re
 import sqlite3
 from urllib.parse import urlsplit
 
-from conftest import csrf_token, drain_jobs, user_db_path
-
 from app.services.wod_parser import ParsedWod
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 TOKEN_FIELD = re.compile(r'name="capture_token" value="([0-9a-f]{32})"')
 

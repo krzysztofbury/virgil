@@ -9,7 +9,7 @@ lands with every set or not at all.
 import sqlite3
 from datetime import date, timedelta
 
-from conftest import track_porn, user_db_path
+from tests.helpers import track_porn, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 
@@ -272,7 +272,7 @@ def test_training_resolves_aliases_and_keeps_equipment_per_set(auth_client):
 
 
 def test_records_split_by_equipment_other_than_the_default(auth_client):
-    from conftest import stat_value_for_label
+    from tests.helpers import stat_value_for_label
 
     created = auth_client.post(
         "/api/training/sessions",

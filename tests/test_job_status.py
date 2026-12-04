@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from tests.conftest import TEST_EMAIL, csrf_token, user_db_path
+from tests.helpers import TEST_EMAIL, TMP, csrf_token, user_db_path
 
 _NOW = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")
 _TERMINAL = {"succeeded", "failed", "cancelled", "needs_attention"}
@@ -356,7 +356,7 @@ def test_same_numeric_job_id_resolves_inside_each_users_database(auth_client, mo
     _insert_job(first_path, "failed", kind="first_private", job_id=1)
     monkeypatch.setattr("app.config.REGISTRATION_OPEN", True)
     second = TestClient(app)
-    users_dir = Path(os.environ["_VIRGIL_TEST_TMP"]) / "users"
+    users_dir = TMP / "users"
     second_db_filename = None
     try:
         signup = second.post(

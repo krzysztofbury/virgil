@@ -7,13 +7,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import _TMP, csrf_token
+
+from tests.helpers import TMP, csrf_token
 
 PASSWORD = "invitee-password-123"  # pragma: allowlist secret - synthetic fixture
 
 
 def _central():
-    return sqlite3.connect(Path(_TMP) / "central.db")
+    return sqlite3.connect(TMP / "central.db")
 
 
 def _remove_account(email: str) -> None:
@@ -27,7 +28,7 @@ def _remove_account(email: str) -> None:
         central.close()
     if row:
         for suffix in ("", "-wal", "-shm"):
-            Path(_TMP, "users", row[0] + suffix).unlink(missing_ok=True)
+            Path(TMP, "users", row[0] + suffix).unlink(missing_ok=True)
 
 
 def _create_invite(auth_client, **fields) -> tuple[str, object]:

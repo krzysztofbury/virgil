@@ -11,7 +11,7 @@ import pytest
 
 import app.services.backup as backup_module
 from app.migrations.runner import run_migrations
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 _NOW = datetime(2026, 10, 19, 12, 0, tzinfo=UTC)
 _HOUR = timedelta(hours=1)

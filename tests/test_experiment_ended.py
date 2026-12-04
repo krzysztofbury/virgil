@@ -10,7 +10,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.services.experiment_weeks import experiment_calendar
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 
 def _experiment(start: date, weeks: int) -> int:

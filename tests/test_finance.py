@@ -11,7 +11,8 @@ import sqlite3
 from datetime import date, timedelta
 
 import pytest
-from conftest import user_db_path
+
+from tests.helpers import user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 TABLES = (
