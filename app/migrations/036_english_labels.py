@@ -32,7 +32,7 @@ BLOOD_CATEGORIES = {
 
 async def up(db: aiosqlite.Connection) -> None:
     for polish, english in GOAL_AREAS.items():
-        # goal_areas.name is UNIQUE: never collide with an area already named in English.
+        # Why: goal_areas.name is UNIQUE, so it never collides with an area already named in English.
         await db.execute(
             "UPDATE goal_areas SET name = ? WHERE name = ? AND NOT EXISTS (SELECT 1 FROM goal_areas WHERE name = ?)",
             (english, polish, english),

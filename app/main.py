@@ -20,11 +20,7 @@ from app.formatting import format_duration_seconds, format_ref_range, format_tho
 from app.rate_limit import RateLimitMiddleware
 from app.security_headers import SecurityHeadersMiddleware
 
-# Plain log lines, set before anything else configures the root logger. Left
-# unset, the MCP SDK installs Rich's handler when its server is created
-# (app.mcp_endpoint, imported below), and Rich renders every logged traceback
-# with syntax highlighting on the event loop: about a second per error on a
-# fast machine and several on the NAS, with every request waiting meanwhile.
+# Why: left unset, the MCP SDK installs Rich's handler, which renders each traceback on the event loop for a second or more.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
@@ -42,7 +38,7 @@ class RedactLinkSecrets(logging.Filter):
         return True
 
 
-# uvicorn configures this logger before it imports the app; a filter it does not remove.
+# Why: uvicorn configures this logger before it imports the app, and does not remove a filter.
 logging.getLogger("uvicorn.access").addFilter(RedactLinkSecrets())
 
 BASE_DIR = Path(__file__).parent
@@ -125,9 +121,7 @@ def get_app_version() -> str:
                     or "unknown"
                 )
         if not os.environ.get("VIRGIL_GIT_SHA"):
-            # Dev run: the SW caches /static/ cache-first under a name keyed on
-            # this version, and a bare git sha only changes per commit — suffix
-            # the start time so every restart serves fresh static assets.
+            # Why: the service worker caches /static/ under this version, and a git sha changes only per commit, so dev restarts get fresh assets.
             version = f"{version}-{int(time.time())}"
         _APP_VERSION = version
     return _APP_VERSION
@@ -137,7 +131,7 @@ def timezone_warning() -> str | None:
     """Every "today" (streaks, today's entries, the future-date checks) follows the
     server's local date. Without TZ that is UTC, so the day turns at the wrong hour
     for most people; say so at startup instead of silently."""
-    # The clock, not the variable: a misspelled TZ also falls back to UTC.
+    # Why: the clock, not the variable, since a misspelled TZ also falls back to UTC.
     if time.timezone == 0 and not time.daylight:
         return (
             f"The local clock is UTC (TZ={os.environ.get('TZ', '<unset>')}), so 'today' follows UTC. Set TZ to "
@@ -149,17 +143,17 @@ def timezone_warning() -> str | None:
 async def _start_application(app: FastAPI):
     from app.central_db import init_central_db, promote_admin_emails
 
-    # Version banner — proves WHICH code is running in the deploy logs.
+    # Why: the version banner proves which code runs in the deploy logs.
     _log = logging.getLogger("uvicorn")
     _version = get_app_version()
-    # Before any request: a key with no pinned account must not boot quietly.
+    # Why: before any request, since a key with no pinned account must not boot quietly.
     from app.routers.api import warn_if_api_user_unconfigured
 
     warn_if_api_user_unconfigured()
     if warning := timezone_warning():
         _log.warning(warning)
 
-    # Before anything below writes a backup or a pre-migration snapshot.
+    # Why: before anything below writes a backup or a pre-migration snapshot.
     from app.services.backup import BACKUP_DIR, backup_dir_problem, relocate_data_volume_backups
 
     if problem := await asyncio.to_thread(backup_dir_problem):
@@ -167,7 +161,7 @@ async def _start_application(app: FastAPI):
     from app.config import BACKUP_DIR_SETTING, IS_PROD
 
     if IS_PROD and not BACKUP_DIR_SETTING:
-        # Watchtower deploys a new image under the old compose file.
+        # Why: Watchtower deploys a new image under the old compose file.
         _log.warning(
             "Backups share the data volume (VIRGIL_BACKUP_DIR is unset): losing it loses them too. "
             "Apply the current docker-compose.yml to give them their own mount."
@@ -190,11 +184,7 @@ async def _start_application(app: FastAPI):
         app.state.central_migration_failure = True
         logging.getLogger(__name__).exception("Central database migration failed")
 
-    # Run pending migrations for EXISTING per-user databases. Without this,
-    # migrations only ever ran at account creation — new migrations silently
-    # never reached older databases. ALL users are migrated, not just active
-    # ones: a disabled account that gets re-enabled must not wake up with a
-    # stale schema.
+    # Why: migrations once ran only at account creation; every account, disabled too, must not wake up with a stale schema.
     from app.central_db import get_all_users
     from app.migrations.runner import count_pending_migrations, run_migrations
     from app.services.backup import snapshot_before_migration
@@ -203,29 +193,23 @@ async def _start_application(app: FastAPI):
     _migrated = 0
     if not app.state.central_migration_failure:
         for _user in await get_all_users():
-            # open_user_db lives INSIDE the try: one corrupt/unreadable database
-            # must degrade that account (visible via /healthz), never abort the
-            # whole lifespan and take every other user down with it.
+            # Why: one unreadable database must degrade its account (visible in /healthz), not abort the lifespan for everyone.
             _udb = None
             try:
                 _udb = await open_user_db(_user["db_filename"])
                 if await count_pending_migrations(_udb) > 0:
-                    # Image rollback cannot reverse a migration — keep a snapshot
-                    # of the pre-migration database next to the regular backups.
+                    # Why: an image rollback cannot reverse a migration, so a pre-migration snapshot sits next to the backups.
                     await snapshot_before_migration(_udb)
                 await run_migrations(_udb)
                 _migrated += 1
             except UserDatabaseMissing:
-                # Nothing to migrate, and nothing a redeploy can fix: the account
-                # answers 503 until its database is restored. Keeping /healthz
-                # green keeps every other account deployable.
+                # Why: a redeploy cannot fix a missing database; the account answers 503 and a green /healthz keeps the others deployable.
                 logging.getLogger(__name__).error(
                     "Startup migration skipped: database %s is missing", _user["db_filename"]
                 )
             except Exception:
                 logging.getLogger(__name__).exception("Startup migration failed for %s", _user["db_filename"])
-                # Surfaced via /healthz — a green healthcheck must not hide a user
-                # whose every request will fail on missing tables.
+                # Why: a green healthcheck must not hide an account whose every request fails on missing tables.
                 app.state.migration_failures.append(_user["db_filename"])
             finally:
                 if _udb is not None:
@@ -251,13 +235,13 @@ async def _start_application(app: FastAPI):
     try:
         offsite_settings()
     except OffsiteConfigError as exc:
-        # The scheduler skips it quietly, so this is where a typo gets noticed.
+        # Why: the scheduler skips it quietly, so this is where a typo gets noticed.
         _log.error("%s", exc)
         alert = f"{alert} {exc}." if alert else f"Virgil {_version} started, but: {exc}."
     from app.server_settings import current
 
     if alert and current.ALERT_WEBHOOK_URL:
-        # In the background: startup must not wait on a chat service.
+        # Why: startup must not wait on a chat service.
         app.state.startup_alert = asyncio.create_task(send_alert(current.ALERT_WEBHOOK_URL, alert))
 
     from app.services.scheduler import scheduler_loop
@@ -303,11 +287,7 @@ class CentralMigrationGuardMiddleware:
 
 
 app = FastAPI(title="Virgil", lifespan=lifespan)
-# The last one added runs first. Outermost to innermost: security headers wrap
-# every response (403, 429, 503 and login redirects included); the rate limit
-# and auth both run before CSRF, the only layer that reads a request body. The
-# language is resolved between auth (it needs the user) and CSRF (its errors are
-# shown to people).
+# Why: see docs/adr/0022-middleware-order.md
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(i18n.LanguageMiddleware)
 app.add_middleware(AuthMiddleware)
@@ -317,8 +297,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-# Cache-buster for /static/ links: the SW serves them cache-first, so only a
-# changed URL guarantees a fresh asset on the first load after an update.
+# Why: the service worker serves /static/ cache-first, so only a changed URL guarantees a fresh asset after an update.
 templates.env.globals["app_version"] = get_app_version()
 templates.env.filters["md"] = _md_inline
 templates.env.filters["strip_md"] = lambda t: re.sub(r"\*\*(.+?)\*\*", r"\1", t)

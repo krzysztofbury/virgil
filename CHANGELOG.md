@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The Decision Record comments in the core modules (`app/*.py`, the user and
+  central migrations, `app/services/`, `mcp_server/`, `scripts/` and
+  `evals/`) are one-line `# Why:` comments, and the ones that span modules or
+  record a rejected alternative moved to ADRs 0020 to 0027 in `docs/adr/`
+  (#266). Comments only: no code, SQL or behavior changes.
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15

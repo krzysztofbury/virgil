@@ -21,8 +21,7 @@ _COLUMNS = [
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # Only the SHA-256 of a token is stored. The secrets are 256 random bits, so a
-    # slow hash buys nothing and would rule out the unique index the lookup needs.
+    # Why: tokens are 256 random bits, so a slow hash buys nothing and would rule out the unique index the lookup needs.
     await db.execute(
         """CREATE TABLE api_tokens (
             id TEXT PRIMARY KEY,

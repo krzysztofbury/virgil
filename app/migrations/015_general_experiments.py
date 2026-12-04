@@ -38,17 +38,14 @@ async def up(db: aiosqlite.Connection) -> None:
     if "value" not in names:
         await db.execute("ALTER TABLE experiment_entries ADD COLUMN value INTEGER NOT NULL DEFAULT 0")
     if "duration_minutes" in names:
-        # Backfill + drop are keyed on duration_minutes existing (not on `value`
-        # missing): a crash-retry after ADD COLUMN committed must still backfill.
+        # Why: keyed on duration_minutes existing, not `value` missing, so a crash-retry after ADD COLUMN committed still backfills.
         await db.execute("UPDATE experiment_entries SET value = duration_minutes")
         await db.execute("ALTER TABLE experiment_entries DROP COLUMN duration_minutes")
 
     cols = await db.execute_fetchall("PRAGMA table_info(exercise_library)")
     names = {c[1] for c in cols}
     if "archived" not in names:
-        # `archived` is added LAST and thus marks this whole block as completed.
-        # Until then every row predates user-managed entries (no CRUD UI existed
-        # before 015), so flagging all rows builtin on a crash-retry is correct.
+        # Why: `archived` comes last and marks the block done; no CRUD UI existed before 015, so a retry may flag every row builtin.
         if "builtin" not in names:
             await db.execute("ALTER TABLE exercise_library ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0")
         await db.execute("UPDATE exercise_library SET builtin = 1")

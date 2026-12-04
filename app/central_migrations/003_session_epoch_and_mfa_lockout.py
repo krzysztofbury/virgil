@@ -3,10 +3,10 @@
 import aiosqlite
 
 _COLUMNS = [
-    # Signed into every session cookie; bumping it refuses every older session.
+    # Why: signed into every session cookie, so bumping it refuses every older session.
     ("session_epoch", "INTEGER NOT NULL DEFAULT 0"),
     ("mfa_failed_attempts", "INTEGER NOT NULL DEFAULT 0"),
-    # ISO-8601 UTC; empty when verification is not locked.
+    # Why: ISO-8601 UTC, and empty when verification is not locked.
     ("mfa_locked_until", "TEXT NOT NULL DEFAULT ''"),
 ]
 
