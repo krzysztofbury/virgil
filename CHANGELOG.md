@@ -98,6 +98,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The nine WOD parser, capture and scoring tests a test audit marked for
   replacement (#258). A capture test now proves that a model's set number
   below 1 reaches the confirm form as set 1, which the form accepts.
+- The guard in migration 021 that returned when `exercise_library` did not
+  exist (#292). Migration 009 creates the table and the runner applies
+  migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
 - The WOD note check credits each written phrase to the longest listed
