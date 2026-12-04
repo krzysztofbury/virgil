@@ -241,10 +241,6 @@
     "tests/test_llm_reasoning_effort.py": 1,
     "tests/test_mailer.py": 1,
     "tests/test_paid_llm_onboarding.py": 1,
-    "tests/test_scheduler_runs_paid_jobs.py": 1,
-    "tests/test_wod_capture.py": 1,
-    "tests/test_wod_eval_scoring.py": 1,
-    "tests/test_wod_parser.py": 6,
-    "tests/test_wod_partial_resolve.py": 1
+    "tests/test_scheduler_runs_paid_jobs.py": 1
   }
 }
