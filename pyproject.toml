@@ -49,8 +49,9 @@ exclude-newer = "2026-10-21T00:00:00Z"
 # virtualenv: GHSA-cx6f-vjhg-g3cc. litellm 1.108.3 is the first release that
 # allows filelock 4, which fixes the filelock advisories (#154); it needs boto3
 # and botocore 1.43.117; 1.109.0 drops fastuuid, which has no 3.15 wheel, on 3.15
-# (#203). opentelemetry-api 1.45.2 fixes CVE-2026-126360.
-exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-12T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z" }
+# (#203). opentelemetry-api 1.45.2 fixes CVE-2026-126360. pyyaml 6.0.4 ships the
+# cp315 wheels that 6.0.3 lacks (#299).
+exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-12T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z", pyyaml = "2026-11-21T00:00:00Z" }
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI idioms: Form()/Query()/Depends() in parameter defaults are the framework's API.
