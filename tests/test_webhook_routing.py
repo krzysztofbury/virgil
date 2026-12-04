@@ -101,7 +101,8 @@ def test_event_hmac_and_durable_coalescing(auth_client):
     assert auth_client.post(url, content=body, headers=_signed_headers(body, stale)).status_code == 403
     assert auth_client.post(url, content=body, headers=_signed_headers(body, "not-a-time")).status_code == 403
 
-    resp = auth_client.post(url, content=body, headers=_signed_headers(body))
+    delivery = _signed_headers(body)
+    resp = auth_client.post(url, content=body, headers=delivery)
     assert resp.status_code == 200
     assert resp.json() == {"status": "accepted"}
 
@@ -114,9 +115,8 @@ def test_event_hmac_and_durable_coalescing(auth_client):
         db.close()
     assert jobs == [("oura_sync", '{"days_back":2,"trigger":"webhook"}', "automatic", "queued")]
 
-    lower = {**_signed_headers(body)}
-    lower["x-oura-signature"] = lower["x-oura-signature"].lower()
-    resp = auth_client.post(url, content=body, headers=lower)
+    resent = {**delivery, "x-oura-signature": delivery["x-oura-signature"].lower()}
+    resp = auth_client.post(url, content=body, headers=resent)
     assert resp.status_code == 200
     assert resp.json() == {"status": "debounced"}
 
@@ -126,7 +126,7 @@ def test_event_hmac_and_durable_coalescing(auth_client):
         db.commit()
     finally:
         db.close()
-    resp = auth_client.post(url, content=body, headers=lower)
+    resp = auth_client.post(url, content=body, headers=resent)
     assert resp.status_code == 200
     assert resp.json() == {"status": "debounced"}
 
