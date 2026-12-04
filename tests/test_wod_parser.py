@@ -737,11 +737,14 @@ def test_a_movement_written_on_its_own_still_matches_the_seeded_library(tmp_path
 
 
 def test_rows_counted_as_sets_are_not_the_row_erg():
-    note = wod_parser._words("3 rows of 10 burpees")
-    assert wod_parser._occurrences("Row", note) == []
-    assert wod_parser._occurrences("rows", note) == [(2, 6)], "an alias spelled rows would still say so"
-    assert wod_parser._occurrences("Bent-over Row", wod_parser._words("bent-over rows")) == [(0, 14)]
-    assert wod_parser._occurrences("Row", wod_parser._words("rowing 500m")) == [(0, 6)]
+    text = "3 rows of 10 burpees"
+    note = wod_parser._words(text)
+    assert wod_parser._occurrences("Row", note, text) == []
+    assert wod_parser._occurrences("rows", note, text) == [(2, 6)], "an alias spelled rows would still say so"
+    bent = "bent-over rows"
+    assert wod_parser._occurrences("Bent-over Row", wod_parser._words(bent), bent) == [(0, 14)]
+    rowing = "rowing 500m"
+    assert wod_parser._occurrences("Row", wod_parser._words(rowing), rowing) == [(0, 6)]
 
 
 @pytest.mark.parametrize(
@@ -749,10 +752,33 @@ def test_rows_counted_as_sets_are_not_the_row_erg():
     [
         ("AMRAP 10: burpees, pull-ups", ["Burpee", "Pull-up"]),
         ("warmup 20 squats\nclean 5x3", ["Air Squat", "Clean"]),
+        ("5 rounds: burpees + pull-ups", ["Burpee", "Pull-up"]),
+        ("burpees/pull-ups 10 each", ["Burpee", "Pull-up"]),
+        ("EMOM 10 snatch + pull-ups", ["Snatch", "Pull-up"]),
+        ("3 rounds burpees+pull-ups", ["Burpee", "Pull-up"]),
     ],
 )
 def test_a_longer_name_never_spans_two_parts_of_the_note(tmp_path, monkeypatch, note, movements):
-    """ "burpees, pull-ups" is two movements, not the Burpee Pull-up alias across the comma."""
+    """ "burpees, pull-ups" and "burpees + pull-ups" are two movements, not the
+    Burpee Pull-up alias across the separator."""
     result = _parse_seeded(tmp_path, monkeypatch, note, [_entry(name) for name in movements])
     assert [e.movement for e in result.entries] == movements
     assert result.unmatched == []
+
+
+
+def test_a_listed_name_with_a_plus_or_slash_matches_only_with_that_separator(tmp_path, monkeypatch):
+    """A name may carry the separator itself; the note must write it in the same place."""
+    library = {"Snatch + Overhead Squat": [], "Snatch": [], "Overhead Squat": [], "Clean/Jerk Complex": []}
+    entries = [_entry("Snatch + Overhead Squat"), _entry("Clean/Jerk Complex")]
+    result = _parse_with_aliases(
+        tmp_path, monkeypatch, "snatch + overhead squat 5x1, clean/jerk complex 3x1", entries, library
+    )
+    assert [e.movement for e in result.entries] == ["Snatch + Overhead Squat", "Clean/Jerk Complex"]
+    assert result.unmatched == []
+
+    (tmp_path / "across").mkdir()
+    across = _parse_with_aliases(
+        tmp_path / "across", monkeypatch, "snatch/overhead squat 5x1", [_entry("Snatch + Overhead Squat")], library
+    )
+    assert across.entries == []
