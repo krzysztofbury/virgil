@@ -7,8 +7,7 @@
     <p class="text-muted"><a href="/experiments/{{ experiment.id }}">&larr; {% trans title=experiment.title %}Back to {{ title }}{% endtrans %}</a></p>
 </div>
 
-{# One form and one Save for the basics and every metric: a Save per metric row
-   next to "Save Changes" lost whatever was typed in the rows not saved. #}
+{# Why: one form and one Save, because a Save per metric row lost whatever was typed in the rows not saved. #}
 <form action="/experiments/{{ experiment.id }}/edit" method="post" id="experiment-edit" data-validate>
     <div class="card" style="margin-bottom: 1rem;">
         <div class="card-header"><h3>{{ _("Basics") }}</h3></div>
@@ -83,7 +82,7 @@
             <input type="hidden" name="metric_{{ m.id }}_source_match" value="">
             {% endif %}
         </div>
-        {# Last in the row, and asks first: the delete takes the metric's entries. #}
+        {# Why: last in the row and confirmed first, because the delete takes the metric's entries. #}
         <button type="submit" class="btn btn-danger btn-sm exp-edit-metric-delete"
                 formaction="/experiments/{{ experiment.id }}/metric/{{ m.id }}/delete" formnovalidate
                 data-confirm="{% trans name=m.name, count=m.entry_count %}Delete metric {{ name }} and its {{ count }} logged entry? Unsaved changes on this page are lost.{% pluralize %}Delete metric {{ name }} and its {{ count }} logged entries? Unsaved changes on this page are lost.{% endtrans %}">{{ _("Delete") }}</button>

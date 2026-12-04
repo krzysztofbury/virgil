@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Template comments in `app/templates/` are one-line `Why:` comments (#266):
+  section labels that repeated the markup are gone, and the WOD confirm form's
+  no-script contract and the legal pages' self-hosting rules moved to
+  `docs/adr/0040-wod-confirm-form-saves-without-script.md` and
+  `docs/adr/0041-legal-pages-describe-the-hosted-instance.md`. The note asking
+  for a lawyer's read of the terms' liability section is now #289. Nothing
+  rendered changes.
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15

@@ -1,7 +1,4 @@
-{# Settings > Server, for admins (#179). A value saved here overrides the
-   environment variable named under it until Reset; secrets are never shown
-   back, only their last characters. Every change is logged and sent to the
-   alert webhook that was set before it. #}
+{# Why: a saved value overrides its environment variable until Reset; secrets show only their last characters, and each change goes to the webhook set before it (#179). #}
 <p class="settings-lead">{{ _("These apply to the whole server and take effect at once. A value saved here replaces the one from the environment until you reset it. Every change is listed under Users, Security events, and sent to the alert webhook.") }}</p>
 
 <section class="card settings-card" id="server-ai">

@@ -7,9 +7,7 @@
 </div>
 
 <div id="settings-content">
-{# Grouped by what a person wants to do, not by how the app is built: every
-   setting about one topic lives on one tab, and each card says what is true
-   now before it offers controls. #}
+{# Why: grouped by what a person wants to do, not how the app is built; each card says what is true now before it offers controls. #}
 <nav class="tabs settings-tabs">
     {% set tab_labels = {'general': _('General'), 'ai': _('AI'), 'configuration': _('Training'), 'integrations': _('Connections'), 'data': _('Data'), 'security': _('Security'), 'users': _('Users'), 'server': _('Server')} %}
     {% for t in tabs %}
@@ -23,7 +21,7 @@
     {% endfor %}
 </nav>
 
-{# Confirming it is you: password, else an authenticator code, else a fresh link sign-in (#168). #}
+{# Why: confirming it is you takes a password, else an authenticator code, else a fresh link sign-in (#168). #}
 {% macro identity_fields() %}
     {% if has_password %}
     <label>{{ _("Your password") }}
@@ -39,14 +37,13 @@
 {% endmacro %}
 
 {% if active_tab == 'general' %}
-<!-- ═══ GENERAL ═══ -->
 <section class="card settings-card" id="language">
     <div class="card-header"><h3>{{ _("Language") }}</h3></div>
-    {# One click saves; kept on the account, so it follows you to another device (#152). #}
+    {# Why: one click saves, kept on the account so it follows you to another device (#152). #}
     <form method="POST" action="/language" class="settings-choice" role="group" aria-label="{{ _("Language") }}">
         <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
         <input type="hidden" name="next" value="/settings?tab=general">
-        {# Each name in its own language, as on the sign-in pages. #}
+        {# Why: each name is in its own language, as on the sign-in pages. #}
         <button type="submit" name="language" value="en" lang="en"
                 class="level-chip {{ 'selected' if current_language() == 'en' else '' }}"
                 aria-pressed="{{ 'true' if current_language() == 'en' else 'false' }}">English</button>
@@ -68,7 +65,7 @@
                 <span class="module-desc">{{ _("Break free from habits that hold you back. Each habit you choose gets a daily check-in, a log of the urges you survive and its own streak. Only you see it.") }}</span>
             </span>
         </label>
-        {# The habits under the switch that governs them, shown as soon as it is on. #}
+        {# Why: the habits sit under the switch that governs them and show as soon as it is on. #}
         <fieldset class="module-habits" x-show="freedom" x-cloak>
             <legend>{{ _("Habits you're working on") }}</legend>
             <input type="hidden" name="freedom_habits_shown" value="1">
@@ -132,7 +129,6 @@
 {% endif %}
 
 {% elif active_tab == 'ai' %}
-<!-- ═══ AI ═══ -->
 {% set active_provider = llm_providers | selectattr('is_active') | first %}
 <section class="card settings-card" id="ai-model">
     <div class="card-header">
@@ -179,9 +175,7 @@
     </p>
     {% endif %}
 
-    {# An ordered scale, so it reads as one: pick a level and it saves. Each chip
-       carries its own value and the server re-renders the choice, so there is
-       no client state to drift and this still works without scripts. #}
+    {# Why: an ordered scale that saves on pick; each chip carries its value and the server re-renders the choice, so no client state drifts and it works without scripts. #}
     <form method="POST" action="/settings/llm/reasoning" class="thinking-level">
         <div class="thinking-level-head">
             <span class="thinking-level-title" id="thinking-level-title">{{ _("Thinking level") }}</span>
@@ -285,7 +279,6 @@
 </section>
 
 {% elif active_tab == 'configuration' %}
-<!-- ═══ TRAINING ═══ -->
 <section class="card settings-card">
     <div class="card-header"><h3>{{ _("Training days") }}</h3></div>
     <p class="settings-lead">{{ _("The A.N.D.Y. planner uses these to tell whether today is a training day. It never picks the exercises.") }}</p>
@@ -316,9 +309,7 @@
         {% for t in library_all_tags %}<option value="{{ t }}">{% endfor %}
     </datalist>
 
-    {# Search and filter over the rows already on the page: no request, no new
-       endpoint. Progressive enhancement - with Alpine absent every row stays
-       visible, because nothing starts hidden. #}
+    {# Why: it filters only the rows already on the page, with no request; nothing starts hidden, so without Alpine every row stays visible. #}
     <div class="library-controls" x-data="libraryFilter">
         <input type="search" placeholder="{{ _("search name or tag") }}" x-model="query" @input="apply()"
                aria-label="{{ _("Search the exercise library") }}">
@@ -374,8 +365,7 @@
             <summary>{{ _("Edit") }}</summary>
             <div class="library-edit-body">
                 {% if ex.builtin %}
-                {# Tags are the person's own metadata, not part of a built-in row's
-                   frozen identity, so this form only posts entry_id + tags. #}
+                {# Why: tags are the person's own metadata, not part of a built-in row's frozen identity, so this form posts only entry_id and tags. #}
                 <form action="/settings/library/update" method="post" class="library-form">
                     <input type="hidden" name="entry_id" value="{{ ex.id }}">
                     <label class="library-form-wide">{{ _("Tags") }}
@@ -457,7 +447,6 @@
 </section>
 
 {% elif active_tab == 'integrations' %}
-<!-- ═══ CONNECTIONS ═══ -->
 {% set oura_state = oura_integration.status if oura_integration else 'none' %}
 <section class="card settings-card integration-card">
     <div class="card-header">
@@ -591,7 +580,6 @@
 <p class="settings-later">{{ _("Garmin and Apple Health are planned.") }}</p>
 
 {% elif active_tab == 'data' %}
-<!-- ═══ DATA ═══ -->
 {% set backup = backup_status %}
 <section class="card settings-card" id="backups">
     <div class="card-header">
@@ -637,15 +625,13 @@
         </div>
         <div class="settings-actions">
             <button type="submit" class="btn btn-primary btn-sm">{{ _("Save") }}</button>
-            {# formaction, not a nested <form> (invalid HTML that browsers flatten):
-               the backup endpoint ignores the other fields, and its redirect
-               carries the real outcome. #}
+            {# Why: formaction, not a nested form (invalid HTML that browsers flatten); the backup endpoint ignores the other fields and its redirect carries the outcome. #}
             <button type="submit" formaction="/settings/backup/now" class="btn btn-outline btn-sm">{{ _("Back up now") }}</button>
         </div>
     </form>
 
     {% if offsite %}
-    {# Administrators only: off-site copies cover every account. #}
+    {# Why: administrators only, because off-site copies cover every account. #}
     <div class="settings-subsection" id="offsite-status">
         <div class="settings-subsection-head">
             <h4>{{ _("Off-site copies, all accounts") }}</h4>
@@ -806,11 +792,10 @@
 </section>
 
 {% elif active_tab == 'security' %}
-<!-- ═══ SECURITY ═══ -->
 <section class="card settings-card" id="password">
     <div class="card-header"><h3>{{ _("Password") }}</h3></div>
     {% if not has_password %}
-    {# A link-only account (#168) signs in with emailed links; it may add a password. #}
+    {# Why: a link-only account (#168) signs in with emailed links and may add a password. #}
     <p class="settings-lead">{{ _("You sign in with emailed links. A password lets you sign in without your inbox.") }}</p>
     <details class="settings-more">
         <summary>{{ _("Add a password") }}</summary>
@@ -880,7 +865,7 @@
         <a href="/settings/mfa" class="btn btn-sm {{ 'btn-outline' if mfa_enabled else 'btn-primary' }}">{{ _("Manage two-factor sign-in") if mfa_enabled else _("Set up two-factor sign-in") }}</a>
     </div>
     {% if mfa_enabled %}
-    {# One-time codes for a lost authenticator (#168), confirmed with the second factor. #}
+    {# Why: one-time codes for a lost authenticator (#168), confirmed with the second factor. #}
     <div class="settings-subsection recovery-codes-settings">
         <h4>{{ _("Recovery codes") }}</h4>
         <p class="settings-lead">
@@ -906,5 +891,5 @@
 
 {% endif %}
 
-</div><!-- #settings-content -->
+</div>
 {% endblock %}
