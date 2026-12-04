@@ -9,7 +9,7 @@ from starlette.requests import Request
 
 from app.db import LIFE_AREAS
 from app.services.ranges import range_context
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 TODAY = date.today()
 IN_FOUR = (TODAY - timedelta(days=3)).isoformat()

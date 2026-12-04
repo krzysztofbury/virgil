@@ -9,7 +9,7 @@ import pytest
 
 from app.migrations.runner import run_migrations
 from app.services.oura_api import oura_sync_freshness
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 _NOW = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
 

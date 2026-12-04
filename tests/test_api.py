@@ -4,7 +4,8 @@ import sqlite3
 from datetime import date
 
 import pytest
-from conftest import csrf_token, track_porn, user_db_path
+
+from tests.helpers import TMP, csrf_token, track_porn, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 
@@ -63,11 +64,11 @@ def test_disabled_owner_does_not_hand_the_api_key_to_the_next_admin(auth_client,
     """
     import os
 
-    from conftest import TEST_EMAIL, csrf_token
     from fastapi.testclient import TestClient
 
     import app.routers.api as api_module
     from app.main import app
+    from tests.helpers import TEST_EMAIL, csrf_token
 
     other_email = "other-admin@example.com"
     marker = "other-admin-private-note"
@@ -93,7 +94,7 @@ def test_disabled_owner_does_not_hand_the_api_key_to_the_next_admin(auth_client,
         second_db = central.execute("SELECT db_filename FROM users WHERE email = ?", (other_email,)).fetchone()[0]
         central.commit()
 
-        users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
+        users_dir = os.path.join(TMP, "users")
         user_conn = sqlite3.connect(os.path.join(users_dir, second_db))
         user_conn.execute(
             "INSERT INTO daily_logs (date, notes) VALUES (?, ?)",
@@ -139,7 +140,7 @@ def test_summary_shape(auth_client):
 
 def test_summary_shows_freedom_status_only_in_the_sensitive_scope(auth_client, monkeypatch):
     """The first habit can be any addiction; its relapse dates are as private as /api/freedom."""
-    from conftest import track_porn
+    from tests.helpers import track_porn
 
     track_porn()
     hidden = auth_client.get("/api/summary", headers=KEY).json()
@@ -440,7 +441,7 @@ def test_training_detail_carries_set_notes(auth_client):
     """
     import sqlite3
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     try:

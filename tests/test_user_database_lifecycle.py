@@ -8,7 +8,8 @@ import os
 import sqlite3
 
 import pytest
-from conftest import TEST_EMAIL, csrf_token
+
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 
 def _central_conn():
@@ -23,7 +24,7 @@ def test_a_missing_user_database_is_not_recreated(auth_client, client):
 
     from app.user_db import UserDatabaseMissing, open_user_db
 
-    users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
+    users_dir = os.path.join(TMP, "users")
     missing = "00000000-0000-4000-8000-000000000000.db"
     with pytest.raises(UserDatabaseMissing):
         asyncio.run(open_user_db(missing))
@@ -51,7 +52,7 @@ def test_deleting_an_account_removes_its_database_and_backups(auth_client):
     from app.services.backup import BACKUP_DIR
 
     user_id = str(uuid.uuid4())
-    users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
+    users_dir = os.path.join(TMP, "users")
     (BACKUP_DIR / "pre-migration").mkdir(parents=True, exist_ok=True)
     files = [
         os.path.join(users_dir, f"{user_id}.db"),

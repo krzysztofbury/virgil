@@ -4,12 +4,11 @@ VIRGIL_INTERNAL_LLM_* and behind the account's own key."""
 
 import sqlite3
 import uuid
-from pathlib import Path
 
 import pytest
-from conftest import _TMP
 
 from app.services import server_llm
+from tests.helpers import TMP
 
 
 @pytest.fixture
@@ -22,7 +21,7 @@ def account(client, tmp_path, monkeypatch):
     monkeypatch.setattr("app.config.INTERNAL_LLM_KEY", "")
     monkeypatch.setattr("app.config.INTERNAL_LLM_MODEL", "gemini/from-env")
     filename = f"llm-{uuid.uuid4()}.db"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename, allow_shared_llm) VALUES (?, ?, 'x', ?, 1)",
         (str(uuid.uuid4()), f"{filename}@example.com", filename),
@@ -102,7 +101,7 @@ def test_the_accounts_own_key_comes_first(account):
 def test_the_key_is_stored_encrypted_and_listed_masked(account):
     call = account[0]
     call(server_llm.add_provider, "xai", "xai/grok-4.7", "xai-secret-key-1234")
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         stored = central.execute("SELECT api_key_enc FROM server_llm_providers").fetchone()[0]
     assert "xai-secret" not in stored
     (listed,) = call(server_llm.list_providers)
@@ -115,7 +114,7 @@ def test_an_undecryptable_server_key_counts_as_none(account):
 
     call, db, _central, _filename = account
     call(server_llm.activate_provider, call(server_llm.add_provider, "xai", "xai/grok-4.7", "xai-key"))
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         unreadable = "not-a-fernet-token"  # pragma: allowlist secret - synthetic fixture
         central.execute("UPDATE server_llm_providers SET api_key_enc = ?", (unreadable,))
     assert call(server_llm.server_model_and_key) is None

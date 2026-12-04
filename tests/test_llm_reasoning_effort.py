@@ -20,7 +20,7 @@ from app.services.llm import (
     reasoning_effort_choice,
     resolve_reasoning_effort,
 )
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _set_effort(value: str) -> None:

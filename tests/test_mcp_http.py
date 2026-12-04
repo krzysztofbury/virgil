@@ -76,7 +76,7 @@ def test_hosted_mcp_tool_client_follows_bind_host_and_port(monkeypatch, host, po
 
 
 def test_freedom_tools_write_through_the_freedom_paths_and_the_no_porn_names_are_gone(auth_client, client, monkeypatch):
-    from conftest import track_porn
+    from tests.helpers import track_porn
 
     monkeypatch.setattr("app.config.API_SENSITIVE", True)
     rest = TestClient(app, headers=KEY)

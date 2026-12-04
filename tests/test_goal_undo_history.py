@@ -23,7 +23,7 @@ from app.services.goal_data import (
     restore_goal_record,
     update_goal,
 )
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _run(tmp_path, scenario):

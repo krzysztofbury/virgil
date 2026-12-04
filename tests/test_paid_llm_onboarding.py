@@ -14,7 +14,7 @@ from app.services.job_handlers import handle_medical_import, handle_onboarding_e
 from app.services.job_worker import AmbiguousJobError, JobContext, VisibleJobError
 from app.services.llm import LLMCallAmbiguousError
 from app.services.llm_jobs import enqueue_paid_llm_job, llm_result_published, paid_llm_job_key
-from tests.conftest import csrf_token, drain_jobs, record_provider_calls, user_db_path
+from tests.helpers import csrf_token, drain_jobs, record_provider_calls, user_db_path
 
 _ENRICHMENT = "onboarding_enrichment"
 _MEDICAL = "medical_import"

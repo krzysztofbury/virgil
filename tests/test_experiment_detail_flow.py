@@ -8,7 +8,7 @@ working, and Delete sat at the same level as logging.
 import sqlite3
 from datetime import date, timedelta
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 
 def _experiment(kind="count", weeks=4, start_offset=-3):

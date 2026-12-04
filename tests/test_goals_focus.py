@@ -9,9 +9,8 @@ be lost to a cap.
 import re
 import sqlite3
 
-from conftest import csrf_token, user_db_path
-
 from app.routers.goals import FOCUS_SOFT_LIMIT
+from tests.helpers import csrf_token, user_db_path
 
 
 def _area_id():

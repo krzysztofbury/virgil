@@ -14,7 +14,7 @@ from app.services.job_handlers import handle_morning_briefing
 from app.services.job_worker import AmbiguousJobError, JobContext
 from app.services.llm import LLMCallAmbiguousError
 from app.services.llm_jobs import enqueue_paid_llm_job, llm_result_published, paid_llm_job_key
-from tests.conftest import csrf_token, record_provider_calls, track_porn, user_db_path
+from tests.helpers import csrf_token, record_provider_calls, track_porn, user_db_path
 
 _KIND = "morning_briefing"
 _TODAY = date.today().isoformat()

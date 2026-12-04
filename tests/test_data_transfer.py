@@ -26,7 +26,7 @@ from app.services.data_transfer import (
     new_upload,
     stage_upload,
 )
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from seed_demo import _seed  # noqa: E402

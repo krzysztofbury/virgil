@@ -8,9 +8,9 @@ made a second row instead of updating the first.
 import sqlite3
 
 import pytest
-from conftest import csrf_token, user_db_path
 
 from app.validation import valid_date
+from tests.helpers import csrf_token, user_db_path
 
 # Why: Saturday 17 October 2026, in the spellings Python accepts.
 SPELLINGS = ["20261017", "2026-W42-6", "2026W426"]

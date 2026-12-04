@@ -13,7 +13,7 @@ import pytest
 
 from app.db import LIFE_AREAS
 from app.services.daily_log import STATUS_FIELDS
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 @pytest.mark.parametrize("page", ["/", "/daily", "/settings"])

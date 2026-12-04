@@ -8,9 +8,9 @@ from datetime import date
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import csrf_token, drain_jobs, user_db_path
 
 from app.routers.training import MAX_CONFIRM_ENTRIES, SEED_ROWS_ON_PARSE_FAILURE
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 
 def _sessions():
@@ -396,7 +396,7 @@ def test_all_rows_skipped_on_confirm_creates_no_entry(auth_client, monkeypatch):
 
     import sqlite3
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     try:

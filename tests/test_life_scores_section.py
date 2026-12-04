@@ -7,9 +7,9 @@ import sqlite3
 from datetime import date, timedelta
 
 import pytest
-from conftest import csrf_token, user_db_path
 
 from app.db import LIFE_AREAS
+from tests.helpers import csrf_token, user_db_path
 
 # Why: recent past days, since a future day never leads the section (#240) and History shows only the window.
 LATEST = (date.today() - timedelta(days=7)).isoformat()

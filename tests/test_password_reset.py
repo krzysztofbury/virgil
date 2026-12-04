@@ -4,11 +4,11 @@ import asyncio
 import re
 import sqlite3
 import uuid
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, csrf_token
+
+from tests.helpers import TEST_EMAIL, TMP, csrf_token
 
 OLD = "member-old-password-1"  # pragma: allowlist secret - synthetic fixture
 NEW = "member-new-password-2"  # pragma: allowlist secret - synthetic fixture
@@ -20,7 +20,7 @@ def member():
     from app.auth import hash_password
 
     user_id = str(uuid.uuid4())
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename) VALUES (?, 'member@example.com', ?, ?)",
         (user_id, hash_password(OLD), f"{user_id}.db"),

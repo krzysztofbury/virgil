@@ -3,7 +3,8 @@
 import sqlite3
 
 import pytest
-from conftest import csrf_token, user_db_path
+
+from tests.helpers import csrf_token, user_db_path
 
 
 def test_json_export_includes_all_user_tables(auth_client):

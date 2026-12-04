@@ -27,14 +27,12 @@ def test_the_server_key_serves_only_accounts_allowed_to_spend_it(client, tmp_pat
     `client` runs the app's lifespan, which opens the central registry and closes it again."""
     import sqlite3
     import uuid
-    from pathlib import Path
-
-    from conftest import _TMP
 
     from app.services.llm import llm_available
+    from tests.helpers import TMP
 
     filename = f"llm-{uuid.uuid4()}.db"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     if account != "none":
         central.execute(
             "INSERT INTO users (id, email, password_hash, db_filename, allow_shared_llm) VALUES (?, ?, 'x', ?, ?)",
@@ -84,16 +82,15 @@ def test_onboarding_and_medical_import_use_the_accounts_key_not_the_servers(clie
     """Both used to read VIRGIL_INTERNAL_LLM_KEY directly, whoever the account was."""
     import sqlite3
     import uuid
-    from pathlib import Path
 
     import litellm
-    from conftest import _TMP
 
     from app.services import medical_import, onboarding
     from app.services.encryption import encrypt
+    from tests.helpers import TMP
 
     filename = f"paths-{uuid.uuid4()}.db"
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute(
         "INSERT INTO users (id, email, password_hash, db_filename, allow_shared_llm) VALUES (?, ?, 'x', ?, 0)",
         (str(uuid.uuid4()), f"{filename}@example.com", filename),

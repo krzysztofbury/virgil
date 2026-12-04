@@ -3,7 +3,7 @@
 import sqlite3
 from urllib.parse import urlsplit
 
-from conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def test_inverted_targets_normalized_and_reopen_allowed(auth_client):
@@ -80,7 +80,7 @@ def test_elapsed_percent_is_day_based(auth_client):
     import sqlite3
     from datetime import date, timedelta
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     start = (date.today() - timedelta(days=3)).isoformat()
     conn = sqlite3.connect(user_db_path())

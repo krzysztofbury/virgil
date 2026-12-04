@@ -10,11 +10,12 @@ import logging
 import sqlite3
 
 import pytest
-from conftest import csrf_token, user_db_path
 from fastapi.testclient import TestClient
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
+
+from tests.helpers import csrf_token, user_db_path
 
 # Why: the tunnel container's address on the compose bridge network.
 PROXY_PEER = "172.18.0.5"

@@ -6,9 +6,8 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from conftest import csrf_token, drain_jobs, plain_stat_value_for_label, stat_value_for_label, user_db_path
-
 from app.routers.training import MAX_CONFIRM_ENTRIES
+from tests.helpers import csrf_token, drain_jobs, plain_stat_value_for_label, stat_value_for_label, user_db_path
 
 
 def _query(sql, params=()):

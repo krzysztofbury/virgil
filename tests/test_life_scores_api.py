@@ -4,7 +4,6 @@ a row that older forms filled with metrics keeps them (#196)."""
 import sqlite3
 
 import pytest
-from conftest import user_db_path
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -13,6 +12,7 @@ from app.main import app
 from app.services.life_scores import LifeScoreError, upsert_life_scores
 from app.user_db import close_user_db, open_user_db
 from mcp_server import virgil_mcp
+from tests.helpers import user_db_path
 
 DAY = "2026-05-10"
 HEADERS = {"X-API-Key": "test-key-123"}

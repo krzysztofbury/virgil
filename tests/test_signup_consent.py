@@ -2,12 +2,11 @@
 include consent to health data under art. 9 GDPR (#179); the time is kept."""
 
 import sqlite3
-from pathlib import Path
 
-from conftest import _TMP, csrf_token
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.helpers import TMP, csrf_token
 
 EMAIL = "consent@example.com"
 
@@ -23,18 +22,18 @@ def _signup(client, monkeypatch, **extra):
 
 
 def _accepted_at():
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         row = central.execute("SELECT terms_accepted_at, terms_version FROM users WHERE email = ?", (EMAIL,)).fetchone()
     return row
 
 
 def _forget():
     """Remove the account and its database: other tests expect one account database."""
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         row = central.execute("SELECT db_filename FROM users WHERE email = ?", (EMAIL,)).fetchone()
         central.execute("DELETE FROM users WHERE email = ?", (EMAIL,))
     if row:
-        for path in (Path(_TMP) / "users").glob(f"{row[0]}*"):
+        for path in (TMP / "users").glob(f"{row[0]}*"):
             path.unlink()
 
 

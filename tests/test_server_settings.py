@@ -2,13 +2,12 @@
 the environment until it is reset, and secrets are stored encrypted."""
 
 import sqlite3
-from pathlib import Path
 
 import pytest
-from conftest import _TMP
 
 from app import config, server_settings
 from app.server_settings import SettingError, current
+from tests.helpers import TMP
 
 
 @pytest.fixture
@@ -21,7 +20,7 @@ def settings(client):
 
 
 def _stored(attribute: str) -> str | None:
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         row = central.execute("SELECT value FROM server_settings WHERE name = ?", (attribute,)).fetchone()
     return row[0] if row else None
 
@@ -189,7 +188,7 @@ def test_resetting_the_address_drops_the_credential_saved_for_the_other_one(sett
 def test_an_undecryptable_secret_is_skipped_not_fatal(settings, caplog, monkeypatch):
     monkeypatch.setattr(config, "SMTP_PASSWORD", "env-credential")  # pragma: allowlist secret
     settings(server_settings.save, "SMTP_PASSWORD", "readable-secret")  # pragma: allowlist secret
-    with sqlite3.connect(Path(_TMP) / "central.db") as central:
+    with sqlite3.connect(TMP / "central.db") as central:
         central.execute("UPDATE server_settings SET value = 'not-a-fernet-token' WHERE name = 'SMTP_PASSWORD'")
     settings(server_settings.load)
     # Why: the environment's password belongs to its host, and the host in use may be one saved here.

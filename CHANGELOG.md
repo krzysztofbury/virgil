@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Test modules import the shared helpers from `tests/helpers.py` as
+  `tests.helpers` only, and `tests/conftest.py` keeps the environment setup
+  and the fixtures (#302). Before, modules imported `conftest` and
+  `tests.conftest`, so the file could load twice and guarded its temporary
+  directory with the `_VIRGIL_TEST_TMP` sentinel; the sentinel is gone. Ruff's
+  `TID251` refuses `conftest`, `tests.conftest` and a bare `helpers` import,
+  and `tests/test_conftest_single_load.py` fails when either file is loaded
+  under a second module name. Tests only.
 - Each test that uses the app starts from its own copy of the registry and the
   test account's database, taken once after sign-up and onboarding, so no test
   cleans up or restores rows another test wrote and the suite passes in any

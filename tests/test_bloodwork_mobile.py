@@ -8,9 +8,8 @@ action sat off-screen inside a scroll container with no visible affordance.
 import sqlite3
 from datetime import date, timedelta
 
-from conftest import user_db_path
-
 from app.routers.bloodwork import marker_summary
+from tests.helpers import user_db_path
 
 
 def test_summary_takes_the_latest_date_and_the_signed_change():

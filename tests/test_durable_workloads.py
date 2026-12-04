@@ -25,7 +25,7 @@ from app.services.job_producers import (
 from app.services.job_worker import JobContext, run_jobs_for_user
 from app.services.jobs import claim_next_job, fail_job, get_job, recover_stale_jobs
 from app.services.oura_api import OuraSyncResult
-from tests.conftest import csrf_token, user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 
 def _connect(path: Path | None = None) -> sqlite3.Connection:

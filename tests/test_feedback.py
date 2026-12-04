@@ -2,9 +2,9 @@
 address, with the sender's account as Reply-To. Nothing is stored."""
 
 import pytest
-from conftest import TEST_EMAIL, csrf_token
 
 from app import config
+from tests.helpers import TEST_EMAIL, csrf_token
 
 CONTACT = "contact@example.com"
 

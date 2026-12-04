@@ -2,9 +2,8 @@
 
 import sqlite3
 
-from conftest import csrf_token, user_db_path
-
 from app.routers.bloodwork import compute_flag
+from tests.helpers import csrf_token, user_db_path
 
 
 def test_compute_flag_bounds():

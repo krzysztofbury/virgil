@@ -10,7 +10,8 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import csrf_token, drain_jobs, user_db_path
+
+from tests.helpers import csrf_token, drain_jobs, user_db_path
 
 
 async def _available(_db) -> bool:

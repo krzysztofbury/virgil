@@ -14,9 +14,9 @@ from datetime import date, timedelta
 
 import aiosqlite
 import pytest
-from conftest import csrf_token, user_db_path
 
 from app.routers.training import recent_movements
+from tests.helpers import csrf_token, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 TABLES = ("daily_logs", "body_measurements", "life_scores")

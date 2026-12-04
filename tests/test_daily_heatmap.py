@@ -10,7 +10,7 @@ import pytest
 
 from app.migrations.runner import run_migrations
 from app.services.daily_log import STATUS_FIELDS, completion_weeks
-from tests.conftest import user_db_path
+from tests.helpers import user_db_path
 
 LAST = date(2026, 10, 21)  # Why: a Wednesday
 ALL_DONE = dict.fromkeys(STATUS_FIELDS, "done")

@@ -1,18 +1,17 @@
 """An invite made for an address is emailed to it (#168)."""
 
 import sqlite3
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, csrf_token
 
 from app import config
+from tests.helpers import TMP, csrf_token
 
 
 @pytest.fixture(autouse=True)
 def _drop_invites():
     yield
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute("DELETE FROM invites WHERE used_at = ''")
     central.commit()
     central.close()

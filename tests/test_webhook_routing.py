@@ -15,7 +15,7 @@ import sqlite3
 import time
 import uuid
 
-from conftest import user_db_path
+from tests.helpers import user_db_path
 
 VERIFICATION_TOKEN = "test-verification-token-123"
 CLIENT_SECRET = "test-oura-client-secret"  # pragma: allowlist secret - synthetic fixture

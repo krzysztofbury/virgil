@@ -8,7 +8,7 @@ configured-exercise list, that assertion could no longer fail.
 import sqlite3
 from datetime import date, timedelta
 
-from conftest import stat_value_for_label, user_db_path
+from tests.helpers import stat_value_for_label, user_db_path
 
 
 def _get_monday():

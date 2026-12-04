@@ -8,7 +8,7 @@ empty un-migrated SQLite file and crashed on missing tables.
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
-from conftest import TEST_PASSWORD, csrf_token, user_db_path
+from tests.helpers import TEST_PASSWORD, csrf_token, user_db_path
 
 
 def _backups_of(stem: str) -> list[str]:

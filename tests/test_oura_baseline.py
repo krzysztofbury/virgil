@@ -40,7 +40,7 @@ def only_these_oura_days():
     import sqlite3
     from datetime import date, timedelta
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     saved = conn.execute("SELECT * FROM oura_daily").fetchall()
@@ -88,7 +88,7 @@ def test_page_orders_the_baseline_above_the_charts(auth_client):
     import sqlite3
     from datetime import date, timedelta
 
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     try:
@@ -122,7 +122,7 @@ def test_the_dashboard_states_each_oura_number_against_its_week(auth_client):
     import sqlite3
     from datetime import date, timedelta
 
-    from tests.conftest import user_db_path
+    from tests.helpers import user_db_path
 
     today = date.today()
     days = [(today - timedelta(days=n)).isoformat() for n in range(0, 8)]

@@ -15,7 +15,7 @@ def test_signup_closed_shows_message(auth_client, monkeypatch):
 
 def test_signup_post_blocked_when_closed(auth_client, monkeypatch):
     monkeypatch.setattr("app.config.REGISTRATION_OPEN", False)
-    from conftest import csrf_token
+    from tests.helpers import csrf_token
 
     token = csrf_token(auth_client, "/login")
     resp = auth_client.post(
@@ -72,7 +72,7 @@ def test_login_empty_password_asks_for_it_not_500(client):
     """verify_password raises on empty input, so the route must not reach it.
     Since #168 a sign-in without a password is the email step: the answer is
     the password step, never a 500 or a session."""
-    from conftest import csrf_token
+    from tests.helpers import csrf_token
 
     token = csrf_token(client, "/login")
     resp = client.post(

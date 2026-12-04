@@ -3,14 +3,13 @@
 import asyncio
 import json
 import sqlite3
-from pathlib import Path
 
 import pytest
-from conftest import _TMP, TEST_EMAIL, user_db_path
 from fastapi.testclient import TestClient
 
 from app.main import app
 from mcp_server import virgil_mcp
+from tests.helpers import TEST_EMAIL, TMP, user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
@@ -19,7 +18,7 @@ MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": 
 def _token(scopes: list[str]) -> dict:
     from app.central_db import create_api_token
 
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     user_id = central.execute("SELECT id FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     central.close()
     return {"Authorization": f"Bearer {asyncio.run(create_api_token(user_id, 'test', scopes, 90))}"}
@@ -41,7 +40,7 @@ def _flags_and_tokens_restored(auth_client):
                 conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
             else:
                 conn.execute("UPDATE app_settings SET value = ? WHERE key = ?", (value, key))
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute("DELETE FROM api_tokens")
     central.commit()
     central.close()

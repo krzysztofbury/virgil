@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 from babel.messages.pofile import read_po
-from conftest import _TMP, TEST_EMAIL
 
 from app.i18n import catalog_path
 from app.main import app
+from tests.helpers import TEST_EMAIL, TMP
 
 APP = Path(__file__).resolve().parents[1] / "app"
 TEMPLATES = APP / "templates"
@@ -189,7 +189,7 @@ def _html_pages() -> list[str]:
 
 
 def _set_language(language: str) -> None:
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     central.execute("UPDATE users SET language = ? WHERE email = ?", (language, TEST_EMAIL))
     central.commit()
     central.close()
@@ -213,7 +213,7 @@ def polish(auth_client):
 @pytest.fixture
 def modules_on():
     """Freedom and Finance are behind module switches; render them too."""
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     before = dict(
@@ -243,7 +243,7 @@ def test_polish_pages_render(polish, modules_on, path):
         assert '<html lang="pl"' in response.text or "<html" not in response.text
     text = _visible_text(response.text)
     # Why: the account's goal areas are its data (English starter content), even when one shares a translated word.
-    from conftest import user_db_path
+    from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
     for (area,) in conn.execute("SELECT name FROM goal_areas"):
@@ -253,7 +253,7 @@ def test_polish_pages_render(polish, modules_on, path):
 
 
 def test_htmx_partial_is_polish(polish):
-    from conftest import csrf_token
+    from tests.helpers import csrf_token
 
     token = csrf_token(polish, "/daily")
     response = polish.post(
@@ -269,7 +269,7 @@ def test_htmx_partial_is_polish(polish):
 def test_api_errors_stay_english(polish):
     from app.central_db import create_api_token
 
-    central = sqlite3.connect(Path(_TMP) / "central.db")
+    central = sqlite3.connect(TMP / "central.db")
     user_id = central.execute("SELECT id FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     central.close()
     import asyncio
@@ -285,7 +285,7 @@ def test_api_errors_stay_english(polish):
         assert response.status_code == 422
         assert response.json()["detail"] == "name is required"
     finally:
-        central = sqlite3.connect(Path(_TMP) / "central.db")
+        central = sqlite3.connect(TMP / "central.db")
         central.execute("DELETE FROM api_tokens WHERE name = 'i18n'")
         central.commit()
         central.close()
@@ -332,10 +332,9 @@ def test_polish_sign_in_pages_render(client, path):
 def test_service_errors_follow_the_page_but_the_api_stays_english(polish):
     from urllib.parse import parse_qs, urlsplit
 
-    from conftest import csrf_token
-
     from app.i18n import reset_language, set_language
     from app.services.measurements import MeasurementError
+    from tests.helpers import csrf_token
 
     token = csrf_token(polish, "/daily")
     response = polish.post(
