@@ -10,7 +10,7 @@ import pytest
 from babel.messages.pofile import read_po
 
 from app.feedback import MAX_FEEDBACK_LENGTH
-from app.i18n import catalog_path, normalize_language
+from app.i18n import catalog_path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACEHOLDER = re.compile(r"%\(\w+\)s|\{\w*\}")
@@ -74,17 +74,6 @@ def test_polish_plural_forms():
     assert catalog.num_plurals == 3
     plural = gettext.c2py(catalog.plural_expr)
     assert [plural(n) for n in (1, 2, 4, 5, 12, 22, 25, 112)] == [0, 1, 1, 2, 2, 1, 2, 2]
-
-
-@pytest.mark.parametrize("value", [None, "", "de", "PL", "x" * 5000])
-@pytest.mark.to_delete(issue=263)
-def test_unknown_language_is_english(value):
-    assert normalize_language(value) == "en"
-
-
-@pytest.mark.to_delete(issue=263)
-def test_polish_is_polish():
-    assert normalize_language("pl") == "pl"
 
 
 def test_weekday_and_month_names_follow_the_language():
