@@ -135,7 +135,7 @@ def test_no_session_route_falls_inside_an_api_key_pattern():
 
 # Personal tokens carry their own scopes. The server key's checks above read the env flags;
 # these read the token, and every refusal names the scope that is missing.
-@pytest.fixture(scope="module")
+@pytest.fixture
 def token_for(auth_client):
     import asyncio
 
@@ -155,11 +155,7 @@ def token_for(auth_client):
             made[scopes] = asyncio.run(make(list(scopes)))
         return {"Authorization": f"Bearer {made[scopes]}"}
 
-    yield token
-    conn = sqlite3.connect(user_db_path().parent.parent / "central.db")
-    conn.execute("DELETE FROM api_tokens WHERE name = 'route-auth'")
-    conn.commit()
-    conn.close()
+    return token
 
 
 WRITES = [(m, p) for m, p in ROUTES if m != "GET"]

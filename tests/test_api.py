@@ -72,7 +72,6 @@ def test_disabled_owner_does_not_hand_the_api_key_to_the_next_admin(auth_client,
     other_email = "other-admin@example.com"
     marker = "other-admin-private-note"
     monkeypatch.setattr("app.config.REGISTRATION_OPEN", True)
-    second_db = None
     central = sqlite3.connect(os.environ["VIRGIL_CENTRAL_DB_PATH"])
     try:
         second = TestClient(app)
@@ -126,17 +125,7 @@ def test_disabled_owner_does_not_hand_the_api_key_to_the_next_admin(auth_client,
         assert still_owner.status_code == 503
         assert marker not in still_owner.text
     finally:
-        central.execute("UPDATE users SET is_active = 1 WHERE email = ?", (TEST_EMAIL,))
-        if second_db:
-            central.execute("DELETE FROM users WHERE email = ?", (other_email,))
-        central.commit()
         central.close()
-        if second_db:
-            users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
-            for suffix in ("", "-wal", "-shm"):
-                path = os.path.join(users_dir, second_db + suffix)
-                if os.path.exists(path):
-                    os.remove(path)
 
 
 def test_summary_shape(auth_client):
@@ -161,7 +150,7 @@ def test_summary_shows_freedom_status_only_in_the_sensitive_scope(auth_client, m
 
 
 def _far_future(monkeypatch):
-    """A week no other test has logged anything in: the suite shares one database."""
+    """Today is 2099-01-01, so each range edge is a fixed date."""
 
     class FarFuture(date):
         @classmethod
@@ -181,11 +170,9 @@ def test_a_habit_range_reads_the_last_n_days_including_today(auth_client, monkey
         for day in ("2099-01-01", FIRST_DAY_IN_A_WEEK, LAST_DAY_BEFORE_IT):
             conn.execute("INSERT INTO daily_logs (date, water) VALUES (?, 'done')", (day,))
         conn.commit()
-        body = auth_client.get("/api/habits?range=7", headers=KEY).json()
     finally:
-        conn.execute("DELETE FROM daily_logs WHERE date >= ?", (LAST_DAY_BEFORE_IT,))
-        conn.commit()
         conn.close()
+    body = auth_client.get("/api/habits?range=7", headers=KEY).json()
     assert (body["range_days"], body["since"]) == (7, FIRST_DAY_IN_A_WEEK)
     assert [log["date"] for log in body["logs"]] == ["2099-01-01", FIRST_DAY_IN_A_WEEK]
 
@@ -198,11 +185,9 @@ def test_a_training_range_reads_the_last_n_days_including_today(auth_client, mon
         for day in ("2099-01-01", FIRST_DAY_IN_A_WEEK, LAST_DAY_BEFORE_IT):
             conn.execute("INSERT INTO training_sessions (date, notes) VALUES (?, 'range edge')", (day,))
         conn.commit()
-        body = auth_client.get(f"{path}?range=7", headers=KEY).json()
     finally:
-        conn.execute("DELETE FROM training_sessions WHERE notes = 'range edge'")
-        conn.commit()
         conn.close()
+    body = auth_client.get(f"{path}?range=7", headers=KEY).json()
     assert (body["range_days"], body["since"]) == (7, FIRST_DAY_IN_A_WEEK)
     assert [session["date"] for session in body["sessions"]] == ["2099-01-01", FIRST_DAY_IN_A_WEEK]
 
@@ -218,8 +203,7 @@ def test_the_no_porn_read_is_gone(auth_client, monkeypatch):
 def test_freedom_history_and_training_detail_with_data(auth_client, monkeypatch):
     porn = track_porn()
     """Seed a relapse + journal + a session with a reps and a timed exercise; assert the
-    endpoints surface them (grouped, with duration on the timed lift). Cleans up after
-    itself so the shared session DB stays empty for other tests."""
+    endpoints surface them (grouped, with duration on the timed lift)."""
 
     class FixedDate(date):
         @classmethod
@@ -260,35 +244,26 @@ def test_freedom_history_and_training_detail_with_data(auth_client, monkeypatch)
             "INSERT INTO feniks_journal (date, emotions, triggers) VALUES ('2026-07-05', 'flat', 'evening downtime')"
         )
         conn.commit()
-
-        detail = auth_client.get("/api/training/detail?range=90", headers=KEY).json()
-        sess = next(s for s in detail["sessions"] if s["id"] == sid)
-        by_name = {e["name"]: e for e in sess["exercises"]}
-        assert len(by_name["ZZ API Goblet Squat"]["sets"]) == 2
-        assert by_name["ZZ API Goblet Squat"]["metric"] == "reps"
-        carry = by_name["ZZ API Farmer Carry"]
-        assert carry["metric"] == "time"
-        assert carry["sets"][0]["duration"] == 40.0
-        assert carry["sets"][0]["reps"] is None
-
-        history = auth_client.get("/api/freedom/porn/history?range=90", headers=KEY).json()
-        dates = {e["date"] for e in history["events"]}
-        assert "2026-07-05" in dates
-        relapse = next(e for e in history["events"] if e["date"] == "2026-07-05")
-        assert relapse["event_type"] == "relapse"
-        assert relapse["notes"] == "tired, bored"
-        assert any(j["triggers"] == "evening downtime" for j in history["journal"])
     finally:
-        cur = conn.cursor()
-        cur.execute(
-            "DELETE FROM training_entries WHERE session_id = (SELECT id FROM training_sessions WHERE notes='test')"
-        )
-        cur.execute("DELETE FROM training_sessions WHERE notes = 'test'")
-        cur.execute("DELETE FROM training_exercises WHERE name IN ('ZZ API Goblet Squat', 'ZZ API Farmer Carry')")
-        cur.execute("DELETE FROM pmo_events WHERE date = '2026-07-05'")
-        cur.execute("DELETE FROM feniks_journal WHERE date = '2026-07-05'")
-        conn.commit()
         conn.close()
+
+    detail = auth_client.get("/api/training/detail?range=90", headers=KEY).json()
+    sess = next(s for s in detail["sessions"] if s["id"] == sid)
+    by_name = {e["name"]: e for e in sess["exercises"]}
+    assert len(by_name["ZZ API Goblet Squat"]["sets"]) == 2
+    assert by_name["ZZ API Goblet Squat"]["metric"] == "reps"
+    carry = by_name["ZZ API Farmer Carry"]
+    assert carry["metric"] == "time"
+    assert carry["sets"][0]["duration"] == 40.0
+    assert carry["sets"][0]["reps"] is None
+
+    history = auth_client.get("/api/freedom/porn/history?range=90", headers=KEY).json()
+    dates = {e["date"] for e in history["events"]}
+    assert "2026-07-05" in dates
+    relapse = next(e for e in history["events"] if e["date"] == "2026-07-05")
+    assert relapse["event_type"] == "relapse"
+    assert relapse["notes"] == "tired, bored"
+    assert any(j["triggers"] == "evening downtime" for j in history["journal"])
 
 
 def _seed_api_experiment(exp_title="API Exp"):
@@ -319,26 +294,16 @@ def _seed_api_experiment(exp_title="API Exp"):
     return exp_id, metric_id, bool_id
 
 
-def _delete_api_experiment(exp_id):
-    conn = sqlite3.connect(user_db_path())
-    conn.execute("DELETE FROM experiments WHERE id = ?", (exp_id,))
-    conn.commit()
-    conn.close()
-
-
 def test_experiments_active_has_metrics(auth_client):
     exp_id, _, _ = _seed_api_experiment()
-    try:
-        body = auth_client.get("/api/experiments/active", headers=KEY).json()
-        exp = next(e for e in body["experiments"] if e["id"] == exp_id)
-        assert len(exp["metrics"]) == 2
-        gate = next(m for m in exp["metrics"] if m["name"] == "Gate executed")
-        for key in ("kind", "color", "target_value", "target_period", "logged_today", "logged_week", "logged_total"):
-            assert key in gate
-        assert gate["kind"] == "count"
-        assert gate["target_value"] == 8
-    finally:
-        _delete_api_experiment(exp_id)
+    body = auth_client.get("/api/experiments/active", headers=KEY).json()
+    exp = next(e for e in body["experiments"] if e["id"] == exp_id)
+    assert len(exp["metrics"]) == 2
+    gate = next(m for m in exp["metrics"] if m["name"] == "Gate executed")
+    for key in ("kind", "color", "target_value", "target_period", "logged_today", "logged_week", "logged_total"):
+        assert key in gate
+    assert gate["kind"] == "count"
+    assert gate["target_value"] == 8
 
 
 def test_experiment_api_pairs_target_with_the_same_calendar_week(auth_client, monkeypatch):
@@ -365,118 +330,106 @@ def test_experiment_api_pairs_target_with_the_same_calendar_week(auth_client, mo
         conn.commit()
     finally:
         conn.close()
-    try:
-        body = auth_client.get("/api/experiments/active", headers=KEY).json()
-        experiment = next(item for item in body["experiments"] if item["id"] == exp_id)
-        assert experiment["week"] == 2
-        assert experiment["week_window"] == {"from": "2026-08-31", "to": "2026-09-06"}
-        assert experiment["week_target"]["label"] == "Second"
+    body = auth_client.get("/api/experiments/active", headers=KEY).json()
+    experiment = next(item for item in body["experiments"] if item["id"] == exp_id)
+    assert experiment["week"] == 2
+    assert experiment["week_window"] == {"from": "2026-08-31", "to": "2026-09-06"}
+    assert experiment["week_target"]["label"] == "Second"
 
-        class BeforeDate(real_date):
-            @classmethod
-            def today(cls):
-                return cls(2026, 8, 20)
+    class BeforeDate(real_date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 8, 20)
 
-        monkeypatch.setattr("app.routers.api.date", BeforeDate)
-        before = auth_client.get("/api/experiments/active", headers=KEY).json()
-        experiment = next(item for item in before["experiments"] if item["id"] == exp_id)
-        assert experiment["week"] == 1
-        assert experiment["week_window"] == {"from": "2026-08-24", "to": "2026-08-30"}
-        assert experiment["week_target"]["label"] == "First"
+    monkeypatch.setattr("app.routers.api.date", BeforeDate)
+    before = auth_client.get("/api/experiments/active", headers=KEY).json()
+    experiment = next(item for item in before["experiments"] if item["id"] == exp_id)
+    assert experiment["week"] == 1
+    assert experiment["week_window"] == {"from": "2026-08-24", "to": "2026-08-30"}
+    assert experiment["week_target"]["label"] == "First"
 
-        class AfterDate(real_date):
-            @classmethod
-            def today(cls):
-                return cls(2026, 9, 20)
+    class AfterDate(real_date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 9, 20)
 
-        monkeypatch.setattr("app.routers.api.date", AfterDate)
-        after = auth_client.get("/api/experiments/active", headers=KEY).json()
-        experiment = next(item for item in after["experiments"] if item["id"] == exp_id)
-        assert experiment["week"] == 2
-        assert experiment["week_window"] == {"from": "2026-08-31", "to": "2026-09-06"}
-        assert experiment["week_target"]["label"] == "Second"
-    finally:
-        _delete_api_experiment(exp_id)
+    monkeypatch.setattr("app.routers.api.date", AfterDate)
+    after = auth_client.get("/api/experiments/active", headers=KEY).json()
+    experiment = next(item for item in after["experiments"] if item["id"] == exp_id)
+    assert experiment["week"] == 2
+    assert experiment["week_window"] == {"from": "2026-08-31", "to": "2026-09-06"}
+    assert experiment["week_target"]["label"] == "Second"
 
 
 def test_api_post_entry_by_name_and_progress(auth_client):
     exp_id, _, _ = _seed_api_experiment()
-    try:
-        resp = auth_client.post(
-            f"/api/experiments/{exp_id}/entries",
-            json={"metric": "gate executed", "value": 2, "notes": "10-min walk"},
-            headers=KEY,
-        )
-        assert resp.status_code == 200, resp.text
-        body = resp.json()
-        assert body["ok"] is True
-        assert body["kind"] == "count"
-        assert body["value"] == 2
+    resp = auth_client.post(
+        f"/api/experiments/{exp_id}/entries",
+        json={"metric": "gate executed", "value": 2, "notes": "10-min walk"},
+        headers=KEY,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["ok"] is True
+    assert body["kind"] == "count"
+    assert body["value"] == 2
 
-        active = auth_client.get("/api/experiments/active", headers=KEY).json()
-        exp = next(e for e in active["experiments"] if e["id"] == exp_id)
-        gate = next(m for m in exp["metrics"] if m["name"] == "Gate executed")
-        assert gate["logged_today"] == 2
-        assert gate["logged_total"] == 2
-    finally:
-        _delete_api_experiment(exp_id)
+    active = auth_client.get("/api/experiments/active", headers=KEY).json()
+    exp = next(e for e in active["experiments"] if e["id"] == exp_id)
+    gate = next(m for m in exp["metrics"] if m["name"] == "Gate executed")
+    assert gate["logged_today"] == 2
+    assert gate["logged_total"] == 2
 
 
 def test_api_post_entry_boolean_upsert(auth_client):
     exp_id, _, bool_id = _seed_api_experiment()
-    try:
-        for value in (1, 0):
-            resp = auth_client.post(
-                f"/api/experiments/{exp_id}/entries",
-                json={"metric": bool_id, "value": value},
-                headers=KEY,
-            )
-            assert resp.status_code == 200
-        conn = sqlite3.connect(user_db_path())
-        rows = conn.execute(
-            "SELECT value FROM experiment_entries WHERE experiment_id = ? AND activity_type_id = ?",
-            (exp_id, bool_id),
-        ).fetchall()
-        conn.close()
-        assert rows == [(0,)], "boolean via API must upsert to one row, last write wins"
-    finally:
-        _delete_api_experiment(exp_id)
+    for value in (1, 0):
+        resp = auth_client.post(
+            f"/api/experiments/{exp_id}/entries",
+            json={"metric": bool_id, "value": value},
+            headers=KEY,
+        )
+        assert resp.status_code == 200
+    conn = sqlite3.connect(user_db_path())
+    rows = conn.execute(
+        "SELECT value FROM experiment_entries WHERE experiment_id = ? AND activity_type_id = ?",
+        (exp_id, bool_id),
+    ).fetchall()
+    conn.close()
+    assert rows == [(0,)], "boolean via API must upsert to one row, last write wins"
 
 
 def test_api_post_entry_validation(auth_client):
     exp_id, metric_id, _ = _seed_api_experiment()
-    try:
-        resp = auth_client.post(f"/api/experiments/{exp_id}/entries", json={"metric": "ghost"}, headers=KEY)
-        assert resp.status_code == 404
-        resp = auth_client.post(
-            f"/api/experiments/{exp_id}/entries", json={"metric": metric_id, "value": 100000}, headers=KEY
-        )
-        assert resp.status_code == 422
-        resp = auth_client.post(
-            f"/api/experiments/{exp_id}/entries",
-            json={"metric": metric_id, "date": "not-a-date"},
-            headers=KEY,
-        )
-        assert resp.status_code == 422
-        # Valid ISO date outside the experiment window → 422 (would be invisible
-        # in every grid/progress view — a silent success for the MCP client)
-        resp = auth_client.post(
-            f"/api/experiments/{exp_id}/entries",
-            json={"metric": metric_id, "date": "2020-01-01"},
-            headers=KEY,
-        )
-        assert resp.status_code == 422
-        resp = auth_client.post("/api/experiments/999999/entries", json={"metric": "x"}, headers=KEY)
-        assert resp.status_code == 404
+    resp = auth_client.post(f"/api/experiments/{exp_id}/entries", json={"metric": "ghost"}, headers=KEY)
+    assert resp.status_code == 404
+    resp = auth_client.post(
+        f"/api/experiments/{exp_id}/entries", json={"metric": metric_id, "value": 100000}, headers=KEY
+    )
+    assert resp.status_code == 422
+    resp = auth_client.post(
+        f"/api/experiments/{exp_id}/entries",
+        json={"metric": metric_id, "date": "not-a-date"},
+        headers=KEY,
+    )
+    assert resp.status_code == 422
+    # Valid ISO date outside the experiment window → 422 (would be invisible
+    # in every grid/progress view - a silent success for the MCP client)
+    resp = auth_client.post(
+        f"/api/experiments/{exp_id}/entries",
+        json={"metric": metric_id, "date": "2020-01-01"},
+        headers=KEY,
+    )
+    assert resp.status_code == 422
+    resp = auth_client.post("/api/experiments/999999/entries", json={"metric": "x"}, headers=KEY)
+    assert resp.status_code == 404
 
-        conn = sqlite3.connect(user_db_path())
-        conn.execute("UPDATE experiments SET status = 'completed' WHERE id = ?", (exp_id,))
-        conn.commit()
-        conn.close()
-        resp = auth_client.post(f"/api/experiments/{exp_id}/entries", json={"metric": metric_id}, headers=KEY)
-        assert resp.status_code == 409
-    finally:
-        _delete_api_experiment(exp_id)
+    conn = sqlite3.connect(user_db_path())
+    conn.execute("UPDATE experiments SET status = 'completed' WHERE id = ?", (exp_id,))
+    conn.commit()
+    conn.close()
+    resp = auth_client.post(f"/api/experiments/{exp_id}/entries", json={"metric": metric_id}, headers=KEY)
+    assert resp.status_code == 409
 
 
 def test_training_detail_carries_set_notes(auth_client):
@@ -517,57 +470,34 @@ def test_training_detail_carries_set_notes(auth_client):
     assert any(one_set.get("notes") == "21-15-9 8:42" for one_set in sets), sets
 
 
-def _flag(key):
-    conn = sqlite3.connect(user_db_path())
-    try:
-        row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
-        return row[0] if row else None
-    finally:
-        conn.close()
-
-
 def _set_flag(key, value):
     conn = sqlite3.connect(user_db_path())
     try:
-        if value is None:
-            conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
-        else:
-            conn.execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES(?, ?)", (key, value))
+        conn.execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES(?, ?)", (key, value))
         conn.commit()
     finally:
         conn.close()
 
 
 def test_freedom_history_serves_any_habit_with_the_freedom_names(auth_client, monkeypatch):
-    """/api/noporn knew only the Porn habit and the No Porn names (#218). Cannabis is a
-    habit no other test logs, so its streak is this test's own."""
+    """/api/noporn knew only the Porn habit and the No Porn names (#218)."""
     from datetime import timedelta
 
     monkeypatch.setattr("app.config.API_SENSITIVE", True)
     track_porn()
-    flag = _flag("feature_freedom")
     _set_flag("feature_freedom", "1")
     token = csrf_token(auth_client, "/freedom")
     auth_client.post("/freedom/habits", data={"slug": "cannabis", "_csrf_token": token}, follow_redirects=False)
     day = (date.today() - timedelta(days=5)).isoformat()
-    try:
-        written = auth_client.put(
-            f"/api/freedom/cannabis/days/{day}", json={"slipped": True, "note": "ZZ history"}, headers=KEY
-        )
-        assert written.status_code == 200, written.text
+    written = auth_client.put(
+        f"/api/freedom/cannabis/days/{day}", json={"slipped": True, "note": "ZZ history"}, headers=KEY
+    )
+    assert written.status_code == 200, written.text
 
-        cannabis = auth_client.get("/api/freedom/cannabis/history?range=30", headers=KEY).json()
-        porn = auth_client.get("/api/freedom/porn/history", headers=KEY).json()
-        missing = auth_client.get("/api/freedom/no-such-habit/history", headers=KEY)
-        too_long = auth_client.get("/api/freedom/cannabis/history?range=999", headers=KEY)
-    finally:
-        auth_client.delete(f"/api/freedom/cannabis/days/{day}", headers=KEY)
-        auth_client.post(
-            "/freedom/cannabis/untrack",
-            data={"_csrf_token": csrf_token(auth_client, "/freedom")},
-            follow_redirects=False,
-        )
-        _set_flag("feature_freedom", flag)
+    cannabis = auth_client.get("/api/freedom/cannabis/history?range=30", headers=KEY).json()
+    porn = auth_client.get("/api/freedom/porn/history", headers=KEY).json()
+    missing = auth_client.get("/api/freedom/no-such-habit/history", headers=KEY)
+    too_long = auth_client.get("/api/freedom/cannabis/history?range=999", headers=KEY)
 
     assert cannabis["habit"] == "cannabis" and cannabis["range_days"] == 30
     [logged] = [entry for entry in cannabis["days"] if entry["date"] == day]

@@ -53,22 +53,6 @@ def _seed_webhook(webhook_id: str) -> None:
         conn.close()
 
 
-def _cleanup(webhook_id: str) -> None:
-    central = _central_conn()
-    try:
-        central.execute("DELETE FROM webhook_routes WHERE webhook_id = ?", (webhook_id,))
-        central.commit()
-    finally:
-        central.close()
-    conn = sqlite3.connect(user_db_path())
-    try:
-        conn.execute("DELETE FROM integrations WHERE provider = 'oura'")
-        conn.execute("DELETE FROM jobs")
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def _signed_headers(body: bytes, timestamp: str | None = None, secret: str = CLIENT_SECRET) -> dict:
     timestamp = timestamp or str(int(time.time()))
     signature = hmac.new(secret.encode(), timestamp.encode() + body, hashlib.sha256).hexdigest().upper()
@@ -88,17 +72,14 @@ def test_verification_challenge_get(auth_client):
     """Oura verifies subscriptions with a GET challenge, expecting JSON back."""
     webhook_id = uuid.uuid4().hex
     _seed_webhook(webhook_id)
-    try:
-        url = f"/api/oura/webhook/{webhook_id}"
+    url = f"/api/oura/webhook/{webhook_id}"
 
-        resp = auth_client.get(url, params={"verification_token": VERIFICATION_TOKEN, "challenge": "abc123"})
-        assert resp.status_code == 200
-        assert resp.json() == {"challenge": "abc123"}
+    resp = auth_client.get(url, params={"verification_token": VERIFICATION_TOKEN, "challenge": "abc123"})
+    assert resp.status_code == 200
+    assert resp.json() == {"challenge": "abc123"}
 
-        assert auth_client.get(url, params={"verification_token": "wrong", "challenge": "abc"}).status_code == 401
-        assert auth_client.get(url).status_code == 400
-    finally:
-        _cleanup(webhook_id)
+    assert auth_client.get(url, params={"verification_token": "wrong", "challenge": "abc"}).status_code == 401
+    assert auth_client.get(url).status_code == 400
 
 
 def test_event_hmac_and_durable_coalescing(auth_client):
@@ -107,76 +88,64 @@ def test_event_hmac_and_durable_coalescing(auth_client):
     public (no session) and CSRF-exempt — no token is sent here."""
     webhook_id = uuid.uuid4().hex
     _seed_webhook(webhook_id)
+    url = f"/api/oura/webhook/{webhook_id}"
+    body = json.dumps({"event_type": "update", "data_type": "daily_sleep"}).encode()
+
+    resp = auth_client.post(url, content=body, headers={"content-type": "application/json"})
+    assert resp.status_code == 403
+
+    resp = auth_client.post(url, content=body, headers=_signed_headers(body, secret="wrong-secret"))
+    assert resp.status_code == 403
+
+    stale = str(int(time.time()) - 301)
+    assert auth_client.post(url, content=body, headers=_signed_headers(body, stale)).status_code == 403
+    assert auth_client.post(url, content=body, headers=_signed_headers(body, "not-a-time")).status_code == 403
+
+    resp = auth_client.post(url, content=body, headers=_signed_headers(body))
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "accepted"}
+
     db = sqlite3.connect(user_db_path())
-    db.execute("DELETE FROM jobs WHERE kind = 'oura_sync'")
-    db.commit()
-    db.close()
     try:
-        url = f"/api/oura/webhook/{webhook_id}"
-        body = json.dumps({"event_type": "update", "data_type": "daily_sleep"}).encode()
-
-        resp = auth_client.post(url, content=body, headers={"content-type": "application/json"})
-        assert resp.status_code == 403
-
-        resp = auth_client.post(url, content=body, headers=_signed_headers(body, secret="wrong-secret"))
-        assert resp.status_code == 403
-
-        stale = str(int(time.time()) - 301)
-        assert auth_client.post(url, content=body, headers=_signed_headers(body, stale)).status_code == 403
-        assert auth_client.post(url, content=body, headers=_signed_headers(body, "not-a-time")).status_code == 403
-
-        resp = auth_client.post(url, content=body, headers=_signed_headers(body))
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "accepted"}
-
-        db = sqlite3.connect(user_db_path())
-        try:
-            jobs = db.execute(
-                "SELECT kind, payload_json, retry_policy, status FROM jobs WHERE kind = 'oura_sync' ORDER BY id"
-            ).fetchall()
-        finally:
-            db.close()
-        assert jobs == [("oura_sync", '{"days_back":2,"trigger":"webhook"}', "automatic", "queued")]
-
-        lower = {**_signed_headers(body)}
-        lower["x-oura-signature"] = lower["x-oura-signature"].lower()
-        resp = auth_client.post(url, content=body, headers=lower)
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "debounced"}
-
-        db = sqlite3.connect(user_db_path())
-        try:
-            db.execute(
-                "UPDATE jobs SET status = 'cancelled', finished_at = datetime('now'), updated_at = datetime('now')"
-            )
-            db.commit()
-        finally:
-            db.close()
-        resp = auth_client.post(url, content=body, headers=lower)
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "debounced"}
-
-        newer_body = json.dumps({"event_type": "update", "data_type": "daily_activity"}).encode()
-        resp = auth_client.post(url, content=newer_body, headers=_signed_headers(newer_body))
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "accepted"}
-
-        body = json.dumps({"event_type": "update", "data_type": "tag"}).encode()
-        resp = auth_client.post(url, content=body, headers=_signed_headers(body))
-        assert resp.status_code == 200
-        assert resp.json()["status"] == "ignored"
+        jobs = db.execute(
+            "SELECT kind, payload_json, retry_policy, status FROM jobs WHERE kind = 'oura_sync' ORDER BY id"
+        ).fetchall()
     finally:
-        _cleanup(webhook_id)
+        db.close()
+    assert jobs == [("oura_sync", '{"days_back":2,"trigger":"webhook"}', "automatic", "queued")]
+
+    lower = {**_signed_headers(body)}
+    lower["x-oura-signature"] = lower["x-oura-signature"].lower()
+    resp = auth_client.post(url, content=body, headers=lower)
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "debounced"}
+
+    db = sqlite3.connect(user_db_path())
+    try:
+        db.execute("UPDATE jobs SET status = 'cancelled', finished_at = datetime('now'), updated_at = datetime('now')")
+        db.commit()
+    finally:
+        db.close()
+    resp = auth_client.post(url, content=body, headers=lower)
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "debounced"}
+
+    newer_body = json.dumps({"event_type": "update", "data_type": "daily_activity"}).encode()
+    resp = auth_client.post(url, content=newer_body, headers=_signed_headers(newer_body))
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "accepted"}
+
+    body = json.dumps({"event_type": "update", "data_type": "tag"}).encode()
+    resp = auth_client.post(url, content=body, headers=_signed_headers(body))
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ignored"
 
 
 def test_event_malformed_json_shapes_dont_500(auth_client):
     """Pre-auth surface: non-dict JSON and junk bodies must 4xx, never 500."""
     webhook_id = uuid.uuid4().hex
     _seed_webhook(webhook_id)
-    try:
-        url = f"/api/oura/webhook/{webhook_id}"
-        for raw in (b'"just a string"', b"[1,2,3]", b"not json at all"):
-            resp = auth_client.post(url, content=raw, headers=_signed_headers(raw))
-            assert resp.status_code == 400, raw
-    finally:
-        _cleanup(webhook_id)
+    url = f"/api/oura/webhook/{webhook_id}"
+    for raw in (b'"just a string"', b"[1,2,3]", b"not json at all"):
+        resp = auth_client.post(url, content=raw, headers=_signed_headers(raw))
+        assert resp.status_code == 400, raw

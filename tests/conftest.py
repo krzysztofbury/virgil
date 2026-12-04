@@ -7,6 +7,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 # Provider capability metadata must not change an offline test's behavior.
@@ -102,8 +103,7 @@ def drain_jobs(worker_id: str = "test-worker") -> list:
         control = await opener(path.name)
         ran = []
         try:
-            # Batch after batch: the worker takes ten at a time, and jobs another
-            # test left queued must not crowd out the one this test is waiting on.
+            # Batch after batch: the worker takes ten at a time.
             for _ in range(20):
                 batch = await run_jobs_for_user(
                     control,
@@ -218,20 +218,60 @@ def sent_mail(monkeypatch) -> list:
 
 
 @pytest.fixture(scope="session")
-def client():
+def _app_client():
     with TestClient(app) as c:
         yield c
 
 
+def _copy_database(source: Path, target: Path) -> None:
+    """Overwrite target with source's content through SQLite, so the app's open
+    connections see the copy instead of a file swapped from under them."""
+    with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(target)) as dst:
+        src.backup(dst)
+
+
+class _Baseline:
+    """The registry and the one account's database right after sign-up and
+    onboarding. Every test that uses the app starts from a copy of it."""
+
+    def __init__(self, signed_in: TestClient, anonymous: TestClient):
+        self.signed_in = signed_in
+        self.anonymous = anonymous
+        self.central = Path(os.environ["VIRGIL_CENTRAL_DB_PATH"])
+        self.users = Path(_TMP) / "users"
+        self.account = user_db_path().name
+        self.saved = Path(_TMP) / "baseline"
+        self.saved.mkdir()
+        _copy_database(self.central, self.saved / "central.db")
+        _copy_database(self.users / self.account, self.saved / self.account)
+        self.cookies = [(cookie.name, cookie.value, cookie.domain, cookie.path) for cookie in signed_in.cookies.jar]
+
+    def restore(self) -> None:
+        import app.routers.settings as settings_router
+        import app.server_settings as server_settings
+
+        for path in self.users.iterdir():
+            if not path.name.startswith(self.account):
+                path.unlink()
+        _copy_database(self.saved / "central.db", self.central)
+        _copy_database(self.saved / self.account, self.users / self.account)
+        self.anonymous.cookies.clear()
+        self.signed_in.cookies.clear()
+        for name, value, domain, path in self.cookies:
+            self.signed_in.cookies.set(name, value, domain=domain, path=path)
+        self.anonymous.portal.call(server_settings.load)
+        settings_router._feedback_sent.clear()
+
+
 @pytest.fixture(scope="session")
-def auth_client(client):
-    """Client with a signed-up, onboarded admin user session."""
-    # `client` owns the one application lifespan for this test session. Use a
+def _baseline(_app_client):
+    """Sign the test account up once, on the session's one application lifespan."""
+    # `_app_client` owns the one application lifespan for this test session. Use a
     # second cookie jar against that running app so login state cannot leak into
     # tests that intentionally exercise anonymous requests.
     authenticated = TestClient(app)
-    assert client.portal is not None, "the session client must own the application lifespan"
-    authenticated.portal = client.portal
+    assert _app_client.portal is not None, "the session client must own the application lifespan"
+    authenticated.portal = _app_client.portal
     try:
         token = csrf_token(authenticated, "/signup")
         resp = authenticated.post(
@@ -248,9 +288,22 @@ def auth_client(client):
         )
         assert resp.status_code == 303, f"Signup failed: {resp.status_code} {resp.text[:200]}"
         _complete_onboarding()
-        yield authenticated
+        yield _Baseline(authenticated, _app_client)
     finally:
         authenticated.close()
+
+
+@pytest.fixture
+def client(_baseline):
+    """Anonymous client on a fresh copy of the baseline databases."""
+    _baseline.restore()
+    return _baseline.anonymous
+
+
+@pytest.fixture
+def auth_client(_baseline, client):
+    """Client with a signed-up, onboarded admin user session, on fresh databases."""
+    return _baseline.signed_in
 
 
 def track_porn() -> int:
@@ -262,7 +315,7 @@ def track_porn() -> int:
     from app.services.habits import PRESETS_BY_SLUG
 
     # The catalog's own Porn habit, so a test that reads its labels or slip
-    # definition gets the same row whichever test happened to create it first.
+    # definition gets the catalog's values.
     porn = PRESETS_BY_SLUG["porn"]
     conn = sqlite3.connect(user_db_path())
     try:

@@ -41,21 +41,15 @@ def test_the_radar_reads_out_each_assessment(auth_client):
     conn = sqlite3.connect(user_db_path())
     # Today is the newest day the dashboard reads, so this is the radar's first dataset.
     day = date.today().isoformat()
-    saved = conn.execute("SELECT * FROM life_scores WHERE date = ?", (day,)).fetchall()
-    conn.execute("DELETE FROM life_scores WHERE date = ?", (day,))
-    conn.execute(
-        f"INSERT INTO life_scores (date, {', '.join(LIFE_AREAS)}) VALUES (?{', ?' * len(LIFE_AREAS)})",  # noqa: S608
-        (day, *range(1, len(LIFE_AREAS) + 1)),
-    )
-    conn.commit()
     try:
-        html = auth_client.get("/").text
-    finally:
-        conn.execute("DELETE FROM life_scores WHERE date = ?", (day,))
-        if saved:
-            conn.executemany(f"INSERT INTO life_scores VALUES ({', '.join('?' * len(saved[0]))})", saved)  # noqa: S608
+        conn.execute(
+            f"INSERT INTO life_scores (date, {', '.join(LIFE_AREAS)}) VALUES (?{', ?' * len(LIFE_AREAS)})",  # noqa: S608
+            (day, *range(1, len(LIFE_AREAS) + 1)),
+        )
         conn.commit()
+    finally:
         conn.close()
+    html = auth_client.get("/").text
 
     label = re.search(r'<canvas id="radarChart" role="img" aria-label="([^"]*)"', html).group(1)
     assert label.startswith(
@@ -80,6 +74,4 @@ def test_the_today_toggles_keep_ids_so_focus_survives_their_redraw(auth_client):
     after = auth_client.post(
         f"/daily/{day}/cycle", data={"field": "water", "_csrf_token": token}, headers={"HX-Request": "true"}
     ).text
-    auth_client.post(f"/daily/{day}/cycle", data={"field": "water", "_csrf_token": token})
-    auth_client.post(f"/daily/{day}/cycle", data={"field": "water", "_csrf_token": token})
     assert 'id="today-water"' in after, "the redrawn block carries the same id"

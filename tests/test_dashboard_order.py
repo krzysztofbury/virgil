@@ -40,10 +40,9 @@ def test_today_block_carries_the_cta_and_the_count(auth_client):
     today = date.today().isoformat()
     conn = sqlite3.connect(user_db_path())
     try:
-        conn.execute("INSERT OR IGNORE INTO daily_logs (date) VALUES (?)", (today,))
         conn.execute(
-            "UPDATE daily_logs SET energy = 7, andy_body_status = 'done', andy_spirit_status = 'done', "
-            "andy_account_status = 'pending', andy_relations_status = 'skipped' WHERE date = ?",
+            "INSERT INTO daily_logs (date, energy, andy_body_status, andy_spirit_status, andy_account_status, "
+            "andy_relations_status) VALUES (?, 7, 'done', 'done', 'pending', 'skipped')",
             (today,),
         )
         conn.commit()

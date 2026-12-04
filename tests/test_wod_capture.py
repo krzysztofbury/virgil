@@ -13,28 +13,6 @@ from conftest import csrf_token, drain_jobs, user_db_path
 from app.routers.training import MAX_CONFIRM_ENTRIES, SEED_ROWS_ON_PARSE_FAILURE
 
 
-@pytest.fixture(autouse=True)
-def _drop_probe_sessions():
-    """Remove this file's own probe sessions after each test.
-
-    auth_client is session-scoped over one shared DB, so sessions left with
-    wod_parsed armed accumulate across the file. That residue is not inert: it
-    fills /training with 'Finish' links, which is what made an ungated link
-    indistinguishable from a gated one in this file's own tests.
-    """
-    yield
-    conn = sqlite3.connect(user_db_path())
-    try:
-        conn.execute(
-            "DELETE FROM training_entries WHERE session_id IN "
-            "(SELECT id FROM training_sessions WHERE notes LIKE 'ZZ %')"
-        )
-        conn.execute("DELETE FROM training_sessions WHERE notes LIKE 'ZZ %'")
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def _sessions():
     conn = sqlite3.connect(user_db_path())
     try:
@@ -988,6 +966,12 @@ def test_pending_session_is_linked_from_the_training_page(auth_client, monkeypat
     """S4: the confirm screen told the user to come back later, but /training
     rendered no route to it — recovery depended on browser history."""
     _stub_llm(monkeypatch, exc=ValueError("provider unavailable"))
+    conn = sqlite3.connect(user_db_path())
+    try:
+        conn.execute("INSERT INTO training_sessions (date, notes) VALUES (?, 'settled')", (date.today().isoformat(),))
+        conn.commit()
+    finally:
+        conn.close()
     token = csrf_token(auth_client, "/training")
     auth_client.post(
         "/training/wod",

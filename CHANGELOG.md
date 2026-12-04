@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Each test that uses the app starts from its own copy of the registry and the
+  test account's database, taken once after sign-up and onboarding, so no test
+  cleans up or restores rows another test wrote and the suite passes in any
+  order (#264). The `client` and `auth_client` fixtures restore that copy and
+  the signed-in cookies per test.
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15

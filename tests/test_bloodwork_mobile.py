@@ -137,14 +137,7 @@ def test_bloodwork_page_renders_a_mobile_list(auth_client):
     finally:
         conn.close()
 
-    try:
-        html = auth_client.get("/bloodwork").text
-    finally:
-        conn = sqlite3.connect(user_db_path())
-        conn.execute("DELETE FROM blood_results WHERE marker_id = ?", (marker_id,))
-        conn.execute("DELETE FROM blood_markers WHERE id = ?", (marker_id,))
-        conn.commit()
-        conn.close()
+    html = auth_client.get("/bloodwork").text
     assert 'class="bw-list on-mobile"' in html, "no mobile result list rendered"
     assert "ZZ Ferritin" in html
     assert "55.5" in html
