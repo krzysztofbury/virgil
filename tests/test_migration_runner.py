@@ -75,7 +75,7 @@ async def _commits_on_its_own(db):
     ("up", "error", "rolled_back"),
     [
         (_creates_table_then_fails, "injected migration failure", "half_done"),
-        # The commit already happened; what matters is that 901 is not recorded.
+        # Why: the commit already happened; what matters is that 901 is not recorded.
         (_commits_on_its_own, "ended the runner's transaction", None),
     ],
     ids=["ddl-before-a-failure", "commit-inside-up"],

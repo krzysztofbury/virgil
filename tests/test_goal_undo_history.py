@@ -105,7 +105,7 @@ def test_a_goal_deleted_too_long_ago_cannot_be_restored_and_is_forgotten(tmp_pat
         with pytest.raises(GoalDataError) as refused:
             await restore_goal_record(db, old["id"])
         recent, _ = await create_goal(db, area_id=area, horizon="1yr", content="Recent")
-        await delete_goal_record(db, recent["id"])  # a delete also purges what aged out
+        await delete_goal_record(db, recent["id"])  # Why: a delete also purges what aged out
         kept = await db.execute_fetchall("SELECT id FROM deleted_goals")
         history = await db.execute_fetchall("SELECT DISTINCT goal_id FROM goal_changes")
         return old, recent, listed, refused.value.status_code, kept, history
@@ -138,7 +138,7 @@ def test_history_names_what_changed_but_never_the_text(tmp_path):
     async def scenario(db, area):
         goal, _ = await create_goal(db, area_id=area, horizon="1yr", content="Secret first wording")
         await update_goal(db, goal["id"], {"content": "Secret second wording"})
-        await update_goal(db, goal["id"], {"content": "Secret second wording"})  # no change, no entry
+        await update_goal(db, goal["id"], {"content": "Secret second wording"})  # Why: no change, so no entry
         await update_goal(db, goal["id"], {"status": "completed", "end_date": "2026-12-31"})
         await update_goal(db, goal["id"], {"status": "active"})
         await update_goal(db, goal["id"], {"active": 1})

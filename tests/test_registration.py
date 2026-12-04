@@ -54,7 +54,7 @@ def _anonymous_client():
 
 
 def test_login_hides_signup_link_when_closed(auth_client, monkeypatch):
-    # auth_client guarantees a user exists, so bootstrap doesn't reopen signup.
+    # Why: auth_client guarantees a user exists, so bootstrap does not reopen signup.
     monkeypatch.setattr("app.config.REGISTRATION_OPEN", False)
     resp = _anonymous_client().get("/login")
     assert resp.status_code == 200
@@ -87,7 +87,7 @@ def test_login_empty_password_asks_for_it_not_500(client):
 
 def test_csrf_non_ascii_token_is_403_not_500(client):
     """compare_digest on str raises TypeError for non-ASCII — must 403 cleanly."""
-    client.get("/login")  # ensure a csrf cookie exists
+    client.get("/login")  # Why: ensure a csrf cookie exists
     resp = client.post(
         "/login",
         data={

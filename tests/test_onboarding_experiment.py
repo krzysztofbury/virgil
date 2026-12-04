@@ -65,9 +65,9 @@ def test_suggested_experiment_garbage_input_clamped(tmp_path):
             db,
             {
                 "title": "X" * 500,
-                "num_weeks": 999,  # clamped to 12
-                "weekly_target_min": "not-a-number",  # default 60
-                "weekly_target_max": -50,  # raised to target_min
+                "num_weeks": 999,  # Why: clamped to 12
+                "weekly_target_min": "not-a-number",  # Why: default 60
+                "weekly_target_max": -50,  # Why: raised to target_min
             },
         )
         exp = dict((await db.execute_fetchall("SELECT * FROM experiments WHERE id = ?", (exp_id,)))[0])

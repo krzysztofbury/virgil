@@ -79,7 +79,7 @@ def test_an_unknown_email_looks_like_a_link_only_one(client, link_only, sent_mai
     unknown = _continue(client, "nobody-here@example.com").text
     assert CHECK_EMAIL in unknown
 
-    # Each response carries its own CSP nonce; apart from it and the address, the same page.
+    # Why: each response carries its own CSP nonce; apart from it and the address, the page is the same.
     def same(page: str, email: str) -> str:
         return re.sub(r'nonce="[^"]+"', "", page).replace(email, "X")
 

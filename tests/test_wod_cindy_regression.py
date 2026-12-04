@@ -62,9 +62,7 @@ def _stub_raw(monkeypatch, raw: str):
     import app.services.wod_parser as wp
 
     async def fake_call_llm(db, system_prompt, user_prompt, **kwargs):
-        # The prompt must actually offer the movements this payload names,
-        # otherwise the assertions below would pass against a stub that has
-        # drifted from the real vocabulary.
+        # Why: otherwise the assertions below could pass against a stub drifted from the real vocabulary.
         for name in ("Air Squat", "Row", "Hang Snatch", "Push-up", "Pull-up"):
             assert f"- {name}" in system_prompt, f"{name} missing from the parser's vocabulary"
         return raw
@@ -78,8 +76,7 @@ def _post(auth_client):
         "/training/wod",
         data={"date": "2026-08-03", "duration_minutes": "75", "wod_text": WOD_TEXT, "_csrf_token": token},
     )
-    # The parse is a durable job now, so the confirm page is only settled once
-    # the worker has run.
+    # Why: the parse is a durable job, so the confirm page settles only once the worker has run.
     drain_jobs()
     return auth_client.get(captured.url)
 
@@ -92,8 +89,7 @@ def test_complete_response_maps_the_whole_session(auth_client, monkeypatch):
 
     assert "Parsowanie nie powiodło się" not in resp.text
     assert "Nic nie udało się sparsować" not in resp.text
-    # 28 entry rows, and the last one really is rendered (an off-by-one in the
-    # template would otherwise pass every count-free assertion).
+    # Why: an off-by-one in the template would pass every count-free assertion.
     assert 'name="entry_27_movement"' in resp.text
     assert 'name="entry_28_movement"' not in resp.text
     assert 'name="entry_count"' in resp.text
@@ -101,7 +97,7 @@ def test_complete_response_maps_the_whole_session(auth_client, monkeypatch):
 
     assert 'value="Air Squat" selected' in resp.text
     assert 'value="Row" selected' in resp.text
-    # 3 minutes of rowing, stored and rendered in SECONDS (migration 020's unit).
+    # Why: 3 minutes of rowing, stored and rendered in seconds (migration 020's unit).
     assert 'name="entry_0_duration" value="180.0"' in resp.text
 
 
@@ -112,8 +108,7 @@ def test_truncated_response_still_delivers_the_movements_that_arrived(auth_clien
     seed row - the screenshot the bug was reported with.
     """
     full = json.dumps({"entries": _cindy_entries(), "unmatched": []}, indent=2)
-    # Stop part-way through the 26th entry, immediately after its set_number -
-    # where the real 837-character response stopped.
+    # Why: stop right after the 26th entry's set_number, where the real 837-character response stopped.
     idx = -1
     for _ in range(26):
         idx = full.index('"movement":', idx + 1)
@@ -127,7 +122,7 @@ def test_truncated_response_still_delivers_the_movements_that_arrived(auth_clien
 
     assert "Nic nie udało się sparsować" not in resp.text, "the truncated tail must not cost the whole session"
     assert "Parsowanie nie powiodło się" not in resp.text
-    # The 25 complete entries plus the half-written 26th.
+    # Why: the 25 complete entries plus the half-written 26th.
     assert 'name="entry_25_movement"' in resp.text
     assert 'name="entry_26_movement"' not in resp.text
     assert 'value="Air Squat" selected' in resp.text

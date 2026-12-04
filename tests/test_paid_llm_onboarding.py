@@ -151,8 +151,7 @@ def test_a_partial_failure_keeps_what_it_bought_and_retries_only_the_rest(monkey
         "realistic_day": None,
     }
 
-    # The worker would have moved the failed job out of the queue; do the same,
-    # because one paid kind may hold a single queued job at a time.
+    # Why: one paid kind may hold a single queued job, so settle the failed one as the worker would.
     _settle_jobs()
     calls.clear()
 

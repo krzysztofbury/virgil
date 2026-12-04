@@ -27,8 +27,7 @@ def test_mcp_refuses_request_without_valid_key(client, headers):
 
 
 def test_mcp_tool_write_lands_in_api_user_db(auth_client, client, monkeypatch):
-    # Production reaches the REST API over loopback; here the same client seam
-    # points at the in-process app, sharing the lifespan's event loop.
+    # Why: production reaches the REST API over loopback; here the same seam points at the in-process app.
     rest = TestClient(app, headers=KEY)
     rest.portal = client.portal
     monkeypatch.setattr(virgil_mcp, "_client", rest)
@@ -88,7 +87,7 @@ def test_freedom_tools_write_through_the_freedom_paths_and_the_no_porn_names_are
     new_day = (date.today() - timedelta(days=62)).isoformat()
 
     calls = (
-        # An empty habit is the first tracked one.
+        # Why: an empty habit means the first tracked one.
         ("log_freedom_day", {"habit": "", "date": old_day, "slipped": True, "amount": 9}),
         ("log_freedom_day", {"habit": "porn", "date": new_day, "slipped": False, "note": "ZZ clean"}),
     )

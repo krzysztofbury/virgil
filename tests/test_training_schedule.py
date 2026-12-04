@@ -30,8 +30,7 @@ from app.services.training_schedule import (
         ("mon,mon,mon", ["mon"]),
         ("", []),
         (",,,", []),
-        # Unknown tokens are dropped, the rest survives — one typo must not
-        # cost the planner the whole schedule.
+        # Why: one typo must not cost the planner the whole schedule.
         ("mon,xyz,fri", ["mon", "fri"]),
         ("xyz", []),
     ],
@@ -133,7 +132,7 @@ def _block(path, target, settings=None, sessions=(), entries=()):
 
 def test_scheduled_day_is_named_as_such(tmp_path):
     path = _make_db(tmp_path)
-    # 2026-08-03 is a Monday.
+    # Why: 2026-08-03 is a Monday.
     block = _block(path, date(2026, 8, 3), {SETTING_DAYS: "mon,wed,fri", SETTING_SWIM: "1"})
     assert "Training days: Mon, Wed, Fri." in block
     assert "Swimming: 1x/week, any day." in block
@@ -142,7 +141,7 @@ def test_scheduled_day_is_named_as_such(tmp_path):
 
 def test_unscheduled_day_is_named_as_such(tmp_path):
     path = _make_db(tmp_path)
-    # 2026-08-04 is a Tuesday, absent from mon,wed,fri.
+    # Why: 2026-08-04 is a Tuesday, absent from mon,wed,fri.
     block = _block(path, date(2026, 8, 4), {SETTING_DAYS: "mon,wed,fri"})
     assert "Today is Tuesday - not a scheduled training day." in block
 
@@ -170,7 +169,7 @@ def test_logged_sessions_are_listed_for_the_current_week(tmp_path):
     path = _make_db(tmp_path)
     block = _block(
         path,
-        date(2026, 8, 5),  # Wednesday
+        date(2026, 8, 5),  # Why: a Wednesday
         {SETTING_DAYS: "mon,wed,fri"},
         sessions=[("2026-08-03", 55), ("2026-08-04", None)],
     )
@@ -183,7 +182,7 @@ def test_sessions_after_the_planned_date_are_excluded(tmp_path):
     path = _make_db(tmp_path)
     block = _block(
         path,
-        date(2026, 8, 3),  # Monday
+        date(2026, 8, 3),  # Why: a Monday
         {SETTING_DAYS: "mon"},
         sessions=[("2026-08-03", 40), ("2026-08-05", 60)],
     )
@@ -255,7 +254,7 @@ def test_week_starts_on_monday_at_the_boundary(tmp_path):
     path = _make_db(tmp_path)
     block = _block(
         path,
-        date(2026, 8, 5),  # Wednesday
+        date(2026, 8, 5),  # Why: a Wednesday
         {SETTING_DAYS: "mon,wed"},
         sessions=[("2026-08-02", 30), ("2026-08-03", 55)],
     )
@@ -273,7 +272,7 @@ def test_planner_counts_swims_against_the_target(tmp_path):
     path = _make_db(tmp_path)
     block = _block(
         path,
-        date(2026, 8, 26),  # Wednesday
+        date(2026, 8, 26),  # Why: a Wednesday
         {SETTING_DAYS: "mon,wed,fri", SETTING_SWIM: "1"},
         sessions=[("2026-08-24", 40)],
         entries=[("2026-08-24", "Swim Freestyle", ["swim"])],

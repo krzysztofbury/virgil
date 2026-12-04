@@ -20,11 +20,11 @@ def test_migration_classifies_time_vs_reps():
         await db.executemany(
             "INSERT INTO training_exercises (name, section, target_reps) VALUES (?,?,?)",
             [
-                ("Farmer's Walk", "Core", "30-45s"),  # ends in 's' -> time
-                ("Plank", "Core", "max"),  # name-based -> time
+                ("Farmer's Walk", "Core", "30-45s"),  # Why: ends in 's' -> time
+                ("Plank", "Core", "max"),  # Why: name-based -> time
                 ("Goblet Squat", "Core", "10-12"),
                 ("Bent-over Row", "Core", "10-12"),
-                ("Zone 2 Walk", "Cardio", "2 min"),  # 'min' -> time
+                ("Zone 2 Walk", "Cardio", "2 min"),  # Why: 'min' -> time
             ],
         )
         await db.execute("INSERT INTO exercise_library (name, section, reps) VALUES ('Goblet Hold', 'Core', '90s')")

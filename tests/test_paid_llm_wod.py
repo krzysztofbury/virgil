@@ -312,8 +312,7 @@ def test_a_failed_parse_takes_the_waiting_screen_somewhere_useful(auth_client, m
     async def uncertain(db, system_prompt, user_prompt, **kwargs):
         raise LLMCallAmbiguousError("timed out")
 
-    # An uncertain outcome is the one that withholds the write, so the session
-    # keeps a NULL wod_parsed while its job is already terminal.
+    # Why: an uncertain outcome withholds the write, leaving wod_parsed NULL while its job is terminal.
     monkeypatch.setattr(wod_parser, "call_llm", uncertain)
     session_id, job_id = _capture(auth_client, "PJ parse that times out")
     drain_jobs()

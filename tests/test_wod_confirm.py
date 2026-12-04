@@ -79,7 +79,6 @@ def test_unknown_movement_is_skipped_without_creating_an_exercise(auth_client):
             "_csrf_token": token,
             "session_id": str(session_id),
             "entry_count": "1",
-            # Not "Sled Push": another test adds that one to the library.
             "entry_0_movement": "Zz Unlisted Movement",
             "entry_0_set_number": "1",
             "entry_0_reps": "10",
@@ -229,10 +228,7 @@ def test_out_of_range_reps_rejects_the_whole_submission(auth_client):
         data={"_csrf_token": token, **_confirm_thruster_payload(session_id, entry_0_reps="1500")},
         follow_redirects=False,
     )
-    # A rejection re-renders the submitted rows (200) instead of redirecting to a
-    # clean form, so the user keeps every other edit. The properties under test
-    # are unchanged: the message is surfaced, nothing is written, and the parse
-    # stays armed for the retry.
+    # Why: a rejection re-renders the submitted rows, so the user keeps every other edit.
     assert resp.status_code == 200
     assert "is outside" in resp.text, "the rejection must be surfaced, not swallowed"
     assert 'value="1500"' in resp.text, "the rejected value must stay on screen"
@@ -304,16 +300,14 @@ def test_added_rows_beyond_server_rendered_count_are_written(auth_client):
             "entry_0_weight": "43",
             "entry_0_duration": "",
             "entry_0_note": "21-15-9",
-            # Appended client-side off row 0: same movement, set_number + 1 —
-            # exactly what clicking "+ add set" on row 0 produces.
+            # Why: exactly what "+ add set" on row 0 sends: the same movement, set_number + 1.
             "entry_1_movement": "Thruster",
             "entry_1_set_number": "2",
             "entry_1_reps": "15",
             "entry_1_weight": "43",
             "entry_1_duration": "",
             "entry_1_note": "",
-            # Appended but left on "- skip" (blank movement) - must be
-            # skipped, exactly like an unmatched row nobody picked one for.
+            # Why: left on "- skip", so it must be skipped like an unmatched row nobody picked.
             "entry_2_movement": "",
             "entry_2_set_number": "3",
             "entry_2_reps": "",
@@ -412,13 +406,7 @@ def test_out_of_range_duration_rejects_the_whole_submission(auth_client):
     assert row["wod_parsed"] is not None, "a rejected submission must not consume wod_parsed — the user can retry"
 
 
-# --- Rejection must be distinguishable from consume-then-re-arm ---
-#
-# A mutation sweep showed the four test_out_of_range_* tests and the entry_count
-# test all pass with their rejection branches deleted: rejection and
-# "consumed, resolved nothing, re-armed" both produce 303 + ?err= + 0 entries +
-# wod_parsed still set. The re-arm added on this branch made them vacuous
-# without touching them. These pin the difference.
+# Why: rejection and consume-then-re-arm both give 303, ?err= and no entries (a mutation sweep); these tell them apart.
 
 
 def _capture_two_row_parse(auth_client, monkeypatch, note):
@@ -553,10 +541,7 @@ def test_volume_kpi_counts_only_core_reps_movements(auth_client):
             "Volume (Core) must ignore non-Core sections — a delta-only test cannot see this"
         )
 
-        # A metric='time' movement carrying a reps value must be excluded from
-        # Total Reps. Without this the metric filter can be dropped entirely and
-        # nothing notices: every other fixture uses metric='reps', which counts
-        # either way.
+        # Why: every other fixture uses metric='reps', so without this time row a dropped metric filter goes unnoticed.
         cur = conn.execute(
             "INSERT INTO training_exercises (name, section, metric, ad_hoc) VALUES (?, 'Core', 'time', 1)",
             ("ZZTestTimeMetricForKpi",),

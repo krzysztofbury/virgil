@@ -23,8 +23,7 @@ def test_factory_reset_recreates_db_and_restarts_onboarding(auth_client, tmp_pat
     monkeypatch.setattr(backup, "BACKUP_DIR", tmp_path)
     BACKUP_DIR = tmp_path
     old_stem = user_db_path().stem
-    # A reset moves the account to a new file name, so backups under the old one
-    # were orphaned forever. Another account's backup must survive.
+    # Why: a reset moves the account to a new file name, which used to orphan its old backups.
     (BACKUP_DIR / "pre-migration").mkdir(parents=True, exist_ok=True)
     kept = BACKUP_DIR / "11111111-1111-4111-8111-111111111111-2026-10-01T0000.db"
     for path in (

@@ -63,8 +63,7 @@ async def _legacy_db(tmp_path):
 
 def test_migration_015_backfills_and_drops(tmp_path):
     async def scenario():
-        # finally-close: an unclosed aiosqlite connection leaves a non-daemon
-        # thread that hangs pytest at exit when the test body raises.
+        # Why: an unclosed aiosqlite connection leaves a non-daemon thread that hangs pytest when the test raises.
         db = await _legacy_db(tmp_path)
         try:
             mod = importlib.import_module("app.migrations.015_general_experiments")
@@ -106,7 +105,7 @@ def test_migration_015_crash_retry_still_backfills(tmp_path):
     async def scenario():
         db = await _legacy_db(tmp_path)
         try:
-            # Simulate the crash window: columns added (committed), data steps lost.
+            # Why: the crash window: columns added and committed, data steps lost.
             await db.execute("ALTER TABLE experiment_entries ADD COLUMN value INTEGER NOT NULL DEFAULT 0")
             await db.execute("ALTER TABLE exercise_library ADD COLUMN builtin INTEGER NOT NULL DEFAULT 0")
             await db.commit()

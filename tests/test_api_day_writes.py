@@ -128,7 +128,7 @@ def test_the_no_porn_api_paths_are_gone_and_freedom_takes_only_its_own_names(aut
 
     assert not [path for path in app.openapi()["paths"] if path.startswith("/api/feniks")]
     assert not is_api_key_path(f"/api/feniks/daily/{day}")
-    # A key-only caller, as an agent is: no session, so no CSRF check comes first.
+    # Why: a key-only caller, as an agent is, has no session, so no CSRF check comes first.
     old = client.put(f"/api/feniks/daily/{day}", json={"used": True}, headers=KEY, follow_redirects=False)
     assert old.status_code == 303 and old.headers["location"].startswith("/login")
     strict = auth_client.put(f"/api/freedom/porn/days/{day}", json={"used": False}, headers=KEY)

@@ -15,14 +15,14 @@ def _create_general(auth_client, **overrides):
         "description": "Gate before PMO",
         "start_date": (date.today() - timedelta(days=6)).isoformat(),
         "num_weeks": "2",
-        "target_min": "180",  # must be zeroed server-side: no duration metric
+        "target_min": "180",  # Why: no duration metric, so it must be zeroed server-side
         "target_max": "210",
         "metric_names": ["Impuls", "Bramka", "Glod przed"],
         "metric_colors": ["#ef4444", "#22c55e", "#eab308"],
         "metric_kinds": ["count", "count", "scale"],
-        "metric_targets": ["0", "8", "5"],  # scale target must be zeroed server-side
+        "metric_targets": ["0", "8", "5"],  # Why: a scale target must be zeroed server-side
         "metric_periods": ["week", "total", "week"],
-        "source_matches": ["", "", "walking"],  # must be blanked: not a duration metric
+        "source_matches": ["", "", "walking"],  # Why: not a duration metric, so it must be blanked
         "_csrf_token": token,
     }
     data.update(overrides)
@@ -80,7 +80,7 @@ def test_create_general_experiment_kinds_and_targets(auth_client):
         assert metrics[2]["target_value"] == 0, "scale metrics must not carry targets"
         assert metrics[2]["source_match"] == "", "source_match is duration-only"
 
-        # No duration metric → weekly minute targets zeroed.
+        # Why: no duration metric, so weekly minute targets are zeroed.
         conn = sqlite3.connect(user_db_path())
         try:
             weeks = conn.execute(
@@ -278,7 +278,7 @@ def test_metric_add_update_delete(auth_client):
                 "target_value": "5",
                 "target_period": "week",
                 "source_match": "",
-                "kind": "duration",  # hostile input — route must ignore it
+                "kind": "duration",  # Why: hostile input the route must ignore
                 "_csrf_token": token,
             },
             follow_redirects=False,
@@ -310,13 +310,13 @@ def test_metric_progress_math():
 
     from app.routers.experiments import _metric_progress
 
-    start = date(2026, 7, 6)  # a Monday
-    today = date(2026, 7, 10)  # Friday of week 1 → 5 elapsed days
+    start = date(2026, 7, 6)  # Why: a Monday
+    today = date(2026, 7, 10)  # Why: Friday of week 1, so 5 elapsed days
     metric = {"id": 1, "name": "Bramka", "color": "#fff", "kind": "count", "target_value": 8, "target_period": "total"}
     entries = [
         {"activity_type_id": 1, "date": "2026-07-07", "value": 3},
         {"activity_type_id": 1, "date": "2026-07-09", "value": 2},
-        {"activity_type_id": 2, "date": "2026-07-09", "value": 99},  # other metric — ignored
+        {"activity_type_id": 2, "date": "2026-07-09", "value": 99},  # Why: another metric, ignored
     ]
     p = _metric_progress(metric, entries, start, 2, today)
     assert p["label"] == "5/8"

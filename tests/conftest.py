@@ -10,13 +10,9 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
-# Provider capability metadata must not change an offline test's behavior.
+# Why: LiteLLM reads its bundled cost map, so fetched provider metadata cannot change an offline test.
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "true"
 
-# Idempotent: pytest may import this file twice (as `conftest` AND `tests.conftest`
-# when tests mix import styles), which would re-run mkdtemp and repoint the env at a
-# fresh empty dir mid-session — silently breaking any module that cached a path at
-# import. The sentinel makes the FIRST import win and later ones reuse it.
 if os.environ.get("_VIRGIL_TEST_TMP"):
     _TMP = os.environ["_VIRGIL_TEST_TMP"]
 else:
@@ -25,19 +21,14 @@ else:
     atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
     os.environ["VIRGIL_CENTRAL_DB_PATH"] = f"{_TMP}/central.db"
     os.environ["VIRGIL_API_KEY"] = "test-key-123"  # pragma: allowlist secret - synthetic fixture
-    # The key serves this account only. An empty email must not pick an admin.
+    # Why: the key serves this account only, and an empty email must not pick an admin.
     os.environ["VIRGIL_API_USER_EMAIL"] = "test@example.com"
     os.environ["VIRGIL_ADMIN_EMAILS"] = "test@example.com"
-    # Hermetic tests: app/config.py setdefault-loads the developer's real .env,
-    # which may carry a live LLM key or open registration — pin both here so a
-    # test can never fire a real LLM call and the signup path always exercises
-    # the closed-by-default + bootstrap-first-user flow.
+    # Why: app/config.py loads the developer's .env, which may hold a live LLM key or open registration.
     os.environ["VIRGIL_INTERNAL_LLM_KEY"] = ""
     os.environ["VIRGIL_REGISTRATION_OPEN"] = "false"
     os.environ["VIRGIL_API_SENSITIVE"] = "false"
-    # Enqueueing wakes a worker in the background. That is what production
-    # wants and what makes queue state non-deterministic in a test, so it is
-    # off here and turned on explicitly by the test that covers it.
+    # Why: a background worker wake makes queue state non-deterministic; the test that covers it turns it on.
     os.environ["VIRGIL_WORKER_WAKE"] = "false"
 
 import pytest  # noqa: E402
@@ -103,7 +94,7 @@ def drain_jobs(worker_id: str = "test-worker") -> list:
         control = await opener(path.name)
         ran = []
         try:
-            # Batch after batch: the worker takes ten at a time.
+            # Why: the worker takes ten jobs at a time, so drain batch after batch.
             for _ in range(20):
                 batch = await run_jobs_for_user(
                     control,
@@ -210,7 +201,7 @@ def sent_mail(monkeypatch) -> list:
     monkeypatch.setattr(mailer, "schedule", sent.append)
 
     async def run_now(work):
-        # Deferred work runs inside the request here, so a test sees its mail.
+        # Why: deferred work runs inside the request here, so a test sees its mail.
         await work
 
     monkeypatch.setattr(mailer, "defer", run_now)
@@ -266,9 +257,7 @@ class _Baseline:
 @pytest.fixture(scope="session")
 def _baseline(_app_client):
     """Sign the test account up once, on the session's one application lifespan."""
-    # `_app_client` owns the one application lifespan for this test session. Use a
-    # second cookie jar against that running app so login state cannot leak into
-    # tests that intentionally exercise anonymous requests.
+    # Why: a second cookie jar on the session's one app lifespan keeps login state out of the anonymous client.
     authenticated = TestClient(app)
     assert _app_client.portal is not None, "the session client must own the application lifespan"
     authenticated.portal = _app_client.portal
@@ -314,8 +303,7 @@ def track_porn() -> int:
     """
     from app.services.habits import PRESETS_BY_SLUG
 
-    # The catalog's own Porn habit, so a test that reads its labels or slip
-    # definition gets the catalog's values.
+    # Why: the catalog's own Porn habit, so a test reading its labels or slip definition gets the catalog's values.
     porn = PRESETS_BY_SLUG["porn"]
     conn = sqlite3.connect(user_db_path())
     try:

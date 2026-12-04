@@ -58,7 +58,7 @@ def test_merges_keep_history_under_the_surviving_movement(tmp_path):
 
             await migration.up(db)
             await db.commit()
-            await migration.up(db)  # re-running after an interruption is safe
+            await migration.up(db)  # Why: re-running after an interruption is safe
             await db.commit()
 
             history = await db.execute_fetchall(

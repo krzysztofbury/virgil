@@ -133,10 +133,7 @@ def test_vocabulary_bound_is_enforced(monkeypatch):
     ]
 
     async def fake_call_llm(db, system_prompt, user_prompt, **kwargs):
-        # Must never be reached: canonical_movements() should raise before
-        # parse_wod gets this far. Deliberately worded without "vocabulary" or
-        # a row count, so this can't accidentally satisfy the match= below for
-        # the wrong reason if the real bound check is removed.
+        # Why: worded without "vocabulary" or a row count, so it cannot satisfy the match= below by accident.
         raise AssertionError("the LLM stub fired — the precondition check should have failed first")
 
     monkeypatch.setattr(wod_parser, "call_llm", fake_call_llm)
@@ -156,10 +153,7 @@ def test_vocabulary_at_the_bound_is_accepted(monkeypatch):
     assert result.unmatched == []
 
 
-# ── canonical_movements() against a real exercise_library table ─────────────
-# _FakeDB above ignores the SQL entirely and hands back a canned row list, so
-# it cannot exercise the real WHERE/ORDER BY that does the whole-library scope
-# and the dedupe tie-break — these tests run the query against real SQLite.
+# Why: _FakeDB ignores the SQL, so these run canonical_movements() against a real SQLite table.
 
 
 async def _real_library_db(tmp_path):
@@ -234,9 +228,7 @@ def test_seen_dedupe_collapses_non_ascii_case_duplicates(tmp_path):
             )
             await db.commit()
 
-            # Confirm the premise: SQLite's NOCASE really does let this pair
-            # coexist -- if a future SQLite version closed this gap, this
-            # assertion (not the one below) is what should fail.
+            # Why: if SQLite ever stops letting this NOCASE pair coexist, this premise check should be what fails.
             rows = await db.execute_fetchall("SELECT name FROM exercise_library")
             assert len(rows) == 2, "both non-ASCII case-variant rows must have been accepted by the UNIQUE constraint"
 
@@ -618,7 +610,7 @@ def test_a_word_that_only_starts_with_a_listed_word_does_not_match(monkeypatch):
     ("note", "guesses", "unmatched"),
     [
         ("wallet balls 20", ["Wall Ball"], ["wallet balls 20"]),
-        # Two refused guesses, one part: the second is named by its own name.
+        # Why: two refused guesses, one part: the second is named by its own name.
         ("powerful cleaner", ["Clean", "Power Clean"], ["powerful cleaner", "Power Clean"]),
     ],
 )

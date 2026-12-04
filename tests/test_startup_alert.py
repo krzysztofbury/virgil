@@ -59,7 +59,7 @@ def _start(tmp_path, monkeypatch, url: str, users: list[dict]):
         await user_db.create_user_db("future.db")
         db = await user_db.open_user_db("future.db")
         try:
-            # Migrated by a newer image: this one refuses it, as after a rollback.
+            # Why: migrated by a newer image, which this one refuses, as after a rollback.
             await db.execute("INSERT INTO schema_migrations (version, name) VALUES (999, '999_from_the_future.py')")
             await db.commit()
         finally:

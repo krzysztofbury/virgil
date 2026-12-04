@@ -16,8 +16,7 @@ CSS = Path("app/static/css/app.css")
 TEMPLATES = Path("app/templates")
 GATE = "(hover: hover) and (pointer: fine)"
 
-# The vendored flatpickr stylesheet has its own ungated :hover rules. Gating
-# these overrides would hand a tapped day back to flatpickr's light theme.
+# Why: flatpickr's own ungated :hover rules would hand a tapped day back to its light theme if these were gated.
 VENDOR_OVERRIDE = ".virgil-datepicker"
 VENDOR_CSS = next(Path("app/static/vendor").glob("flatpickr-*.css"))
 

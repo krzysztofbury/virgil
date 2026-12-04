@@ -112,8 +112,7 @@ def test_the_marker_view_lists_each_result_for_correction(auth_client, marker):
     assert "Correct ZZ Ferritin results (2)" in block
     assert block.index(f"/bloodwork/result/{second}/edit") < block.index(f"/bloodwork/result/{first}/edit")
     assert f'action="/bloodwork/result/{first}/delete"' in block
-    # 25 against a 30 to 300 range is the range's own L, so it is offered as such
-    # and a corrected value gets its flag recomputed.
+    # Why: 25 against a 30 to 300 range is the range's own L, so auto is offered and a corrected value is reflagged.
     first_form = block[block.index(f"/bloodwork/result/{first}/edit") :]
     assert '<option value="auto" selected>' in first_form[: first_form.index("</select>")]
 

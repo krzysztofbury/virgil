@@ -60,8 +60,7 @@ def test_same_capture_token_creates_one_session(auth_client, monkeypatch):
 
     assert first.status_code == 303
     assert second.status_code == 303
-    # Same confirm screen. The feedback text differs: the first request queued
-    # the parse, the second recognised a replay of it.
+    # Why: the feedback text differs: the first request queued the parse, the second recognised a replay.
     assert urlsplit(first.headers["location"]).path == urlsplit(second.headers["location"]).path
     assert _count_sessions("double click probe") == 1
     assert len(calls) == 1, "the second request paid for a second parse"

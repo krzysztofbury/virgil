@@ -118,7 +118,7 @@ def test_clearing_keeps_a_row_with_older_metrics(api):
 
 def test_a_form_line_break_counts_once_toward_the_limit(api):
     client, _conn = api
-    text = ("x" * 99 + "\r\n") * 20  # 2020 characters as a browser submits it, 2000 as stored
+    text = ("x" * 99 + "\r\n") * 20  # Why: 2020 characters as a browser submits it, 2000 as stored
     row = client.put(f"/api/life-scores/{DAY}", json={"diagnostic": text}, headers=HEADERS)
     assert row.status_code == 200 and "\r" not in row.json()["diagnostic"]
 

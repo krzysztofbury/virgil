@@ -28,8 +28,7 @@ _MIGRATION = importlib.import_module("app.migrations.020_duration_seconds")
         (60, "1 min"),
         (90, "1 min 30 s"),
         (3000, "50 min"),
-        # The value from the screenshot that surfaced this, beside a header
-        # reading "69 min" — the two must now agree.
+        # Why: the value from the screenshot that surfaced this, beside a header reading "69 min".
         (4140, "69 min"),
         (4140.0, "69 min"),
     ],
@@ -107,30 +106,30 @@ def _run(tmp_path, entries):
     return asyncio.run(go())
 
 
-# The deployed database's exact shape on 2026-08-02, one row per distinct case.
+# Why: the deployed database's exact shape on 2026-08-02, one row per distinct case.
 _REAL_SHAPE = [
-    (18, "Warmup", "time", "2026-07-06", 1.0),  # jump rope, 1 min
-    (19, "Warmup", "reps", "2026-07-06", 15.0),  # halo, 15 min
-    (55, "Core", "time", "2026-07-14", 60.0),  # farmer's walk, 60 s
-    (57, "Core", "time", "2026-07-14", 45.0),  # plank, 45 s
-    (81, "Cardio", "reps", "2026-07-16", 50.0),  # swim, 50 min
-    (104, "Cardio", "time", "2026-07-28", 60.0),  # WOD run, 60 s
-    (103, "Cardio", "reps", "2026-07-30", 50.0),  # swim, 50 min
-    (121, "Cardio", "time", "2026-08-01", 4140.0),  # WOD bike, 4140 s
+    (18, "Warmup", "time", "2026-07-06", 1.0),  # Why: jump rope, 1 min
+    (19, "Warmup", "reps", "2026-07-06", 15.0),  # Why: halo, 15 min
+    (55, "Core", "time", "2026-07-14", 60.0),  # Why: farmer's walk, 60 s
+    (57, "Core", "time", "2026-07-14", 45.0),  # Why: plank, 45 s
+    (81, "Cardio", "reps", "2026-07-16", 50.0),  # Why: swim, 50 min
+    (104, "Cardio", "time", "2026-07-28", 60.0),  # Why: WOD run, 60 s
+    (103, "Cardio", "reps", "2026-07-30", 50.0),  # Why: swim, 50 min
+    (121, "Cardio", "time", "2026-08-01", 4140.0),  # Why: WOD bike, 4140 s
 ]
 
 
 def test_converts_exactly_the_legacy_minute_rows(tmp_path):
     after = _run(tmp_path, _REAL_SHAPE)
     assert after == {
-        18: 60.0,  # 1 min -> 60 s
-        19: 900.0,  # 15 min -> 900 s
-        55: 60.0,  # already seconds
-        57: 45.0,  # already seconds
-        81: 3000.0,  # 50 min -> 3000 s
-        104: 60.0,  # already seconds (WOD)
-        103: 3000.0,  # 50 min -> 3000 s
-        121: 4140.0,  # already seconds (WOD)
+        18: 60.0,  # Why: 1 min -> 60 s
+        19: 900.0,  # Why: 15 min -> 900 s
+        55: 60.0,  # Why: already seconds
+        57: 45.0,  # Why: already seconds
+        81: 3000.0,  # Why: 50 min -> 3000 s
+        104: 60.0,  # Why: already seconds (WOD)
+        103: 3000.0,  # Why: 50 min -> 3000 s
+        121: 4140.0,  # Why: already seconds (WOD)
     }
 
 
@@ -156,9 +155,9 @@ def test_rows_past_the_verified_ceiling_are_left_alone(tmp_path):
     after = _run(
         tmp_path,
         [
-            (103, "Warmup", "time", "2026-07-20", 2.0),  # within both ceilings
-            (200, "Warmup", "time", "2026-07-20", 2.0),  # id past the ceiling
-            (99, "Warmup", "time", "2026-08-05", 2.0),  # date past the ceiling
+            (103, "Warmup", "time", "2026-07-20", 2.0),  # Why: within both ceilings
+            (200, "Warmup", "time", "2026-07-20", 2.0),  # Why: id past the ceiling
+            (99, "Warmup", "time", "2026-08-05", 2.0),  # Why: date past the ceiling
         ],
     )
     assert after == {103: 120.0, 200: 2.0, 99: 2.0}
@@ -202,7 +201,7 @@ def test_training_page_renders_seconds_as_readable_minutes(auth_client):
         day = date.today().isoformat()
         html = auth_client.get(f"/training?year={date.today().year}&day={day}").text
         assert "ZZTestBikeDuration" in html, "precondition: the entry must render at all"
-        # Asset links carry ?v=<sha>-<start epoch>, which can contain any digits.
+        # Why: asset links carry ?v=<sha>-<start epoch>, which can contain any digits.
         content = re.sub(r"\?v=[^\"']*", "", html)
         assert "4140" not in content, "the raw second count must not reach the page"
         assert "69 min" in html, "4140 s must render as 69 min — the same figure the header shows"

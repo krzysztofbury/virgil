@@ -293,7 +293,7 @@ def test_a_briefing_run_after_its_day_describes_that_day(monkeypatch):
         )
         db.execute("INSERT INTO daily_logs (date, energy, notes) VALUES ('2026-02-19', 7, 'ZZ day before')")
         db.execute("INSERT INTO oura_daily (date, sleep_score, readiness_score) VALUES (?, 81, 77)", (day,))
-        # A relapse five days before the day, and one after it: as of the day, the streak is 5.
+        # Why: one relapse five days before the day and one after, so as of the day the streak is 5.
         db.executemany(
             "INSERT INTO pmo_events (habit_id, date, event_type, notes) VALUES (?, ?, 'relapse', 'ZZ briefing')",
             [(habit, before), (habit, after)],

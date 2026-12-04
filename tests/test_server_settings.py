@@ -192,8 +192,7 @@ def test_an_undecryptable_secret_is_skipped_not_fatal(settings, caplog, monkeypa
     with sqlite3.connect(Path(_TMP) / "central.db") as central:
         central.execute("UPDATE server_settings SET value = 'not-a-fernet-token' WHERE name = 'SMTP_PASSWORD'")
     settings(server_settings.load)
-    # Empty, not the environment's: that one belongs to the environment's host,
-    # and the host in use may be one saved here.
+    # Why: the environment's password belongs to its host, and the host in use may be one saved here.
     assert current.SMTP_PASSWORD == ""
     assert "SMTP_PASSWORD" in caplog.text
 

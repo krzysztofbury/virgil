@@ -29,20 +29,12 @@ def test_normalize_tag_collapses_spellings(raw, expected):
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        # "ł" is an independent letter of the Polish alphabet, not a Latin
-        # vowel with a diacritic -- NFKD does not decompose it, so an
-        # NFKD-only fold leaves it for the character filter to delete
-        # ("siłowy" -> "siowy", "ŁAWKA" -> "AWKA"). An explicit map has to
-        # run before NFKD to catch it. Covered in both cases because the map
-        # only has a lowercase key -- lowercasing happens first.
+        # Why: NFKD leaves ł whole, so a lowercase-keyed map runs first; both cases pin that lowercasing precedes it.
         ("siłowy", "silowy"),
         ("ŁAWKA", "lawka"),
-        # Mixes an undecomposable letter (ż, ł) with letters NFKD DOES
-        # decompose (ó) in one word, so both mechanisms must fire together.
+        # Why: mixes letters NFKD cannot decompose (ż, ł) with one it does (ó), so both mechanisms fire together.
         ("żółty", "zolty"),
-        # Accented vowels: NFKD decomposes these into base letter + combining
-        # mark, which the plain ascii encode then drops -- this path already
-        # worked before the explicit map was added, and must keep working.
+        # Why: NFKD splits accented vowels into base letter and mark, which the ascii encode drops; that path must stay.
         ("ćwiczenia", "cwiczenia"),
         ("pięść", "piesc"),
     ],
@@ -64,10 +56,7 @@ def test_normalize_tag_rejects_over_length():
 
 
 def test_normalize_tags_dedupes_and_sorts():
-    # Input is deliberately out of sorted order AND carries a duplicate in different casing.
-    # This single case pins both properties:
-    #   - drop sorted()        -> insertion order ["yoga", "kettlebell", "crossfit"], fails
-    #   - drop deduplication   -> "kettlebell" appears twice, fails
+    # Why: out of order with a cased duplicate, so dropping either sorted() or the dedupe fails this one case.
     assert normalize_tags(["yoga", "KETTLEBELL", "crossfit", "kettlebell"]) == [
         "crossfit",
         "kettlebell",

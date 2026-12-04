@@ -109,9 +109,9 @@ def test_a_recorded_month_gives_the_cushion_and_the_score(finance):
     scores = {layer["name"]: layer["score"] for layer in overview["layers"]}
     assert scores["Cash cushion"]["points"] == 40
     assert scores["Independent income"]["points"] == 20
-    # Counting the salary too: 120% of essential cost.
+    # Why: counting the salary too: 120% of essential cost.
     assert scores["Independent income"]["points_with_all_income"] == 25
-    # Income loss does not apply: 20 of the 30 applicable points, scaled to 35.
+    # Why: income loss does not apply: 20 of the 30 applicable points, scaled to 35.
     assert scores["Protection"]["points"] == 23
     assert scores["Investments"] is None
     assert overview["score"] == {"points": 83, "points_with_all_income": 88, "known_points": 83, "max_points": 100}
