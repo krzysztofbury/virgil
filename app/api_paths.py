@@ -13,17 +13,13 @@ from functools import cache
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 
-# Each parameter matches only its own shape, so a session route that one day
-# shares a prefix (say /api/measurements/export) cannot fall inside an API-key
-# pattern. `\Z`, not `$`, keeps a trailing newline out; `[0-9]`, not `\d`, keeps
-# non-ASCII digits out.
+# Why: each parameter matches only its shape, so a session route sharing a prefix cannot match; \Z and [0-9] refuse a newline and non-ASCII digits.
 _DIGITS = "[0-9]+"
 _SHAPES = {
     "day": "[0-9]{4}-[0-9]{2}-[0-9]{2}",
-    # A habit slug: lowercase ASCII letters, digits and hyphens (habits.slugify).
+    # Why: habits.slugify makes lowercase ASCII letters, digits and hyphens.
     "habit": "[a-z0-9-]+",
-    # A feature flag name. Wider than the known names on purpose, so an unknown or
-    # miscased one reaches the route and is refused there with the list of known ones.
+    # Why: wider than the known flags, so an unknown or miscased one reaches the route and is refused with the known ones.
     "feature": "[A-Za-z0-9_-]+",
 }
 
@@ -53,8 +49,7 @@ def _api_key_patterns() -> tuple[re.Pattern, ...]:
     from app.routers.api import api_db, router
 
     if any(not isinstance(route, APIRoute) for route in router.routes):
-        # An included sub-router would be skipped below and its key routes would
-        # demand a session; fail loudly so this module learns to walk it.
+        # Why: an included sub-router would be skipped below and its key routes would demand a session.
         raise RuntimeError("app.routers.api has a nested router; teach app/api_paths.py to walk it")
     routes = [route for route in router.routes if _depends_on(route.dependant, api_db)]
     return (re.compile(rf"^{re.escape(MCP_PATH)}\Z"), *(_pattern(route) for route in routes))

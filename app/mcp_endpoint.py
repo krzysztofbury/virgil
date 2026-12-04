@@ -51,10 +51,7 @@ def loopback_base_url(host: str, port: int) -> str:
     return f"http://{literal}:{port}"
 
 
-# The secret the current /mcp request presented. Tool calls made while serving it
-# carry it to the REST API, which then acts for that caller's account with that
-# caller's scopes. Stamping the server key here instead would let any token holder
-# reach the server key's account through a tool.
+# Why: tools act with the caller's own secret; stamping the server key would let any token holder reach the server key's account.
 _caller_secret: ContextVar[str] = ContextVar("mcp_caller_secret", default="")
 
 
@@ -65,7 +62,7 @@ def _forward_caller_secret(request: httpx.Request) -> None:
     request.headers["X-API-Key"] = secret
 
 
-# Process-wide: every tool call made inside the app goes to its own REST API.
+# Why: process-wide, since every tool call made inside the app goes to its own REST API.
 virgil_mcp.use_client(
     httpx.Client(
         base_url=loopback_base_url(HOST, PORT),
@@ -107,8 +104,7 @@ async def mcp_session(app: Starlette):
     virgil_mcp.mcp.streamable_http_app(
         stateless_http=True,
         json_response=True,
-        # DNS rebinding protection guards unauthenticated localhost servers; this one
-        # sits behind a public hostname and refuses any request without the API key.
+        # Why: DNS rebinding protection guards unauthenticated localhost servers; this one is public and refuses requests without a key.
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
     manager = virgil_mcp.mcp.session_manager

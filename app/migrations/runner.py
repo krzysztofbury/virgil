@@ -94,7 +94,7 @@ async def run_migrations(db: aiosqlite.Connection, *, up_to: int | None = None) 
             mod = importlib.import_module(f"app.migrations.{module_name}")
             await mod.up(db)
             if not db.in_transaction:
-                # A commit (or executescript) inside up() split the migration.
+                # Why: a commit (or executescript) inside up() split the migration.
                 raise RuntimeError(f"Migration {version:03d} ended the runner's transaction itself")
             await db.execute(
                 "INSERT INTO schema_migrations (version, name) VALUES (?, ?)",
@@ -109,5 +109,5 @@ async def run_migrations(db: aiosqlite.Connection, *, up_to: int | None = None) 
                 logger.exception("Rollback also failed for migration %03d", version)
             if isinstance(error, Exception):
                 logger.exception("Migration %03d FAILED: %s", version, filename)
-            # Stop applying further migrations: the schema is in an unknown state.
+            # Why: the schema is in an unknown state, so no further migration applies.
             raise

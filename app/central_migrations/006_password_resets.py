@@ -14,7 +14,7 @@ _COLUMNS = [
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # Only the SHA-256 of the link's secret is stored, and a link lives minutes.
+    # Why: only the link secret's SHA-256 is stored, and a link lives minutes.
     await db.execute(
         """CREATE TABLE password_resets (
             id TEXT PRIMARY KEY,

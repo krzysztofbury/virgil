@@ -36,9 +36,7 @@ def d(offset: int) -> str:
     return (TODAY - timedelta(days=offset)).isoformat()
 
 
-# A plausible load per kettlebell movement; anything else (pull-ups, the ab
-# wheel) is bodyweight and carries none, so Personal Bests do not show a
-# "20 kg pull-up" in screenshots (#163).
+# Why: kettlebell movements carry a load and the rest is bodyweight, so Personal Bests show no "20 kg pull-up" in screenshots (#163).
 DEMO_LOADS_KG = {"Double KB Swing": 24.0, "Double KB Front Squat": 20.0, "KB Press": 16.0, "Gorilla Row": 24.0}
 
 
@@ -48,7 +46,7 @@ async def _seed(db) -> None:
         [("onboarding_completed", "1"), ("feature_freedom", "1")],
     )
 
-    # The default seed lists some exercises twice — dedup for clean demo screenshots.
+    # Why: the default seed lists some exercises twice, which shows in demo screenshots.
     await db.execute(
         "DELETE FROM training_exercises WHERE id NOT IN (SELECT MIN(id) FROM training_exercises GROUP BY section, name)"
     )
@@ -56,7 +54,7 @@ async def _seed(db) -> None:
         "DELETE FROM exercise_library WHERE id NOT IN (SELECT MIN(id) FROM exercise_library GROUP BY section, name)"
     )
 
-    # --- Oura: 45 days of daily data (smooth waves so charts look alive) ---
+    # Why: 45 days of smooth Oura waves, so the charts look alive.
     oura = []
     for i in range(45):
         day = d(44 - i)
@@ -83,7 +81,7 @@ async def _seed(db) -> None:
         oura,
     )
 
-    # --- Oura monthly: 10 months back (feeds the Monthly Trends chart) ---
+    # Why: ten months of Oura monthly data feed the Monthly Trends chart.
     months = []
     for i in range(10):
         m = TODAY.month - i
@@ -111,7 +109,7 @@ async def _seed(db) -> None:
         months,
     )
 
-    # --- Daily logs: last 14 days (generic, non-personal A.N.D.Y. tasks) ---
+    # Why: daily logs use generic, non-personal A.N.D.Y. tasks.
     body = ["30-min kettlebell session", "Zone-2 walk outside", "Full-body strength", "Mobility + stretch"]
     spirit = ["10-min meditation", "Journal 3 gratitudes", "Read 15 pages", "Breathwork before bed"]
     account = ["Ship one small feature", "Draft a blog post", "Study 30 min", "Inbox to zero"]
@@ -146,7 +144,7 @@ async def _seed(db) -> None:
         logs,
     )
 
-    # --- Body measurements (fictional, trending) ---
+    # Why: body measurements are fictional and trend, so the chart has a shape.
     await db.executemany(
         "INSERT INTO body_measurements (date, weight, arm, waist, hips, thighs) VALUES (?,?,?,?,?,?)",
         [
@@ -156,9 +154,7 @@ async def _seed(db) -> None:
         ],
     )
 
-    # --- Freedom: two habits, so the Today list and the habit switcher have content.
-    # Neutral ones, since the screenshots are public (README, landing page, #168).
-    # Social media: one slip 12 days ago (streak 12); Sugar: clean since it started. ---
+    # Why: two neutral habits fill Today and the switcher, since the screenshots are public (#168); one slip 12 days ago, one clean.
     await db.commit()
     social = await track(db, "social-media")
     await update_habit(db, "social-media", {"start_date": d(60), "big_why": "Stay clear-headed and present."})
@@ -198,8 +194,7 @@ async def _seed(db) -> None:
         [(d(1), "Long walk in the sun", "Good coffee, no phone")],
     )
 
-    # --- Training: 3 sessions this week over the ACTUAL seeded Core exercises ---
-    # (names differ per install; dedup because the default seed can list one twice)
+    # Why: Core exercise names differ per install, so sessions use the seeded ones, deduplicated.
     core_all = await db.execute_fetchall(
         "SELECT id, name, metric FROM training_exercises WHERE section = 'Core' ORDER BY display_order"
     )
@@ -232,7 +227,7 @@ async def _seed(db) -> None:
                         (sid, ex["id"], s, 12, DEMO_LOADS_KG.get(ex["name"])),
                     )
 
-    # --- Life scores: two assessments for the radar comparison ---
+    # Why: two life score assessments feed the radar comparison.
     await db.executemany(
         "INSERT INTO life_scores (date, planning, spirituality, health, work, social, growth, relaxation, family, "
         "power_level) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -262,7 +257,7 @@ async def _seed(db) -> None:
         [(exp_id, d(1), at_id, 35, ""), (exp_id, d(0), at_id, 30, "")],
     )
 
-    # --- Experiment 2: general (non-sport) protocol — boolean + count metrics ---
+    # Why: a general (non-sport) experiment shows the boolean and count metrics.
     cur = await db.execute(
         "INSERT INTO experiments (title, description, start_date, num_weeks, status) VALUES (?,?,?,?,'active')",
         (
@@ -316,7 +311,7 @@ async def _seed(db) -> None:
         ],
     )
 
-    # --- Goals: three in current focus, and one long one so the Goals page shows wrapping ---
+    # Why: one long goal shows how the Goals page wraps.
     goals = [
         (8, "1yr", "One weekend trip with family every quarter", 1),
         (4, "1yr", "Ship the v1 of the side project", 1),
@@ -330,9 +325,7 @@ async def _seed(db) -> None:
             (area[0]["id"], horizon, content, focus),
         )
 
-    # --- Bloodwork: a few markers + latest results (so the Blood page isn't empty) ---
-    # Two results each, half a year apart, as a lab reports them: one marker
-    # improving into its range, one worsening above it, one steady inside.
+    # Why: two results per marker half a year apart, as a lab reports them: one improving, one worsening, one steady.
     markers = [
         ("Testosterone", "Hormones", "ng/dL", 300.0, 1000.0, 0, 420.0, 585.0),
         ("Vitamin D", "Vitamins", "ng/mL", 30.0, 100.0, 1, 22.0, 41.0),
@@ -353,7 +346,7 @@ async def _seed(db) -> None:
                 (mid, d(off), val, flag),
             )
 
-    # --- Finance: invented accounts and round numbers, six month-end snapshots ---
+    # Why: finance uses invented accounts and round numbers.
     await db.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('feature_finance', '1')")
     layers = {row[1]: row[0] for row in await db.execute_fetchall("SELECT id, name FROM finance_layers")}
     accounts = [
@@ -375,7 +368,7 @@ async def _seed(db) -> None:
             (name, institution, layers[layer], kind, ownership),
         )
         for index, month_end in enumerate(month_ends):
-            # The last snapshot skips the index funds, so the page shows a stale account.
+            # Why: the last snapshot skips the index funds, so the page shows a stale account.
             if name == "Index funds" and index == len(month_ends) - 1:
                 continue
             await db.execute(
@@ -423,7 +416,7 @@ async def main() -> None:
         finally:
             await close_user_db(db)
     finally:
-        # aiosqlite keeps a non-daemon thread alive; close it so the process exits.
+        # Why: aiosqlite keeps a non-daemon thread alive, so the process would not exit.
         await close_central_db()
 
     print("\nDemo account ready. Log in and take screenshots:")

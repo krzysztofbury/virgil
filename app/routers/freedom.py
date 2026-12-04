@@ -74,7 +74,7 @@ async def freedom_page(request: Request):
     overviews = [await habit_overview(db, h) for h in tracked]
     selected = next(o for o in overviews if o["habit"] == habit["slug"])
 
-    # Week strip: Monday..Sunday. A relapse is a slip; a near miss is unclean too.
+    # Why: a near miss marks the week strip unclean too, not only a relapse.
     monday = today - timedelta(days=today.weekday())
     relapse_dates, near_dates = await break_dates(
         db, habit["id"], monday.isoformat(), (monday + timedelta(days=6)).isoformat()
@@ -134,11 +134,7 @@ async def freedom_page(request: Request):
             "relapse_records_more": len(records) > RELAPSE_LIST_MAX,
             "form_date": form_date,
             "form_daily": form_daily,
-            # With more than one habit the page has a Today list, the quick
-            # log. For an unlogged today the day card then only adds details,
-            # so it starts closed; "Slipped" opens it with the slip already
-            # chosen. A single habit has no Today list, so its card stays the
-            # log; a past or logged day is an edit and stays open too.
+            # Why: with several habits the Today list is the quick log, so an unlogged today's card only adds details.
             "preselect_slip": form_daily is None and request.query_params.get("slip") == "1",
             "day_card_collapsed": len(overviews) > 1
             and form_date == today.isoformat()
@@ -272,8 +268,7 @@ async def clean_today(request: Request, slug: str):
     if refusal:
         return refusal
     today = date.today().isoformat()
-    # A page left open can offer the tap after today was logged elsewhere: never
-    # turn a recorded slip, a near miss, or a note into a bare clean day.
+    # Why: a page left open must never turn a slip, near miss or note logged elsewhere into a bare clean day.
     logged = await db.execute_fetchall(
         "SELECT 1 FROM feniks_daily WHERE habit_id = ? AND date = ?", (habit["id"], today)
     )

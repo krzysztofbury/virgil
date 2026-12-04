@@ -13,13 +13,11 @@ _EVENT_COLUMNS = [
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # Every existing account keeps today's fallback to VIRGIL_INTERNAL_LLM_KEY;
-    # create_user sets the column explicitly for new ones.
+    # Why: every existing account keeps today's fallback to VIRGIL_INTERNAL_LLM_KEY; create_user sets it for new ones.
     await db.execute(
         "ALTER TABLE users ADD COLUMN allow_shared_llm INTEGER NOT NULL DEFAULT 1 CHECK(allow_shared_llm IN (0, 1))"
     )
-    # Logins, sign-outs and account changes. No health data and no secrets; the
-    # scheduler deletes rows older than 180 days, so a public form cannot fill the disk.
+    # Why: no health data and no secrets; the scheduler deletes rows older than 180 days, so a public form cannot fill the disk.
     await db.execute(
         """CREATE TABLE auth_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

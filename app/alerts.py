@@ -31,7 +31,7 @@ async def send_alert(url: str, text: str) -> bool:
             response = await client.post(url, json={"text": text})
             response.raise_for_status()
     except httpx.HTTPError as exc:
-        # Not the exception text: it carries the URL, and webhook URLs hold tokens.
+        # Why: the exception text carries the URL, and webhook URLs hold tokens.
         logger.error("The alert webhook did not accept the alert (%s)", type(exc).__name__)
         return False
     return True

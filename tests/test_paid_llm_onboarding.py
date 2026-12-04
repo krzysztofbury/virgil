@@ -210,11 +210,51 @@ def test_a_step_with_no_input_is_reported_as_not_needed(auth_client):
     assert progress["habit_experiment"] == "not_needed"
 
 
-@pytest.mark.to_delete(issue=263)
-def test_the_feniks_trigger_is_a_word_match_not_a_purchase():
-    assert onboarding_service.apply_feniks_trigger_words({"habits_break": "porno every night"}) is True
-    assert onboarding_service.apply_feniks_trigger_words({"habits_bad": "nofap"}) is True
-    assert onboarding_service.apply_feniks_trigger_words({"habits_break": "biting nails"}) is False
+@pytest.mark.parametrize(
+    ("column", "habits", "tracked"),
+    [
+        ("habits_break", "Porno every night", True),
+        ("habits_bad", "Trying NoFap", True),
+        ("habits_break", "biting nails", False),
+    ],
+    ids=["break", "bad", "unrelated"],
+)
+def test_finishing_onboarding_turns_on_freedom_when_the_stated_habits_name_porn(auth_client, column, habits, tracked):
+    before = _rows("SELECT habits_bad, habits_break FROM user_profiles WHERE id = 1") or [
+        {"habits_bad": None, "habits_break": None}
+    ]
+    settings = {
+        row["key"]: row["value"]
+        for row in _rows("SELECT key, value FROM app_settings WHERE key IN ('feature_freedom', 'onboarding_completed')")
+    }
+    porn = _rows("SELECT tracked FROM habits WHERE slug = 'porn'")
+    _seed_profile(habits_bad="", habits_break="")
+    _seed_profile(**{column: habits})
+    _execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES('feature_freedom', '0')")
+    _execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES('onboarding_completed', '0')")
+    _execute("UPDATE habits SET tracked = 0 WHERE slug = 'porn'")
+    try:
+        token = csrf_token(auth_client, "/onboarding?step=6")
+        done = auth_client.post(
+            "/onboarding/confirm", data={"without_ai": "1", "_csrf_token": token}, follow_redirects=False
+        )
+
+        assert done.status_code == 303
+        flag = _rows("SELECT value FROM app_settings WHERE key = 'feature_freedom'")[0]["value"]
+        tracked_now = [row["tracked"] for row in _rows("SELECT tracked FROM habits WHERE slug = 'porn'")]
+        assert (flag == "1", tracked_now == [1]) == (tracked, tracked)
+    finally:
+        _seed_profile(**before[0])
+        with sqlite3.connect(user_db_path()) as db:
+            for key in ("feature_freedom", "onboarding_completed"):
+                if key in settings:
+                    db.execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES(?, ?)", (key, settings[key]))
+                else:
+                    db.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+            if porn:
+                db.execute("UPDATE habits SET tracked = ? WHERE slug = 'porn'", (porn[0]["tracked"],))
+            else:
+                db.execute("DELETE FROM habits WHERE slug = 'porn'")
 
 
 def test_a_medical_upload_is_staged_and_never_put_in_the_payload(auth_client, monkeypatch, tmp_path):

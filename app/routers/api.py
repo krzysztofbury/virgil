@@ -87,8 +87,7 @@ class ApiCredential:
     user_id: str
     db_filename: str
     scopes: frozenset[str]
-    # The server's VIRGIL_API_KEY rather than a personal token: its scopes come
-    # from VIRGIL_API_SENSITIVE and VIRGIL_API_FINANCE, so refusals name those.
+    # Why: VIRGIL_API_SENSITIVE and VIRGIL_API_FINANCE set the server key's scopes, so refusals name those.
     server_key: bool
 
 
@@ -607,7 +606,7 @@ async def api_experiments_active(db: ApiDb):
                 (exp["id"],),
             )
         ]
-        # All agent-facing weekly progress uses the same Monday-Sunday window.
+        # Why: all agent-facing weekly progress uses the same Monday-Sunday window.
         cal_week_start = logged_start
         cal_week_end = logged_end
         metrics = []
@@ -676,8 +675,7 @@ async def api_log_entry(experiment_id: int, payload: ApiEntryIn, db: ApiDb):
         wanted_id = int(payload.metric)
         matches = [dict(m) for m in metric_rows if m["id"] == wanted_id]
     else:
-        # Python casefold, not SQL LOWER(): SQLite lowercases ASCII only, which
-        # breaks case-insensitive matching for Polish metric names ("Medytacja").
+        # Why: SQLite's LOWER() folds ASCII only, which breaks matching Polish metric names ("Medytacja").
         wanted = payload.metric.strip().casefold()
         matches = [dict(m) for m in metric_rows if m["name"].casefold() == wanted]
     if not matches:
@@ -690,8 +688,7 @@ async def api_log_entry(experiment_id: int, payload: ApiEntryIn, db: ApiDb):
     entry_date = valid_date(entry_date)
     if not entry_date:
         raise HTTPException(status_code=422, detail="Invalid date (expected YYYY-MM-DD)")
-    # Reject out-of-window dates: the entry would be invisible in the grid and
-    # all progress windows — a silent success an MCP client can't notice.
+    # Why: an out-of-window entry is invisible in the grid and every progress window, a success no client can notice.
     exp = dict(exp_rows[0])
     exp_start = date.fromisoformat(exp["start_date"])
     _, exp_end = experiment_calendar(exp_start, exp["num_weeks"])
@@ -708,7 +705,7 @@ async def api_log_entry(experiment_id: int, payload: ApiEntryIn, db: ApiDb):
         )
 
     if metric["kind"] == "boolean":
-        # One row per metric per day — the latest answer wins.
+        # Why: one row per metric per day, and the latest answer wins.
         await db.execute(
             "DELETE FROM experiment_entries WHERE experiment_id = ? AND activity_type_id = ? AND date = ?",
             (experiment_id, metric["id"], entry_date),
@@ -764,8 +761,7 @@ async def api_training_detail(
         "SELECT id, date, duration_minutes, notes FROM training_sessions WHERE date BETWEEN ? AND ? ORDER BY date DESC",
         (since, today.isoformat()),
     )
-    # One batched entries query instead of one per session (a 90-day range
-    # would otherwise fire dozens of serialized SQLite queries).
+    # Why: one query per session would fire dozens of serialized SQLite queries for a 90-day range.
     entries_by_session: dict[int, list] = {}
     if sessions:
         session_ids = [s["id"] for s in sessions]
@@ -786,8 +782,7 @@ async def api_training_detail(
     result = []
     for s in sessions:
         sess = dict(s)
-        # Group by exercise ID, not name — two exercises may share a name and
-        # must not have their sets merged.
+        # Why: two exercises may share a name, and their sets must not merge.
         exercises: dict = {}
         order: list = []
         for r in entries_by_session.get(sess["id"], []):
@@ -809,10 +804,7 @@ async def api_training_detail(
                     "weight": r["weight"],
                     "duration": r["duration"],
                     "equipment": r["equipment"],
-                    # The metcon result the parser puts on the first entry of a
-                    # movement: a finishing time, or rounds plus reps. Nothing
-                    # read it, so an LLM asked "how did the WOD go" saw the
-                    # sets and never the score.
+                    # Why: the parser puts the metcon score on a movement's first entry; without it an LLM never saw the score.
                     "notes": r["notes"] or "",
                 }
             )
@@ -821,40 +813,10 @@ async def api_training_detail(
     return {"range_days": days, "since": since, "sessions": result}
 
 
-# --- Exercise library: dictionary CRUD ---
-# Every write below routes through app/library_validation.py's
-# validate_library_write — the ONE place that decides accept/reject for this
-# table (I1, 2026-07-30 review). This router's only job is to translate a
-# LibraryWriteError into an HTTPException(exc.status, exc.message); settings.py
-# renders the identical decision as a `?err=` redirect instead. Do not
-# re-implement any of section/metric/duplicate/rename/builtin checks here —
-# that duplication is exactly how the two surfaces drifted apart before.
-#
-# CrossFit rows (tagged 'crossfit', migration 019) are also the WOD parser's
-# closed prompt vocabulary (app/services/wod_parser.py:canonical_movements) —
-# editing section/metric or deleting one of those rows changes what movements
-# the parser is allowed to recognise in a future WOD note. Renaming does NOT
-# narrow that vocabulary (the parser reads whatever name is current) and may
-# now be refused outright — see validate_library_write's I2 rename guard.
-#
-# Tags live in exercise_library_tags, not in exercise_library, and are
-# deliberately OUTSIDE validate_library_write's scope: they're free-form
-# labels, not identity/vocabulary fields, so unlike name/section/metric they
-# are never THEMSELVES gated by `builtin` — a builtin row always accepts a
-# tags-only change. That guard is still all-or-nothing per request, though:
-# the rest of the payload (everything but `tags`) still reaches
-# validate_library_write, so a PATCH that mixes `tags` with any frozen field
-# (name/section/metric/reps/notes/sets) on a builtin row is refused in full
-# — the tags never land either. Tag a builtin row in its own request, never
-# combined with an edit to one of those fields.
+# Why: see docs/adr/0030-exercise-library-writes-share-one-validator.md
 
 
-# extra="forbid" does double duty: it turns an unknown key (e.g. an MCP client
-# sending the retired `category` field back on a PATCH) into a loud 422
-# instead of a silently-ignored no-op, and it guarantees
-# `LibraryPatch.model_dump()` can only ever contain the fields declared below —
-# which is what keeps the dynamic `SET {k} = ?` construction in api_library_patch
-# structurally safe rather than merely safe-by-current-convention.
+# Why: extra="forbid" makes a stale key a 422 and keeps api_library_patch's dynamic SET to declared fields.
 class LibraryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -951,7 +913,7 @@ async def api_library_create(db: ApiDb, payload: LibraryCreate):
 @router.patch("/library/{entry_id}")
 async def api_library_patch(db: ApiDb, entry_id: int, payload: LibraryPatch):
     sent = payload.model_dump(exclude_unset=True)
-    # An explicit null clears a classification; the other fields ignore null as before.
+    # Why: an explicit null clears a classification, while the other fields still ignore null.
     classification = {key: sent.pop(key) for key in ("family", "default_equipment", "aliases") if key in sent}
     fields = {key: value for key, value in sent.items() if value is not None}
     tags = fields.pop("tags", None)
@@ -971,8 +933,7 @@ async def api_library_delete(db: ApiDb, entry_id: int):
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc
 
 
-# --- Daily log, Freedom and training writes ------------------------------------
-# A morning check-in agent records yesterday's day without opening the forms.
+# Why: a morning check-in agent records yesterday's day without opening the forms.
 
 
 def _iso_day(value: str) -> str:

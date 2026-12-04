@@ -6,8 +6,7 @@ from app.central_schema import CENTRAL_SCHEMA_V1
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # execute(), not executescript(): executescript commits implicitly and would
-    # escape the runner's transaction on a partially applied baseline.
+    # Why: executescript commits on its own and would escape the runner's transaction on a partially applied baseline.
     for statement in CENTRAL_SCHEMA_V1.split(";"):
         if sql := statement.strip():
             await db.execute(sql)

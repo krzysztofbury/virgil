@@ -30,8 +30,7 @@ async def set_setting(db, key: str, value: str) -> None:
     await db.commit()
 
 
-# The optional modules Settings > General offers, each with the API scope that
-# guards its data. The REST API and MCP may read and switch only these.
+# Why: the REST API and MCP may read and switch only these optional modules, each guarded by its data's API scope.
 FEATURE_FLAGS = {"freedom": "sensitive", "finance": "finance"}
 
 

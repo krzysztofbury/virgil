@@ -19,8 +19,7 @@ with INSERT OR IGNORE so a retry finds it again.
 
 import aiosqlite
 
-# Frozen here, not imported from app.services.habits: a migration must keep
-# doing what it did when it shipped, whatever the live catalog says later.
+# Why: see docs/adr/0021-migrations-freeze-their-data.md
 PORN = {
     "name": "Porn",
     "slip_label": "I watched",

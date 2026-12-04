@@ -21,6 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/adr/0041-legal-pages-describe-the-hosted-instance.md`. The note asking
   for a lawyer's read of the terms' liability section is now #289. Nothing
   rendered changes.
+- The comments in `app/static/` (CSS and JavaScript) are one-line `Why:`
+  reasons or gone (#266): section banners and comments that restated the code
+  are removed, and two contracts move to ADRs, offline mode
+  (`docs/adr/0045-offline-mode-is-read-only.md`) and CSP-safe page wiring
+  through data attributes (`docs/adr/0046-csp-safe-page-wiring.md`). No
+  rendered or behaviour change; the ratchet baseline drops by 447 comments.
+- The Decision Record comments in the core modules (`app/*.py`, the user and
+  central migrations, `app/services/`, `mcp_server/`, `scripts/` and
+  `evals/`) are one-line `# Why:` comments, and the ones that span modules or
+  record a rejected alternative moved to ADRs 0020 to 0027 in `docs/adr/`
+  (#266). Comments only: no code, SQL or behavior changes.
+- The counted comments in `app/routers/` are one-line `# Why:` reasons or ADRs
+  (`docs/adr/0030` exercise library writes, `0031` training schedule form,
+  `0032` WOD capture and confirm); the comment baseline drops from 435 to 1
+  there. No behavior changes (#266).
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15
@@ -43,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listed as not recognised (#238).
 - Migration 019 inserts tags with a plain `INSERT`, so a tag the table's CHECK
   rejects fails the migration instead of being skipped silently (#265).
+- Ten service tests a test audit marked for replacement are gone (#263).
+  Finishing onboarding is now tested end to end for turning on Freedom with the
+  Porn habit when the stated habits name it, and the mobile Blood Work list for
+  a marker with one result (no change shown) or none (a dash).
 - `scripts/deploy.py release` ends with the evidence the release record needs,
   read from the host in the same run: the previous pin's digest and the commit
   GHCR published it for, the container's `Virgil version=` startup line, memory

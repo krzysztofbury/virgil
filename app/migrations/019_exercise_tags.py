@@ -33,7 +33,7 @@ fresh install.
 
 import aiosqlite
 
-# Categories that merely restate `section`, plus the two program labels.
+# Why: these categories merely restate `section`, plus the two program labels.
 _DROPPED_CATEGORIES = {
     "Warmup",
     "Stretching",
@@ -60,24 +60,9 @@ def _tag_for(category: str) -> str | None:
         return normalize_tag(category)
     except LibraryWriteError as exc:
         if "normalises to nothing" in exc.message:
-            # A category of pure punctuation carries no information; drop it
-            # rather than aborting the whole migration over one junk row.
+            # Why: a category of pure punctuation carries no information, and one junk row must not abort the migration.
             return None
-        # Otherwise the normalised tag exceeds MAX_TAG_LEN. Categories were
-        # free text capped at 100 characters on both write surfaces (settings
-        # and the REST API) — well past the 40-char tag limit — so a long
-        # category is real user data, not noise. Truncating the raw input to
-        # MAX_TAG_LEN before normalising fits the vast majority of cases:
-        # lowercasing, whitespace-to-dash, invalid-char removal and
-        # dash-collapse only ever shorten or hold length steady, and so does
-        # transliteration for the letters this codebase cares about (Polish
-        # ł/Ł and friends fold 1:1). It is NOT an absolute guarantee, though:
-        # normalize_tag's transliteration step maps a handful of characters
-        # to a *longer* ASCII sequence (æ -> "ae", ß -> "ss"), so a category
-        # that is mostly those letters can still exceed MAX_TAG_LEN after
-        # truncating the raw input. The except below already covers that —
-        # same as the pure-punctuation case above, a category that still
-        # doesn't fit gets dropped rather than aborting the whole migration.
+        # Why: see docs/adr/0025-migration-019-crash-safety.md
         try:
             return normalize_tag(category[:MAX_TAG_LEN])
         except LibraryWriteError:
@@ -87,7 +72,7 @@ def _tag_for(category: str) -> str | None:
 async def up(db: aiosqlite.Connection) -> None:
     cols = await db.execute_fetchall("PRAGMA table_info(exercise_library)")
     if not any(c["name"] == "category" for c in cols):
-        return  # already migrated
+        return  # Why: `category` is gone, so 019 already ran
 
     from app.exercise_library import CROSSFIT_MOVEMENTS
 
@@ -105,11 +90,7 @@ async def up(db: aiosqlite.Connection) -> None:
         explicit = [r for r in group if (r["name"].lower(), r["section"], r["metric"]) in seeded]
         survivor = explicit[0] if explicit else group[0]
         merged = dict(survivor)
-        # Stripped for data hygiene (a legacy name with stray whitespace
-        # shouldn't propagate) -- NOT for matching `key` later. Tag inserts
-        # below are keyed off the INSERT's own lastrowid, not a name lookup,
-        # specifically so this stripping (or any other name transform) can
-        # never cause a tag-attachment miss.
+        # Why: see docs/adr/0025-migration-019-crash-safety.md
         merged["name"] = survivor["name"].strip()
         merged["builtin"] = 0 if any(not r["builtin"] for r in group) else 1
         merged["archived"] = 0 if any(not r["archived"] for r in group) else 1
@@ -123,48 +104,7 @@ async def up(db: aiosqlite.Connection) -> None:
         tags = {t for t in (_tag_for(r["category"]) for r in group) if t}
         tags_for[key] = tags
 
-    # Since then the runner wraps every migration in BEGIN IMMEDIATE, which closes
-    # the empty-library gap described below; the DROP stays for databases that
-    # crashed mid-way under the old runner.
-    #
-    # B1 (2026-07-31 review): this CREATE is the FIRST statement `up()` issues,
-    # before any INSERT has opened aiosqlite's implicit transaction -- under
-    # aiosqlite's legacy isolation mode, DDL does not participate in the
-    # implicit-BEGIN-before-DML machinery, so it commits on its own the moment
-    # it runs. Everything from the survivor INSERT loop below onward is DML and
-    # rides in the ONE transaction that first INSERT opens, which
-    # runner.py:66 only commits after `up()` returns -- so a crash anywhere
-    # from there onward rolls all of it back together, leaving this table
-    # exactly as this CREATE left it (present, whatever rows survived the
-    # rollback). A crash right after THIS statement (reproduced against a real
-    # v18 database) is therefore the one gap: the table is committed, nothing
-    # else is, and the `category` guard above still sees the unmigrated
-    # original table on every restart, re-entering this exact code path.
-    # Without this DROP, the CREATE below then raises "table
-    # exercise_library_new already exists" forever, wedging the database.
-    # `DROP TABLE IF EXISTS` (not `CREATE TABLE IF NOT EXISTS`) is deliberate:
-    # a leftover table from a crash further into the INSERT loop could be
-    # partially populated, and reusing it as-is would silently merge on top of
-    # stale rows instead of rebuilding cleanly from the untouched original
-    # `exercise_library`.
-    #
-    # Deliberately NOT also wrapping `up()` in an explicit `BEGIN IMMEDIATE`:
-    # the DROP above is sufficient for a non-empty library, which production
-    # always is (it always holds `builtin = 1` rows, and deleting a builtin
-    # row is refused). It is NOT sufficient for an EMPTY library: with no
-    # rows there's no INSERT to open a transaction, so the DROP TABLE
-    # exercise_library and the RENAME right after it (below) each autocommit
-    # on their own -- a crash between them leaves no `exercise_library` table
-    # at all, and the `category` guard above reads that missing table the
-    # same as "already migrated", so the runner stamps version 19 over a
-    # silently wedged database. BEGIN IMMEDIATE would close that gap too;
-    # it's left out only because the gap isn't reachable in production, not
-    # because it wouldn't help. (It also would NOT collide with
-    # test_is_idempotent's second `up()` call, despite an earlier version of
-    # this comment claiming otherwise: that call returns at the `category`
-    # guard above before ever reaching a BEGIN, so there's nothing for it to
-    # collide with -- verified by inserting BEGIN IMMEDIATE there and
-    # re-running the suite.)
+    # Why: see docs/adr/0025-migration-019-crash-safety.md
     await db.execute("DROP TABLE IF EXISTS exercise_library_new")
     await db.execute(
         """CREATE TABLE exercise_library_new (
@@ -181,14 +121,7 @@ async def up(db: aiosqlite.Connection) -> None:
             UNIQUE(name COLLATE NOCASE)
         )"""
     )
-    # SQLite's lower() (and hence COLLATE NOCASE) is ASCII-only, while `key`
-    # was built with Python's Unicode-aware str.lower() -- a name like
-    # 'ĆWICZENIE' would satisfy `key == "ćwiczenie"` in Python but NOT
-    # `lower(name) = 'ćwiczenie'` in SQL (SQLite's lower() leaves the
-    # accented characters untouched). Looking the survivor back up by name
-    # would silently miss and drop its tags. Capturing each INSERT's own
-    # lastrowid sidesteps the question entirely: no name comparison, no
-    # collation, no second place for the two spellings to disagree.
+    # Why: see docs/adr/0025-migration-019-crash-safety.md
     survivor_ids: dict[str, int] = {}
     for key, s in survivors.items():
         cursor = await db.execute(
@@ -211,18 +144,7 @@ async def up(db: aiosqlite.Connection) -> None:
     await db.execute("DROP TABLE exercise_library")
     await db.execute("ALTER TABLE exercise_library_new RENAME TO exercise_library")
 
-    # H1 (2026-07-31 review): `tag TEXT NOT NULL` alone encodes none of the
-    # "one concept, one spelling" invariant the tags feature rests on -- that
-    # was held only by four Python call sites remembering to route every
-    # write through normalize_tag/normalize_tags. A CHECK constraint on the
-    # column itself makes the shape a normalized tag can have (lowercase
-    # ascii/digits/dash, 1-40 chars — mirroring normalize_tag's own output
-    # exactly) a property of the TABLE, not just of the callers that are
-    # careful. length(...) BETWEEN 1 AND MAX_TAG_LEN rejects both the empty
-    # string (an un-removable empty chip through the UI, since
-    # normalize_tag('') itself raises 422) and anything over the same bound
-    # normalize_tag enforces; the GLOB rejects any character normalize_tag
-    # would never produce (uppercase, punctuation, whitespace, quotes).
+    # Why: see docs/adr/0023-movement-tags-bounded-and-ascii-folded.md
     from app.library_validation import MAX_TAG_LEN
 
     await db.execute(

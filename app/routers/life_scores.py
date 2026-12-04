@@ -49,7 +49,7 @@ async def save_life_score(
         "diagnostic": diagnostic.strip() or None,
         "priorities": priorities.strip() or None,
     }
-    # A blank field keeps what that date holds, so the form can add to an assessment.
+    # Why: a blank field keeps what that date holds, so the form can add to an assessment.
     changes = {field: value for field, value in filled.items() if value is not None}
     try:
         await upsert_life_scores(get_user_db_from_request(request), date, changes)
