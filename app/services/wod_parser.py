@@ -115,13 +115,14 @@ def _occurrences(term: str, note_words: list[tuple[str, int, int]], text: str) -
     word ("bieg" for Run) does not match. A plural that counts sets ("3 rows of
     10 burpees") matches a one-word term only when the term spells it (#250).
     A "/" or "+" between two note words joins two movements, so the term spans
-    it only where the term writes the same separator (#294).
+    it only where the term writes the same separator, or "&" for a "+" ("clean +
+    jerk" is Clean & Jerk) (#294).
     """
     term_words = _words(term)
     parts = [word for word, _, _ in term_words]
     if not parts:
         return []
-    term_gaps = _gaps(term, term_words)
+    term_gaps = _gaps(term.replace("&", "+"), term_words)
     joined = "".join(parts)
     spans = []
     for i, (word, start, end) in enumerate(note_words):

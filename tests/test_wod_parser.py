@@ -756,6 +756,7 @@ def test_rows_counted_as_sets_are_not_the_row_erg():
         ("burpees/pull-ups 10 each", ["Burpee", "Pull-up"]),
         ("EMOM 10 snatch + pull-ups", ["Snatch", "Pull-up"]),
         ("3 rounds burpees+pull-ups", ["Burpee", "Pull-up"]),
+        ("clean + jerk 5x1", ["Clean & Jerk"]),
     ],
 )
 def test_a_longer_name_never_spans_two_parts_of_the_note(tmp_path, monkeypatch, note, movements):
