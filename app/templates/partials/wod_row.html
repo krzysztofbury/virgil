@@ -1,19 +1,4 @@
-{# The WOD confirm form's rows, and the one movement picker they all share.
-
-   Four copies of this markup used to exist - a parsed row, an unmatched row, a
-   seed row and the Alpine template row - each with its own index arithmetic and
-   each rendering the WHOLE exercise library into a flat <select>. Two macros
-   remain here, and they are not copies of one another: `server_row` numbers its
-   fields from the row model, `alpine_row` binds its field names to an x-for
-   index. Both draw their options from `options` below, so the picker itself
-   exists once.
-
-   The submitted control is always the native <select>. It groups by section
-   with <optgroup>, so it stays usable when Alpine does not arrive from the CDN,
-   and it can only ever submit an exact library name - unlike a free-text input,
-   which would let a typo reach resolve_movement() and create a junk movement.
-   The search box above it is progressive enhancement: it hides options that
-   match neither the name nor a tag, and it submits nothing itself. #}
+{# Why: see docs/adr/0040-wod-confirm-form-saves-without-script.md #}
 
 {% macro options(movements, tags, recent, sections, selected='', skip_label='') %}
   <option value="">{% if skip_label %}{% trans %}{{ skip_label }} - skip{% endtrans %}{% else %}{{ _("- skip") }}{% endif %}</option>
@@ -27,8 +12,7 @@
   {% endfor %}
 {% endmacro %}
 
-{# Blank means the movement's usual equipment, so a row only says something
-   when the set differs from it (a dumbbell hang snatch). #}
+{# Why: blank means the movement's usual equipment, so a row says something only when the set differs (a dumbbell hang snatch). #}
 {% macro equipment_options_list(equipment_options, selected='') %}
   <option value="">{{ _("default") }}</option>
   {% for value, label in equipment_options %}
@@ -37,8 +21,7 @@
 {% endmacro %}
 
 {% macro search_box() %}
-    {# x-show="ready" keeps this hidden until Alpine initialises the row. A
-       search box that filters nothing is worse than no search box. #}
+    {# Why: hidden until Alpine initialises the row, because a search box that filters nothing is worse than none. #}
     <input type="search" class="movement-search" placeholder="{{ _("search movement or tag") }}"
            x-model="query" @input="filter()" x-show="ready" x-cloak aria-label="{{ _("Search movements") }}">
 {% endmacro %}

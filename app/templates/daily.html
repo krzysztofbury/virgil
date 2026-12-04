@@ -3,15 +3,13 @@
 
 {% block content %}
 <div data-swipe>
-<!-- Date Navigator -->
 <div class="date-nav">
     <a href="/daily/{{ prev_day }}" class="btn btn-icon" aria-label="{{ _("Previous day") }}"><i data-lucide="chevron-left" style="width:20px;height:20px;"></i></a>
     <h2>{{ day_name }} {{ date }}</h2>
     {% if next_day %}
     <a href="/daily/{{ next_day }}" class="btn btn-icon" aria-label="{{ _("Next day") }}"><i data-lucide="chevron-right" style="width:20px;height:20px;"></i></a>
     {% else %}
-    {# Today is the last day with anything to record. The spacer keeps the date centred;
-       it is no link, so the arrow keys and a swipe find nothing to follow. #}
+    {# Why: today is the last day with anything to record; the spacer centres the date and is no link, so the arrow keys and a swipe find nothing to follow. #}
     <span class="btn btn-icon date-nav-spacer" aria-hidden="true"></span>
     {% endif %}
 </div>
@@ -25,17 +23,14 @@
       data-draft-fields="notes">
     <input type="hidden" name="date" value="{{ date }}">
 
-    <!-- Routines & Energy -->
     <div class="card" style="margin-bottom: 1rem;" data-routines>
         <div class="card-header">
             <h3>{{ _("Routines & Energy") }}</h3>
-            {# Stated, not counted off the icons, and only what this card lists. #}
+            {# Why: the count is stated, not left to counting icons, and covers only what this card lists. #}
             <small class="text-muted"><span id="done-count">{{ progress.routines_done }}/{{ progress.routines_total }}</span> {{ _("routines") }}</small>
         </div>
 
-        {# The slider needs a position, but an untouched day has no rating.
-           The named field stays blank until the slider actually moves, so
-           saving notes does not store the midpoint as energy 5. #}
+        {# Why: an untouched day has no rating, so the named field stays blank until the slider moves and saving notes does not store energy 5. #}
         {% set energy_rated = log.energy if log and log.energy else none %}
         {% set slider_val = energy_rated if energy_rated else 5 %}
         <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem;">
@@ -45,7 +40,7 @@
                    style="flex: 1; --pct: {{ ((slider_val - 1) / 9 * 100) | round }}%;">
             <span class="text-muted">/10</span>
         </div>
-        {# A bare 1-10 scale says nothing about what 4 means. #}
+        {# Why: a bare 1-10 scale says nothing about what 4 means. #}
         <div class="energy-anchors"><span>{{ _("Low") }}</span><span>OK</span><span>{{ _("High") }}</span></div>
 
         {% macro toggle(name, label, value) %}
@@ -53,9 +48,7 @@
             <span class="andy-label">{{ label }}</span>
             <div class="toggle-group">
                 <input type="hidden" name="{{ name }}" value="{{ value or 'pending' }}">
-                {# The word, not just a colour and a shape: a yellow minus does
-                   not say "skipped". aria-pressed carries the same fact to a
-                   screen reader. #}
+                {# Why: a yellow minus does not say "skipped", so the word is shown, and aria-pressed tells a screen reader the same. #}
                 <button type="button"
                     class="toggle-btn {{ 'active-done' if value == 'done' else 'active-skipped' if value == 'skipped' else 'active-pending' }}"
                     aria-pressed="{{ 'true' if value == 'done' else 'false' }}"
@@ -75,17 +68,11 @@
         {{ toggle('water', _('Water Intake (>2500ml)'), log.water if log else 'pending') }}
     </div>
 
-    <!-- A.N.D.Y. -->
     <div class="card andy-card" style="margin-bottom: 1rem;" id="andy-card">
         <div class="card-header">
             <h3>A.N.D.Y.</h3>
             {% if llm_configured %}
-            {# The card sits inside #daily-form, and one form nested inside
-               another is invalid HTML that browsers flatten: the button then
-               submitted the whole daily log to the wrong place as a GET. The
-               form= attribute keeps the button here and its owner outside,
-               which is legal and needs no script. Same trap as the Back up now
-               button in settings.html. #}
+            {# Why: a form nested in #daily-form is invalid HTML that browsers flatten (it sent the daily log here as a GET); form= needs no script, as Back up now in settings.html. #}
             <button type="submit" form="andy-generate-form"
                     class="btn btn-sm btn-outline andy-gen-btn"
                     id="andy-gen-btn"
@@ -95,8 +82,7 @@
             </button>
             {% endif %}
         </div>
-        {# A.N.D.Y.'s four are a daily check-in, not the life areas Goals and Life
-           scores use; onboarding files its answers under those areas (#163). #}
+        {# Why: A.N.D.Y.'s four are a daily check-in, not the life areas Goals and Life scores use; onboarding files its answers under those areas (#163). #}
         <p class="text-muted andy-hint">{{ _("A daily check-in: one action each for Body, Spirit, Self and Relations. Your life areas and goals live in Goals.") }}</p>
 
         {% set andy_icons = {'andy_body': 'andy-body', 'andy_spirit': 'andy-spirit', 'andy_account': 'andy-self', 'andy_relations': 'andy-relations'} %}
@@ -120,8 +106,7 @@
                 </div>
             </div>
             {% if status == 'done' and desc %}
-            {# Done work is a record, not a field to look past. The input stays in
-               the form inside the closed disclosure, so it still submits. #}
+            {# Why: done work is a record, not a field to look past; the input stays in the form inside the closed disclosure, so it still submits. #}
             <p class="andy-desc-done">{{ desc }}</p>
             <details><summary>{{ _("Edit") }}</summary>
                 <input type="text" name="{{ name }}_desc" value="{{ desc }}" class="andy-desc" aria-label="{% trans %}{{ label }} task{% endtrans %}">
@@ -141,7 +126,6 @@
         </div>
     </div>
 
-    <!-- Notes -->
     <div class="card" x-data="{ editing: false }">
         <div class="card-header">
             <h3>{{ _("Notes") }}</h3>
@@ -168,11 +152,9 @@
 </form>
 {% endif %}
 
-<!-- Your trends: reference, not today's work. Safe to collapse - streaks and
-     the heatmaps are divs and a table, no canvas. -->
+{# Why: trends are reference, not today's work; safe to collapse because the streaks and heatmaps are divs and a table, no canvas. #}
 <details class="card" id="daily-trends" style="margin-bottom:1rem;">
     <summary>{{ _("Your trends") }}</summary>
-<!-- Habit Streaks -->
 {% if habit_streaks %}
 <div>
     <div class="card-header"><h3>{{ _("Habit Streaks") }}</h3></div>
@@ -187,7 +169,6 @@
 </div>
 {% endif %}
 
-<!-- Habit Completion Heatmap (7 days) -->
 {% if heatmap_data %}
 <div>
     <div class="card-header"><h3>{{ _("Completion Heatmap") }}</h3></div>
@@ -202,9 +183,7 @@
 </div>
 {% endif %}
 
-{# 12 weeks as a table: columns are weeks, rows weekdays. The colour is a
-   summary; the text equivalent is the table itself, with each day's count in
-   its cell for a screen reader and each week's average visible below. #}
+{# Why: the table is the colour's text equivalent: each day's count in its cell for a screen reader, each week's average visible below. #}
 {% if heatmap_weeks %}
 {% set weekdays = [_("Monday"), _("Tuesday"), _("Wednesday"), _("Thursday"), _("Friday"), _("Saturday"), _("Sunday")] %}
 <div class="heatmap-weeks-wrap">
@@ -251,7 +230,6 @@
 {% endif %}
 </details>
 
-<!-- Saturday Measurements -->
 {% if is_saturday %}
 <form id="measurements" hx-post="/daily/measurements"
       hx-trigger="change"
@@ -292,5 +270,5 @@
     </div>
 </form>
 {% endif %}
-</div><!-- swipe wrapper -->
+</div>
 {% endblock %}

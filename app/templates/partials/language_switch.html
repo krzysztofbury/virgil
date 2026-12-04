@@ -1,6 +1,4 @@
-{# English or Polish (#152), before sign-in. Each name is in its own language,
-   so it is found whichever one the page is in. Two buttons in one form: the
-   choice needs no script. #}
+{# Why: each name is in its own language so it is found whichever language the page is in (#152); two buttons in one form need no script. #}
 <form method="POST" action="/language" class="language-switch" aria-label="Language / Język">
     <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
     <input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query else '' }}">

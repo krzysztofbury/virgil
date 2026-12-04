@@ -14,6 +14,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Template comments in `app/templates/` are one-line `Why:` comments (#266):
+  section labels that repeated the markup are gone, and the WOD confirm form's
+  no-script contract and the legal pages' self-hosting rules moved to
+  `docs/adr/0040-wod-confirm-form-saves-without-script.md` and
+  `docs/adr/0041-legal-pages-describe-the-hosted-instance.md`. The note asking
+  for a lawyer's read of the terms' liability section is now #289. Nothing
+  rendered changes.
+- The comments in `app/static/` (CSS and JavaScript) are one-line `Why:`
+  reasons or gone (#266): section banners and comments that restated the code
+  are removed, and two contracts move to ADRs, offline mode
+  (`docs/adr/0045-offline-mode-is-read-only.md`) and CSP-safe page wiring
+  through data attributes (`docs/adr/0046-csp-safe-page-wiring.md`). No
+  rendered or behaviour change; the ratchet baseline drops by 447 comments.
 - The Decision Record comments in the core modules (`app/*.py`, the user and
   central migrations, `app/services/`, `mcp_server/`, `scripts/` and
   `evals/`) are one-line `# Why:` comments, and the ones that span modules or
@@ -98,6 +111,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The nine WOD parser, capture and scoring tests a test audit marked for
   replacement (#258). A capture test now proves that a model's set number
   below 1 reaches the confirm form as set 1, which the form accepts.
+- The guard in migration 021 that returned when `exercise_library` did not
+  exist (#292). Migration 009 creates the table and the runner applies
+  migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
 - The WOD parser no longer reads one listed movement across a `/` or `+`

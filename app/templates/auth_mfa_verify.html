@@ -38,7 +38,7 @@
             </label>
             <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">{{ _("Verify") }}</button>
         </form>
-        {# A lost authenticator (#168): one recovery code signs in once. #}
+        {# Why: a lost authenticator (#168) still needs a way in: one recovery code signs in once. #}
         <details class="recovery-alt" style="margin-top:1rem;">
             <summary>{{ _("Use a recovery code instead") }}</summary>
             <form method="POST" action="/mfa/verify" style="margin-top:0.75rem;">
