@@ -68,12 +68,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 _NO_STORE = {"Cache-Control": "no-store"}
 
-# Constant-time-ish login for unknown emails: verify against this throwaway
-# hash so response timing doesn't reveal whether an account exists.
+# Why: verifying against a throwaway hash keeps timing from revealing whether an account exists.
 _DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing")
 
-# Wrong TOTP codes per account before verification locks. The per-IP rate limit
-# alone lets a rotating attacker keep guessing a six-digit code indefinitely.
+# Why: the per-IP rate limit alone lets a rotating attacker keep guessing a six-digit code forever.
 MFA_MAX_ATTEMPTS = 5
 MFA_LOCK_SECONDS = 15 * 60
 
@@ -162,7 +160,7 @@ async def signup_page(request: Request, invite: str = ""):
 
     if not await registration_allowed():
         if current.CONTACT_EMAIL:
-            # Waitlist mode (#168): say how to ask for access instead of a dead end.
+            # Why: in waitlist mode (#168) the page says how to ask for access instead of being a dead end.
             return templates.TemplateResponse(
                 request,
                 "auth_signup.html",
@@ -219,13 +217,11 @@ async def signup_submit(
     if not valid_email(email):
         return _render_error(_("Please enter a valid email address."))
     if not accept_terms:
-        # A signup link is only ever sent after this, so an account made from
-        # one has accepted too (#179).
+        # Why: a signup link is only ever sent after this check, so an account made from one has accepted too (#179).
         return _render_error(_("Accept the terms and the privacy policy to create an account."))
 
     if link_only and not (invite_email and invite_email == email):
-        # No password (#168): an address nobody vouched for gets a link first, and
-        # the account exists only once the link is opened. A typo creates nothing.
+        # Why: without a password (#168) an unvouched address gets a link first, so a typo creates no account.
         if await get_user_by_email(email):
             return _render_error(_("An account with that email already exists."))
         if not invite and email in ADMIN_EMAILS and await count_users() > 0:
@@ -253,7 +249,7 @@ async def signup_submit(
         return _remember_link(request, await _login_page(request, "check_signup", email), token)
 
     if link_only:
-        # The invite was made for this address and sent there: it is proven.
+        # Why: the invite was made for this address and sent there, so the address is proven.
         password = None
     elif len(password) < 8:
         return _render_error(_("Password must be at least 8 characters."))
@@ -262,7 +258,7 @@ async def signup_submit(
         return _render_error(_("Passwords do not match."))
 
     if invite:
-        # The invite is checked and used up in the same transaction as the insert.
+        # Why: the invite is checked and used up in the insert's own transaction, so it cannot be spent twice.
         status, user = await create_user_from_invite(invite, email, password, display_name)
         if status == "invalid":
             return error_redirect(request, "/login", _(INVITE_UNUSABLE))
@@ -276,14 +272,11 @@ async def signup_submit(
         existing = await get_user_by_email(email)
         if existing:
             return _render_error(_("An account with that email already exists."))
-        # Open registration verifies no address, and VIRGIL_ADMIN_EMAILS makes one an
-        # admin: only the first account, the operator's, may claim such an address here.
+        # Why: open signup verifies no address, so only the first account may claim a VIRGIL_ADMIN_EMAILS one.
         if email in ADMIN_EMAILS and await count_users() > 0:
             return _render_error(_(RESERVED_ADDRESS))
 
-        # With registration closed we're only here via the bootstrap-first-user
-        # rule, so the INSERT itself enforces it and two concurrent first signups
-        # can't both slip through the count check.
+        # Why: closed registration reaches here only for the first user; the INSERT enforces it against racing signups.
         user = await create_user(email, password, display_name, only_if_first=not current.REGISTRATION_OPEN)
         if user is None:
             return error_redirect(request, "/login", _("Registration is closed on this server."))
@@ -300,9 +293,7 @@ async def _start_account(request: Request, user: dict, *, used_invite: bool, lan
     try:
         await create_user_db(user["db_filename"])
     except Exception:
-        # Never leave an account whose database was never provisioned: it
-        # could log in but every request would fail, and the email would be
-        # permanently burned.
+        # Why: an unprovisioned account could log in but fail every request, and its email would stay burned.
         from app.central_db import delete_user
 
         logger.exception("User DB provisioning failed for %s, rolling back account", user["email"])
@@ -314,8 +305,7 @@ async def _start_account(request: Request, user: dict, *, used_invite: bool, lan
     await _event(request, "invite_consume" if used_invite else "signup", user["id"])
     fields = {"language": normalize_language(language)}
     if terms_version:
-        # None for a signup link sent before the consent box existed: its form
-        # asked nothing, so no acceptance is recorded (#182).
+        # Why: a signup link sent before the consent box existed asked nothing, so no acceptance is recorded (#182).
         fields |= {"terms_accepted_at": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S"), "terms_version": terms_version}
     await update_user(user["id"], **fields)
     token = create_session(user["id"], user["session_epoch"])
@@ -383,10 +373,7 @@ async def _login_page(request: Request, step: str = "email", email: str = "", **
     )
 
 
-# The browser that asked for a sign-in link remembers it, as digests of the
-# links' secrets, so the link opened there signs in without a second click.
-# Anywhere else (a mail scanner, another device, a link someone forwarded) the
-# confirm page still waits for the click.
+# Why: only the browser that asked for a link skips the click; a mail scanner or another device must click.
 LINK_BROWSER_COOKIE = "virgil_link_browser"
 
 
@@ -472,8 +459,7 @@ async def login_submit(
 
     user = await get_user_by_email(email)
 
-    # Burn a bcrypt verify even for unknown emails, and for accounts without a
-    # password, so timing stays uniform. An empty hash is never a match.
+    # Why: a bcrypt verify for unknown or passwordless accounts keeps timing uniform; an empty hash never matches.
     password_hash = user["password_hash"] if user and user["password_hash"] else _DUMMY_PASSWORD_HASH
     password_ok = await verify_password_async(password, password_hash) and bool(user and user["password_hash"])
 
@@ -587,8 +573,7 @@ async def _signed_in_response(request: Request, user: dict) -> RedirectResponse:
 
 @router.post("/logout")
 async def logout(request: Request):
-    # Clearing the cookie is not enough: a copied token would stay valid for its
-    # full lifetime. Bumping the epoch signs out every session of the account.
+    # Why: a copied token outlives a cleared cookie, so bumping the epoch signs out every session.
     user = getattr(request.state, "user", None)
     if user:
         await bump_session_epoch(user["id"])
@@ -607,8 +592,7 @@ async def mfa_setup_page(request: Request):
     if user["totp_enabled"]:
         return _mfa_setup_response(request, mfa_enabled=True)
 
-    # Generate a new TOTP secret if not already stored (encrypted at rest).
-    # The QR image is a separate same-origin GET; the secret never goes in a URL.
+    # Why: the QR image is a separate same-origin GET, so the secret never goes in a URL.
     secret = _totp_secret_plain(user["totp_secret"]) or pyotp.random_base32()
     if not user["totp_secret"]:
         await update_user(user["id"], totp_secret=_totp_secret_stored(secret))
@@ -621,8 +605,7 @@ async def mfa_enable(request: Request, totp_code: str = Form(...)):
     user = getattr(request.state, "user", None)
     if not user or not user["totp_secret"]:
         return error_redirect(request, "/settings/mfa", _("MFA setup is unavailable. Start setup again."))
-    # Without a password, the authenticator becomes the account's proof of
-    # identity (#168), so a session alone may not enroll one.
+    # Why: without a password the authenticator proves identity (#168), so a session alone may not enroll one.
     if not user["password_hash"] and not _fresh(request):
         return error_redirect(request, "/settings/mfa", _(SIGN_IN_AGAIN))
 
@@ -636,7 +619,7 @@ async def mfa_enable(request: Request, totp_code: str = Form(...)):
             error=_("Invalid code. Please try again."),
         )
 
-    # Re-writing the secret lazily migrates legacy plaintext rows to encrypted.
+    # Why: rewriting the secret lazily migrates legacy plaintext rows to encrypted ones.
     await update_user(user["id"], totp_enabled=1, totp_secret=_totp_secret_stored(secret))
     await _event(request, "mfa_enable", user["id"])
     return await _recovery_codes_response(request, user, await bump_session_epoch(user["id"]))
@@ -692,7 +675,7 @@ async def confirm_identity(request: Request, user: dict, password: str = "", cod
     with its second factor, or, without one, with a sign-in from a link minutes
     ago: the inbox is its proof."""
     if user["password_hash"]:
-        # verify_password raises on empty input, so an empty one is a wrong password.
+        # Why: verify_password raises on empty input, so an empty password is a wrong one.
         if password and await verify_password_async(password, user["password_hash"]):
             return None
         return _("Password is incorrect.")
@@ -722,11 +705,11 @@ async def mfa_disable(request: Request, password: str = Form(""), totp_code: str
         return error_redirect(request, "/settings", _("MFA could not be disabled."))
 
     if user["password_hash"]:
-        # verify_password raises on empty input, so an empty one is a wrong password.
+        # Why: verify_password raises on empty input, so an empty password is a wrong one.
         if not password or not await verify_password_async(password, user["password_hash"]):
             return _mfa_setup_response(request, mfa_enabled=True, error=_("Invalid password."))
     elif not await _second_factor_ok(request, user, totp_code):
-        # No password to confirm with: the second factor confirms its own removal.
+        # Why: with no password to confirm with, the second factor confirms its own removal.
         return _mfa_setup_response(request, mfa_enabled=True, error=_("Invalid code. Please try again."))
 
     await update_user(user["id"], totp_enabled=0, totp_secret="")
@@ -753,8 +736,7 @@ async def change_password(
     user = getattr(request.state, "user", None)
     if not user:
         return error_redirect(request, "/login", _("Sign in again to change your password."))
-    # verify_password raises on empty input, so an empty one is a wrong password,
-    # and an account without a password (#168) has none to change.
+    # Why: verify_password raises on empty input, and a passwordless account (#168) has none to change.
     if (
         not user["password_hash"]
         or not current_password
@@ -787,8 +769,7 @@ async def add_password(
         return error_redirect(request, "/login", _("Sign in again to change your password."))
     if user["password_hash"]:
         return error_redirect(request, SECURITY, _("This account already has a password."))
-    # A session alone must not become a lasting login: the second factor, or a
-    # sign-in from a link minutes ago, proves it is the owner.
+    # Why: a session alone must not become a lasting login; a second factor or a fresh link sign-in proves the owner.
     if user["totp_enabled"]:
         if not await _second_factor_ok(request, user, totp_code):
             return error_redirect(request, SECURITY, _("Invalid code. Please try again."))
@@ -840,9 +821,7 @@ async def mfa_verify_submit(request: Request, totp_code: str = Form(""), recover
     if not pending:
         return error_redirect(request, "/login", _("MFA session expired. Sign in again."))
 
-    # A pending sign-in from before a password change, a sign-out everywhere or a
-    # two-factor reset is over (#168); with two-factor off there is nothing to
-    # verify, and an empty secret would accept a code anyone can compute.
+    # Why: an epoch bump ends a pending sign-in (#168), and without two-factor an empty secret accepts any code.
     user = await get_user_by_id(pending[0])
     if not user or not user["is_active"] or user["session_epoch"] != pending[1] or not user["totp_enabled"]:
         return error_redirect(request, "/login", _("MFA session expired. Sign in again."))
@@ -864,8 +843,7 @@ async def mfa_verify_submit(request: Request, totp_code: str = Form(""), recover
             status_code=429,
         )
 
-    # A recovery code stands in for the authenticator once (#168); a wrong one
-    # counts toward the same lockout as a wrong six-digit code.
+    # Why: a recovery code stands in for the authenticator once (#168), and a wrong one counts toward the lockout.
     if recovery_code.strip():
         code_ok = await use_recovery_code(user["id"], recovery_code)
         if code_ok:

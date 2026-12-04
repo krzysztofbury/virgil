@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `evals/`) are one-line `# Why:` comments, and the ones that span modules or
   record a rejected alternative moved to ADRs 0020 to 0027 in `docs/adr/`
   (#266). Comments only: no code, SQL or behavior changes.
+- The counted comments in `app/routers/` are one-line `# Why:` reasons or ADRs
+  (`docs/adr/0030` exercise library writes, `0031` training schedule form,
+  `0032` WOD capture and confirm); the comment baseline drops from 435 to 1
+  there. No behavior changes (#266).
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15
@@ -41,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listed as not recognised (#238).
 - Migration 019 inserts tags with a plain `INSERT`, so a tag the table's CHECK
   rejects fails the migration instead of being skipped silently (#265).
+- Ten service tests a test audit marked for replacement are gone (#263).
+  Finishing onboarding is now tested end to end for turning on Freedom with the
+  Porn habit when the stated habits name it, and the mobile Blood Work list for
+  a marker with one result (no change shown) or none (a dash).
 - `scripts/deploy.py release` ends with the evidence the release record needs,
   read from the host in the same run: the previous pin's digest and the commit
   GHCR published it for, the container's `Virgil version=` startup line, memory
@@ -87,6 +95,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/mcp` alike) and the `feniks` key of `/api/summary`. Use
   `GET /api/freedom/porn/history` or `get_freedom_history` with the Freedom
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
+- The nine WOD parser, capture and scoring tests a test audit marked for
+  replacement (#258). A capture test now proves that a model's set number
+  below 1 reaches the confirm form as set 1, which the form accepts.
 
 ### Fixed
 - The WOD note check credits each written phrase to the longest listed

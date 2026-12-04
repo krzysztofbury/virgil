@@ -32,9 +32,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 SETTINGS_TABS = ["general", "ai", "configuration", "integrations", "data", "security", "users", "server"]
-# The instance's own settings, for admins only (#179): what was the admin panel.
+# Why: the instance's own settings are for admins only (#179); these tabs were the admin panel.
 ADMIN_TABS = frozenset({"users", "server"})
-# Tabs that were merged into another; their old links still land somewhere useful.
+# Why: old links to merged tabs still land somewhere useful.
 _TAB_ALIASES = {"automation": "data"}
 
 
@@ -136,11 +136,7 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
             normalize_days,
         )
 
-        # Grouped by section (not category, which migration 019 removed).
-        # LIBRARY_SECTIONS is the canonical four; training.py used to keep a
-        # second copy of the same list, which this now reads instead.
-        # Tags live in exercise_library_tags — one batched query rather than
-        # one per row, same rationale as api.py's _tags_by_library_id.
+        # Why: one batched tags query rather than one per row, as in api.py's _tags_by_library_id.
         lib_rows = await db.execute_fetchall("SELECT * FROM exercise_library ORDER BY section, display_order, name")
         tag_rows = await db.execute_fetchall("SELECT library_id, tag FROM exercise_library_tags ORDER BY tag")
         tags_by_id: dict[int, list[str]] = {}
@@ -171,7 +167,7 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
         context["webhook_registration"] = registration
         context["webhook_enabled"] = registration is not None
         context["webhook_url"] = registration["endpoint"] if registration else ""
-        # What Oura's application form asks for; connecting fails without it.
+        # Why: Oura's application form asks for this URI, and connecting fails without it.
         context["oura_redirect_uri"] = f"{BASE_URL}/settings/oura/callback"
 
     elif tab == "data":
@@ -181,19 +177,19 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
         context["backup_enabled"] = await get_setting(db, "backup_enabled", "1") == "1"
         context["backup_interval_hours"] = await get_setting(db, "backup_interval_hours", "24")
         context["backup_max_copies"] = await get_setting(db, "backup_max_copies", "7")
-        # The reset at the bottom deletes these backups, so it says what is lost.
+        # Why: the reset at the bottom deletes these backups, so it says what is lost.
         context["backup_status"] = await backup_status(db)
         user = getattr(request.state, "user", None) or {}
         if user.get("role") == "admin":
             from app.services.offsite import offsite_status
 
-            # The whole instance's copies: an operator's concern, not each account's.
+            # Why: the whole instance's copies are an operator's concern, not each account's.
             context["offsite"] = await asyncio.to_thread(offsite_status)
         context["recent_jobs"] = [build_job_view(row) for row in await list_recent_job_statuses(db)]
         context.update(_identity_proof(user))
 
     elif tab == "security":
-        # MFA status lives in the central users table, not per-user DB.
+        # Why: MFA status lives in the central users table, not the per-user database.
         user = getattr(request.state, "user", {})
         context.update(_identity_proof(user))
         from app.services.mailer import mail_enabled
@@ -223,8 +219,7 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
 FEEDBACK_KINDS = {"bug": N_("Something does not work"), "idea": N_("A feature idea"), "other": N_("Something else")}
 FEEDBACK_MAX_LENGTH = 4000
 FEEDBACK_PER_HOUR = 5
-# account id -> send times in the last hour. One process (app/__main__.py), and
-# nothing about a message is kept beyond this count.
+# Why: one process (app/__main__.py) holds this, and nothing about a message outlives the count.
 _feedback_sent: dict[str, list[float]] = {}
 
 
@@ -237,7 +232,7 @@ def _feedback_context() -> dict:
 
     contact = current.CONTACT_EMAIL
     mode = ("form" if mail_enabled() else "address") if contact else ""
-    # Markup.format escapes the address, so the link is the only markup.
+    # Why: Markup.format escapes the address, so the link is the only markup.
     link = Markup('<a href="mailto:{0}">{0}</a>').format(contact)
     return {"feedback_mode": mode, "contact_link": link, "feedback_kinds": FEEDBACK_KINDS}
 
@@ -345,9 +340,7 @@ async def revoke_token(request: Request, token_id: str):
     return success_redirect(request, "/settings?tab=ai#tokens", _("Token revoked. It stops working now."))
 
 
-# --- Training: schedule and exercise library ---
-# Rules: users add their own rows; built-in (seeded) rows can only be
-# archived/restored — never edited or deleted, so app upgrades stay clean.
+# Why: see docs/adr/0030-exercise-library-writes-share-one-validator.md
 
 
 @router.post("/settings/library/add")
@@ -395,8 +388,7 @@ async def library_update(
     from app.library_validation import LibraryWriteError
     from app.services.library import write_library
 
-    # FastAPI treats empty optional form strings as absent. The write contract
-    # distinguishes absent (preserve) from an explicit blank (clear).
+    # Why: FastAPI drops empty optional form strings, but the write contract keeps absent apart from blank.
     form = await request.form()
     if "tags" in form and form["tags"] == "":
         tags = ""
@@ -481,38 +473,16 @@ async def save_training_schedule(request: Request):
     form = await request.form()
     db = get_user_db_from_request(request)
 
-    # Both fields are validated before either is written. Two set_setting calls
-    # each commit separately (app/db.py), so there is no transaction to roll
-    # back — a half-valid submission must be refused before the first write,
-    # not repaired after it.
-    # The page sends one checkbox per day; a comma list in training_days, the
-    # form's earlier shape, is still read the same way.
+    # Why: see docs/adr/0031-training-schedule-form-validates-before-writing.md
     if "training_day_chips" in form:
         raw_days = ",".join(str(day) for day in form.getlist("training_day"))
     else:
         raw_days = truncate(str(form.get("training_days", "")), 100)
     days = normalize_days(raw_days)
-    # A submission that parses to nothing is rejected rather than silently
-    # stored as "no training days": that would quietly tell the planner the week
-    # has no schedule at all, which is never what a typo meant. A blank field is
-    # the one exception — that is an explicit "no fixed days", which the planner
-    # renders as such.
     if raw_days.strip() and not days:
         return reject("No day recognised - use mon,tue,wed,thu,fri,sat,sun")
 
-    # Same policy for the swim target, which previously had none: an
-    # unparseable value silently became 0 and reported success, dropping
-    # swimming from the plan on a typo.
-    #
-    # Blank is not a typo — the number input can legitimately be submitted empty
-    # and 0 is the documented way to drop swimming from the plan, so blank and
-    # absent both mean 0.
-    #
-    # Parsed with try/except rather than str.isdigit(): isdigit() is True for
-    # '²' and for digit strings past CPython's int-conversion limit, both of
-    # which raise in int() — an earlier version of this guard used isdigit() and
-    # turned those inputs into a 500. truncate() bounds the length for the same
-    # reason raw_days is bounded.
+    # Why: int(), not str.isdigit(), which accepts '²' and over-long digit strings that int() rejects.
     raw_swim = truncate(str(form.get("training_swim_per_week", "")).strip(), 100)
     if raw_swim:
         try:
@@ -525,10 +495,6 @@ async def save_training_schedule(request: Request):
         swim = 0
 
     await set_setting(db, SETTING_DAYS, ",".join(days))
-    # `swim` is already bounded by the guard above. parse_swim_per_week keeps its
-    # own clamp for the READ path (training_schedule.py), where it has to cope
-    # with whatever is already stored — it is not redundant, just unreachable
-    # from here.
     await set_setting(db, SETTING_SWIM, str(swim))
 
     return success_redirect(request, "/settings?tab=configuration", _("Training schedule saved."))
@@ -551,7 +517,7 @@ async def save_automation(request: Request):
     back = {"backup": "/settings?tab=data", "oura_sync": "/settings?tab=integrations", "briefing": "/settings?tab=ai"}
     redirect_path = back[groups[0]] if len(groups) == 1 else "/settings?tab=data"
 
-    # Validate every value before the first set_setting(), which commits independently.
+    # Why: each set_setting() commits on its own, so every value is validated before the first.
     values: dict[str, str] = {}
     if "backup" in shown:
         try:
@@ -620,19 +586,16 @@ async def save_features(request: Request):
 
     form = await request.form()
     db = get_user_db_from_request(request)
-    # Union of flags already in the DB and any feature_* checkbox present in the form,
-    # so a not-yet-seeded flag still saves instead of being silently dropped by an empty loop.
+    # Why: a not-yet-seeded flag in the form must still save, not drop out of an empty loop.
     known = set(await get_feature_flags(db))
     known |= {k.removeprefix("feature_") for k in form if k.startswith("feature_")}
     for flag_name in known:
         key = f"feature_{flag_name}"
         await set_setting(db, key, "1" if form.get(key) else "0")
 
-    # The habit checklist only applies while Freedom is on; switching the module
-    # off keeps the selection for when it comes back.
+    # Why: switching Freedom off keeps the habit selection for when it comes back.
     if form.get("feature_freedom") and form.get("freedom_habits_shown"):
-        # Only from a form that showed the box: an unchecked box sends nothing,
-        # so without the marker any older form would switch the block off.
+        # Why: an unchecked box sends nothing, so only a form that showed it may switch the block off.
         if form.get("freedom_dashboard_shown"):
             await set_setting(db, "freedom_on_dashboard", "1" if form.get("freedom_on_dashboard") else "0")
         await sync_tracked(db, set(form.getlist("habits")))
@@ -836,7 +799,7 @@ async def import_apply(request: Request, token: str):
         except ImportRefused as refused:
             return error_redirect(request, "/settings?tab=data", localized(refused))
         except Exception:
-            # Rolled back; the checked file stays, so trying again needs no upload.
+            # Why: the import rolled back and the checked file stays, so a retry needs no upload.
             logger.exception("Import apply failed")
             return error_redirect(
                 request,
@@ -865,7 +828,7 @@ async def export_csv(request: Request):
     for table in DATA_TABLES:
         try:
             rows = await db.execute_fetchall(f"SELECT * FROM {table}")  # noqa: S608
-        except Exception:  # table missing in this user's schema — export the rest
+        except Exception:  # Why: a table missing in this user's schema still lets the rest export
             logger.exception("Export: table %s unreadable, skipping", table)
             continue
         if not rows:
@@ -893,7 +856,7 @@ async def add_llm_provider(
     from app.validation import truncate
 
     db = get_user_db_from_request(request)
-    # Sanitize inputs — provider and model are stored as-is for LiteLLM.
+    # Why: provider and model go to LiteLLM as stored, so they are only trimmed and bounded.
     provider = truncate(provider.strip(), 50)
     model = truncate(model.strip(), 200)
     if not provider or not model or not api_key.strip():
@@ -963,7 +926,7 @@ async def factory_reset(request: Request, password: str = Form(""), totp_code: s
     user = getattr(request.state, "user", None)
     if not user or not user.get("db_filename"):
         return error_redirect(request, "/login", _("Sign in again before resetting data."))
-    # A session left open on a shared screen must not be enough to wipe everything.
+    # Why: a session left open on a shared screen must not be enough to wipe everything.
     from app.routers.auth import confirm_identity
 
     problem = await confirm_identity(request, user, password, totp_code)
@@ -1212,8 +1175,7 @@ async def enable_oura_webhook(request: Request):
             return error_redirect(
                 request, "/settings?tab=integrations", _("Another account operation is already in progress.")
             )
-        # Events can only be synced with a live token, so require a connected
-        # integration even though subscription management uses app credentials.
+        # Why: events sync only with a live token, though subscription management uses app credentials.
         token = await ensure_valid_token(db)
         creds = await _oura_client_credentials(db)
         if not token or not creds:

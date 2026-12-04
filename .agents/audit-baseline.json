@@ -16,23 +16,7 @@
   "comments": {
     "app/migrations/033_movement_taxonomy.py": 2,
     "app/migrations/040_finance.py": 1,
-    "app/routers/admin.py": 3,
-    "app/routers/api.py": 51,
-    "app/routers/auth.py": 46,
-    "app/routers/bloodwork.py": 12,
-    "app/routers/daily.py": 5,
-    "app/routers/dashboard.py": 24,
-    "app/routers/experiments.py": 34,
-    "app/routers/freedom.py": 8,
-    "app/routers/goals.py": 9,
-    "app/routers/jobs.py": 6,
-    "app/routers/landing.py": 1,
-    "app/routers/life_scores.py": 1,
-    "app/routers/onboarding.py": 9,
-    "app/routers/oura.py": 4,
-    "app/routers/oura_webhook.py": 6,
-    "app/routers/settings.py": 60,
-    "app/routers/training.py": 156,
+    "app/routers/admin.py": 1,
     "app/static/css/app.css": 256,
     "app/static/js/app.js": 107,
     "app/static/js/charts.js": 20,
@@ -164,7 +148,6 @@
     "tests/test_rate_limit.py": 4,
     "tests/test_registration.py": 2,
     "tests/test_required_totp.py": 1,
-    "tests/test_scheduler_runs_paid_jobs.py": 2,
     "tests/test_server_settings.py": 2,
     "tests/test_settings_library.py": 5,
     "tests/test_startup_alert.py": 1,
@@ -182,18 +165,5 @@
     "tests/test_wod_manual_entry.py": 9,
     "tests/test_wod_parser.py": 12
   },
-  "to_delete": {
-    "tests/test_backup.py": 1,
-    "tests/test_blood_result_corrections.py": 1,
-    "tests/test_bloodwork_mobile.py": 2,
-    "tests/test_i18n_catalog.py": 2,
-    "tests/test_llm_reasoning_effort.py": 1,
-    "tests/test_mailer.py": 1,
-    "tests/test_paid_llm_onboarding.py": 1,
-    "tests/test_scheduler_runs_paid_jobs.py": 1,
-    "tests/test_wod_capture.py": 1,
-    "tests/test_wod_eval_scoring.py": 1,
-    "tests/test_wod_parser.py": 6,
-    "tests/test_wod_partial_resolve.py": 1
-  }
+  "to_delete": {}
 }

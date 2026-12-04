@@ -165,16 +165,6 @@ def test_saving_the_level_accepts_the_allowlist_and_refuses_anything_else(auth_c
         _clear_effort()
 
 
-@pytest.mark.to_delete(issue=263)
-def test_no_call_site_pins_a_provider_specific_level():
-    from pathlib import Path
-
-    for path in Path("app").rglob("*.py"):
-        if path.name == "llm.py":
-            continue
-        assert 'reasoning_effort="disable"' not in path.read_text(), path
-
-
 def test_an_explicit_level_written_in_code_must_be_real():
     """The setting falls back; a hardcoded argument does not. That asymmetry is
     the point: a stored value can be stale, a literal in the source is a typo."""
