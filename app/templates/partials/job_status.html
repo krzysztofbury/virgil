@@ -4,8 +4,7 @@
      data-job-id="{{ job.id }}"
      data-job-kind="{{ job.kind }}"
      data-job-status="{{ job.status }}"
-     {# In the tray the whole section polls as one, so a card must not also poll
-        itself: two swaps racing on the same node drop one of them. #}
+     {# Why: in the tray the whole section polls as one; a card polling too would race the same node and drop one of the swaps. #}
      {% if job.polling and not in_tray %}
      hx-get="{{ job.poll_url }}"
      hx-trigger="every 8s"

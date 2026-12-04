@@ -2,7 +2,6 @@
 {% block title %}Virgil - {{ experiment.title }}{% endblock %}
 
 {% block content %}
-<!-- Header -->
 <div class="exp-header">
     <h1>{{ experiment.title }}</h1>
     <p class="exp-subtitle">
@@ -31,8 +30,7 @@
 </div>
 {% endif %}
 
-<!-- Outcome, target, time left. Seven equal stats said nothing about whether
-     the experiment is working; the rest moved under All metrics below. -->
+{# Why: outcome, target and time left say whether it works; seven equal stats did not, so the rest moved under All metrics. #}
 {% set outcome = stats.type_stats[0] if stats.type_stats else none %}
 {% set target = stats.metric_progress[0] if stats.metric_progress else none %}
 <div class="exp-stats-bar">
@@ -50,7 +48,7 @@
     {% elif stats.has_duration %}
     <div class="exp-stat">
         <span class="exp-stat-value">{{ stats.target_total }}m</span>
-        {# The weeks' targets added up; each week row shows its own. #}
+        {# Why: the total adds up the weeks' targets, as each week row shows its own. #}
         <span class="exp-stat-label">{% trans count=experiment.num_weeks %}TARGET, ALL {{ count }} WEEK{% pluralize %}TARGET, ALL {{ count }} WEEKS{% endtrans %}</span>
     </div>
     {% endif %}
@@ -83,7 +81,6 @@
 
 {% set quick_metrics = activity_types | rejectattr("kind", "equalto", "duration") | list %}
 {% if experiment.status == 'active' and not ended and quick_metrics %}
-<!-- One-tap logging for today -->
 <div class="exp-quicklog">
     <strong style="font-size: var(--text-sm);">{{ _("Today") }}</strong>
     {% for m in quick_metrics %}
@@ -106,7 +103,6 @@
 </div>
 {% endif %}
 
-<!-- Legend -->
 <div class="exp-legend">
     {% for at in activity_types %}
     <span class="exp-legend-item">
@@ -122,9 +118,7 @@
     {% endif %}
 </div>
 
-<!-- Week Grid -->
 <div class="exp-grid">
-    <!-- Header row -->
     <div class="exp-grid-header">
         <div class="exp-week-info-col"></div>
         <div class="exp-days-header">
@@ -135,7 +129,6 @@
 
     {% for week in grid %}
     <div class="exp-week-row {{ 'exp-week-current' if week.is_current else '' }} {{ 'exp-week-future' if week.is_future else '' }}">
-        <!-- Left: Week info -->
         <div class="exp-week-info">
             <strong>{% trans number=week.week_number %}Week {{ number }}{% endtrans %}</strong>
             {% if week.label %}
@@ -144,7 +137,6 @@
             <small>{% trans start=week.monday_fmt, end=week.sunday_fmt %}{{ start }} to {{ end }}{% endtrans %}</small>
         </div>
 
-        <!-- Center: Day cells -->
         <div class="exp-days">
             {% for day in week.days %}
             {% set has_oura = day.entries|selectattr("source", "equalto", "oura")|list|length > 0 if day.entries else false %}
@@ -165,7 +157,6 @@
             {% endfor %}
         </div>
 
-        <!-- Right: Progress -->
         <div class="exp-week-progress" x-data="{ editing: false }">
             <template x-if="!editing">
                 <div>
@@ -230,10 +221,7 @@
 </form>
 {% endif %}
 
-<!-- The full form: another date, or a value the one-tap question cannot carry.
-     Both used to be on screen at once, asking for the same data in two shapes.
-     Open when there is no quick-log at all (a duration-only experiment), because
-     then this is the only way in. -->
+{# Why: the full form covers another date or a value one tap cannot carry; it opens by default without a quick-log, as then it is the only way in. #}
 <details class="exp-log-details" {% if not quick_metrics %}open{% endif %} style="margin-bottom:0.75rem;">
     <summary>{{ _("Different date or more detail") }}</summary>
 <div class="exp-log-form"
@@ -272,8 +260,7 @@
 
 {% endif %}
 
-<!-- Recent Entries: on every experiment, not only a running one, because a
-     correction to history should not depend on the experiment's status. -->
+{# Why: on every experiment, not only a running one, because correcting history should not depend on the experiment's status. #}
 {% if entries %}
 <details class="exp-entries-details" id="entries"{% if request.query_params.get('entries') == 'open' %} open{% endif %}>
     <summary>{% trans count=entries|length %}Recent Entries ({{ count }}){% endtrans %}</summary>
@@ -312,8 +299,7 @@
                             <button type="submit" class="btn btn-secondary btn-sm">{{ _("Save") }}</button>
                         </form>
                     </details>
-                    {# Text in a data attribute, never inside the script. An Oura
-                       import is brought back by the next sync, so it says so. #}
+                    {# Why: the text sits in a data attribute, never inside the script; an Oura import comes back with the next sync, so the prompt says so. #}
                     <form action="/experiments/{{ experiment.id }}/delete-entry" method="post" style="margin: 0;"
                           data-confirm="{% trans name=at_match.name if at_match else '', date=e.date %}Delete the {{ name }} entry from {{ date }}?{% endtrans %}{% if e.source == 'oura' and experiment.status == 'active' %} {{ _("It was imported from Oura and comes back on the next sync; edit it instead to change it.") }}{% endif %}">
                         <input type="hidden" name="entry_id" value="{{ e.id }}">
@@ -328,8 +314,7 @@
 {% endif %}
 
 {% if experiment.status == 'active' %}
-<!-- Actions: secondary by design. Complete, Abandon and Delete used to sit at
-     the same level as logging an entry. -->
+{# Why: secondary, so Complete, Abandon and Delete no longer weigh as much as logging an entry. #}
 <details class="exp-actions-details">
     <summary>{{ _("Actions") }}</summary>
 <div class="exp-actions">
@@ -347,7 +332,7 @@
 </div>
 </details>
 {% else %}
-<!-- Non-active experiments can be reopened (undo a mistaken Complete/Abandon) -->
+{# Why: reopening undoes a mistaken Complete or Abandon. #}
 <details class="exp-actions-details">
     <summary>{{ _("Actions") }}</summary>
 <div class="exp-actions">

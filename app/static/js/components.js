@@ -1,9 +1,6 @@
-// Alpine components. Alpine here is its CSP build, which evaluates no code from
-// attributes: anything past a simple expression lives in a component registered
-// below. Loaded before Alpine (which is deferred), so alpine:init has not fired.
+// Why: see docs/adr/0046-csp-safe-page-wiring.md; loaded before the deferred Alpine, so alpine:init has not fired.
 
-// Polish strings for our scripts (#152), rendered into the page by base.html.
-// English is the message id, so a missing entry shows the English text.
+// Why: English is the message id (#152), so a missing Polish entry shows the English text.
 var i18nCatalog = null;
 function gettext(message) {
     if (i18nCatalog === null) {
@@ -18,7 +15,7 @@ function gettext(message) {
     return typeof translated === 'string' && translated ? translated : message;
 }
 
-// Plural forms: English has two; a Polish entry is a list of three.
+// Why: English has two plural forms and Polish three, so a Polish entry is a list of three.
 function ngettext(singular, plural, n) {
     gettext(singular);
     var forms = i18nCatalog[singular];
@@ -28,7 +25,6 @@ function ngettext(singular, plural, n) {
     return forms[index] || (n === 1 ? singular : plural);
 }
 
-// The phone tab bar's More menu.
 function bottomBar() {
     return {
         openMenu: null,
@@ -40,14 +36,12 @@ function bottomBar() {
             this.openMenu = null;
             this.$refs.moreButton.focus();
         },
-        // Tabbing out of the menu closes it; moving within it does not.
         leaveMenu(event) {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.openMenu = null;
         }
     };
 }
 
-// Settings > AI: adding a key fills in a default model per provider.
 function llmProviderForm() {
     return {
         provider: 'anthropic',
@@ -86,18 +80,14 @@ function experimentForm() {
         hasDuration() {
             return this.metrics.some(m => m.kind === 'duration');
         },
-        // In place of x-model on a metric's field: the CSP build refuses the
-        // property assignment x-model would generate for m.kind. Through
-        // this.metrics, so the write is reactive and x-show follows it.
+        // Why: the CSP build refuses the assignment x-model would generate for m.kind; writing through this.metrics stays reactive.
         setField(index, key, event) {
             this.metrics[index][key] = event.target.value;
         }
     }
 }
 
-// Filters the library rows already rendered on the page. It adds no request and
-// owns no state the server needs. A section is opened when it holds a match, or
-// a hit inside a collapsed section would look like no hit at all.
+// Why: a hit inside a collapsed section would look like no hit at all, so a section holding a match opens.
 function libraryFilter() {
     return {
         query: '',
@@ -120,7 +110,6 @@ function libraryFilter() {
                 });
                 if (needle !== '') block.open = matches > 0;
                 else if (section !== '') block.open = true;
-                // A match among the hidden exercises opens their group too.
                 block.querySelectorAll('[data-library-hidden]').forEach(function (group) {
                     group.open = needle !== '' && group.querySelector('[data-library-name]:not([hidden])') !== null;
                 });
@@ -134,17 +123,11 @@ function wodConfirmForm(baseCount, maxRows) {
         base: baseCount,
         maxRows: maxRows,
         extraRows: [],
-        // confirm_wod rejects the WHOLE submission when entry_count exceeds its
-        // bound, so growing past it would cost the user every row they had
-        // typed. Stop offering rows at the limit instead.
+        // Why: confirm_wod rejects the whole submission past its entry bound, which would cost the user every row typed.
         get atLimit() {
             return this.base + this.extraRows.length >= this.maxRows;
         },
-        // Appends a new row at the END of the table (never inserted after the
-        // source row) so existing entry_N_* field names never get renumbered.
-        // The new row's index continues from the server-rendered count plus
-        // however many extra rows already exist, so it can never collide with
-        // an existing name.
+        // Why: rows go at the end with an index past every existing one, so no entry_N_* field name is renumbered or reused.
         addRow(movement, setNumber, equipment) {
             if (this.atLimit) return;
             this.extraRows.push({
@@ -154,8 +137,7 @@ function wodConfirmForm(baseCount, maxRows) {
                 equipment: equipment || ''
             });
         },
-        // Another set of the movement in the row the button sits in, read from
-        // the fields themselves: an added row's state is only where it started.
+        // Why: an added row's state is only where it started, so the set is read from the row's own fields.
         addSet(buttonEl) {
             const tr = buttonEl.closest('tr');
             const movementSelect = tr.querySelector('select[name$="_movement"]');
@@ -163,39 +145,31 @@ function wodConfirmForm(baseCount, maxRows) {
             const equipmentSelect = tr.querySelector('select[name$="_equipment"]');
             const movement = movementSelect ? movementSelect.value : '';
             const currentSetNumber = parseInt(setNumberInput && setNumberInput.value, 10) || 0;
-            // Another set keeps the equipment: the dumbbell does not change mid-movement.
+            // Why: another set keeps the equipment: the dumbbell does not change mid-movement.
             this.addRow(movement, currentSetNumber + 1, equipmentSelect ? equipmentSelect.value : '');
         },
-        // A different movement: blank select, set 1. Cloning and incrementing
-        // (what addSet does) is wrong here -- it would pre-fill someone else's
-        // movement and start the new exercise at set 2.
+        // Why: cloning as addSet does would pre-fill someone else's movement and start the new exercise at set 2.
         addExercise() {
             this.addRow('', 1);
         },
-        // The server reads entry_count to know how many rows to expect.
+        // Why: the server reads entry_count to know how many rows to expect.
         syncCount() {
             this.$refs.entryCount.value = this.base + this.extraRows.length;
         }
     };
 }
 
-// One row's picker. Alpine chains nested x-data scopes, so `addSet($el)` inside
-// a row still resolves the form component's own method above. This component
-// deliberately does not define one.
+// Why: Alpine chains nested x-data scopes, so addSet($el) in a row resolves the form's method; this one must not define it.
 function movementRow() {
     return {
         query: '',
         ready: false,
         init() {
-            // Alpine arrived, so the search box is safe to show. Rendering it
-            // unconditionally would give a user whose scripts failed to load
-            // an input that filters nothing.
+            // Why: shown only once Alpine runs, or a user whose scripts failed would get a search box that filters nothing.
             this.ready = true;
             this.promoteRecent();
         },
-        // Recently logged movements first. Everything else keeps its library
-        // order, so a user who knows where a movement lives still finds it
-        // there.
+        // Why: the rest keeps library order, so a user who knows where a movement lives still finds it there.
         promoteRecent() {
             const select = this.$refs.select;
             if (!select) return;
@@ -205,16 +179,13 @@ function movementRow() {
             group.label = gettext('Recently used');
             recent.forEach(function (opt) {
                 const clone = opt.cloneNode(true);
-                // Otherwise one select carries two selected options: the
-                // original and this copy of it.
+                // Why: otherwise one select carries two selected options, the original and its copy.
                 clone.selected = false;
                 group.appendChild(clone);
             });
             select.insertBefore(group, select.firstElementChild.nextSibling);
         },
-        // Name or tag, substring match. Older Safari ignores `hidden` on an
-        // <option>; there the grouping and the native type-ahead still work, so
-        // the screen degrades rather than breaks.
+        // Why: older Safari ignores hidden on an <option>; the grouping and native type-ahead still work there.
         filter() {
             const select = this.$refs.select;
             if (!select) return;

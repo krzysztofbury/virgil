@@ -1,7 +1,4 @@
-{# One active experiment on the dashboard: progress, and today's log for each
-   metric with what is already logged. A log redraws this card in place
-   (POST /experiments/{id}/entry with view=dashboard); without JavaScript the
-   form posts and comes back to the dashboard. #}
+{# Why: a log redraws this card in place (POST /experiments/{id}/entry with view=dashboard); without JavaScript the form posts and comes back to the dashboard. #}
 <div class="card exp-card-dash" id="exp-card-{{ exp.id }}" style="margin-bottom: 0.75rem;">
     <div class="flex-between">
         <a href="/experiments/{{ exp.id }}" class="exp-card-title" style="color: var(--accent); font-weight: 600;">{{ exp.title }}</a>
@@ -28,7 +25,7 @@
             <input type="hidden" name="metric_id" value="{{ m.id }}">
             <input type="hidden" name="view" value="dashboard">
             {% if m.kind == 'boolean' %}
-            {# Ids keep keyboard focus on the button through the card's redraw. #}
+            {# Why: ids keep keyboard focus on the button through the card's redraw. #}
             <button type="submit" name="value" value="1" id="exp-{{ exp.id }}-{{ m.id }}-log" aria-pressed="{{ 'true' if m.today == 1 else 'false' }}"
                     class="btn btn-sm {{ 'btn-primary' if m.today == 1 else 'btn-outline' }}">&#10003; {{ m.name }}</button>
             <button type="submit" name="value" value="0" id="exp-{{ exp.id }}-{{ m.id }}-no" aria-pressed="{{ 'true' if m.today == 0 else 'false' }}"

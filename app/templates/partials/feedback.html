@@ -1,19 +1,13 @@
 {% set feedback_error = request.query_params.get('err', '')[:240] %}
 {% set tray_job = current_job if current_job is defined else none %}
-{# A job's card reports the action, here or in the Data tab's own list, so a
-   confirmation would say it twice. A page can also show the outcome itself. #}
+{# Why: a job's card reports the action, here or in the Data tab's list, so a confirmation would say it twice; a page can also show the outcome itself. #}
 {% set feedback_message = request.query_params.get('msg', '')[:240] if not (feedback_error or request.query_params.get('job_id') or quiet_confirmations) else '' %}
-{# Fixed overlay at the foot of the screen, never in the document flow: feedback
-   must not reflow the page it reports on, or cover its heading and tabs. Sections stay empty rather than absent so the live regions
-   exist before the first announcement; :empty hides them. #}
+{# Why: a fixed overlay, so feedback never reflows the page or covers its heading and tabs; sections stay empty, not absent, so the live regions exist before the first announcement. #}
 <div id="notification-tray" class="notification-tray">
     <section id="mutation-feedback" class="mutation-feedback" aria-label="{{ _("Action feedback") }}">
         <div id="feedback-status" role="status" aria-live="polite" aria-atomic="true">{% if feedback_message %}<div class="feedback-message feedback-success" data-feedback-autodismiss><span data-feedback-text>{{ feedback_message }}</span></div>{% endif %}</div>
         <div id="feedback-error" role="alert" aria-live="assertive" aria-atomic="true">{% if feedback_error %}<div class="feedback-message feedback-error"><span data-feedback-text>{{ feedback_error }}</span><button type="button" class="feedback-dismiss" data-feedback-dismiss aria-label="{{ _("Dismiss error") }}">&times;</button></div>{% endif %}</div>
-    </section>
-    {#- The tray asks for its own contents, so queued work is visible on every
-        page instead of only where the URL happens to name a job. The section
-        itself is never swapped, which is what lets it keep polling. -#}
+    </section>{# Why: the tray asks for its own contents so queued work shows on every page; the section is never swapped, which keeps it polling. -#}
     <section id="job-notifications" class="job-notifications" aria-label="{{ _("Background work") }}"
              hx-get="/api/jobs/active{{ '?job_id=' ~ tray_job.id if tray_job else '' }}"
              hx-trigger="load"
