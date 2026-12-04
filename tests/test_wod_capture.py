@@ -74,10 +74,7 @@ def test_saves_raw_text_and_shows_parsed_entries(auth_client, monkeypatch):
     drain_jobs()
     resp = auth_client.get(resp.url)
     assert resp.status_code == 200
-    # Mapping-sensitive: "Thruster" alone is a false-positive magnet — it is one of
-    # the 31 canonical movements rendered as an <option> in every entry row's
-    # <select> regardless of what was actually parsed. Assert the specific option
-    # is the one marked selected, and that the parsed reps landed on entry 0.
+    # Why: every row's <select> lists Thruster, so check the selected option and entry 0's reps.
     assert 'value="Thruster" selected' in resp.text
     assert 'name="entry_0_reps" value="21"' in resp.text
     latest = _sessions()[0]
@@ -440,9 +437,7 @@ def test_parsed_entry_select_offers_a_skip_option(auth_client, monkeypatch):
     resp = auth_client.get(resp.url)
     assert resp.status_code == 200
     assert 'name="entry_0_movement"' in resp.text
-    # Scoped to entry_0's own <select> — the unmatched-row select already had
-    # an empty option before this fix, so a page-wide substring check would
-    # have passed even without it on the parsed-entry select.
+    # Why: the unmatched-row select already had an empty option, so a page-wide check would pass anyway.
     select_start = resp.text.index('name="entry_0_movement"')
     select_html = resp.text[select_start : resp.text.index("</select>", select_start)]
     assert '<option value="">' in select_html, "the parsed-entry select must offer an empty (skip) option"
@@ -487,7 +482,7 @@ def test_skipping_a_parsed_entry_drops_only_that_row(auth_client, monkeypatch):
             "_csrf_token": token,
             "session_id": str(session_id),
             "entry_count": "2",
-            "entry_0_movement": "",  # user picked "- skip" for the unwanted Burpee row
+            "entry_0_movement": "",  # Why: the user picked "- skip" for the unwanted Burpee row
             "entry_0_set_number": "1",
             "entry_0_reps": "",
             "entry_0_weight": "",
@@ -684,7 +679,7 @@ def test_parse_failure_still_offers_a_usable_entry_row(auth_client, monkeypatch)
     assert 'name="entry_0_reps"' in resp.text
     assert 'name="entry_count"' in resp.text
 
-    # "do not delete this session" is the protective wording; any other mention is an instruction.
+    # Why: "do not delete this session" is the protective wording; any other mention is an instruction.
     assert "delete this session" not in resp.text.replace("do not delete this session", ""), (
         "the message must not instruct the user to destroy the saved note"
     )
@@ -843,8 +838,7 @@ def test_no_seed_row_when_the_movement_list_is_unavailable(auth_client):
         assert "empty row to fill in by hand" not in resp.text, (
             "the prose must not promise a manual-entry row that was not rendered"
         )
-        # The parse_error paragraph made the same promise independently and this
-        # test walked straight past it, checking only the newer sentence.
+        # Why: the parse_error paragraph made the same promise independently of the newer sentence.
         assert "in the table below" not in resp.text, "no paragraph may point at a table that did not render"
         assert 'action="/training/wod/confirm"' not in resp.text, "no form renders when there is nothing to pick"
     finally:
@@ -900,8 +894,7 @@ def test_named_but_unresolvable_movement_does_not_strand_the_session(auth_client
 
     still_pending = _query("SELECT wod_parsed FROM training_sessions WHERE id = ?", (session_id,))[0]["wod_parsed"]
     assert still_pending, "a submission that resolved nothing must leave the parse re-armed, not consumed"
-    # Byte-equality, not truthiness: writing a placeholder back would keep the
-    # session "reachable" while silently discarding every row the user reviewed.
+    # Why: a placeholder written back would keep the session reachable while discarding every reviewed row.
     assert still_pending == before_parse, "the re-arm must restore the original parse, not a substitute"
     assert auth_client.get(f"/training/wod/confirm/{session_id}").status_code == 200, "screen must stay reachable"
 
@@ -981,19 +974,12 @@ def test_pending_session_is_linked_from_the_training_page(auth_client, monkeypat
     session_id = _sessions()[0]["id"]
 
     page = auth_client.get("/training").text
-    # Match the whole href: a bare substring for session 10 also matches the
-    # link for session 103, which made both halves of this test unreliable once
-    # the shared database held three-digit ids.
+    # Why: a bare substring for session 10 also matches the link for session 103.
     assert f'href="/training/wod/confirm/{session_id}"' in page, (
         "a session with a pending parse must be reachable from /training"
     )
 
-    # Negative control: without it, a link rendered for EVERY session satisfies
-    # the assertion above just as well — and on a settled session that link only
-    # 303s back to this page.
-    # From the page's OWN window: /training renders ORDER BY date DESC LIMIT 20,
-    # while this used to pick by id DESC. The two sets need not intersect, so the
-    # "not in page" assertion below could pass without proving anything.
+    # Why: a negative control from the page's own window (ORDER BY date DESC LIMIT 20), or it proves nothing.
     settled = _query(
         "SELECT id FROM training_sessions WHERE wod_parsed IS NULL "
         "AND id IN (SELECT id FROM training_sessions ORDER BY date DESC LIMIT 20) "
@@ -1089,8 +1075,7 @@ def test_discard_works_when_the_parse_holds_an_out_of_range_value(auth_client, m
     drain_jobs()
     session_id = _sessions()[0]["id"]
 
-    # Control: saving really is refused for this parse — otherwise the test
-    # would prove nothing about discard being reachable when saving is not.
+    # Why: a control: unless saving is refused, this proves nothing about discard being reachable.
     blocked = auth_client.post(
         "/training/wod/confirm",
         data={
@@ -1106,8 +1091,6 @@ def test_discard_works_when_the_parse_holds_an_out_of_range_value(auth_client, m
         },
         follow_redirects=False,
     )
-    # A refusal now re-renders the submitted rows (200) rather than redirecting.
-    # The control still holds: saving is refused and the reason is on screen.
     assert blocked.status_code == 200, "control: an out-of-range reps value must be refused on save"
     assert "is outside" in blocked.text
 
@@ -1243,10 +1226,6 @@ def test_unusable_wod_parsed_is_cleared_instead_of_500ing_or_sticking(auth_clien
     try:
         cur = conn.execute(
             "INSERT INTO training_sessions (date, duration_minutes, notes, wod_parsed) VALUES (?, 30, ?, ?)",
-            # today(), not a fixed date: /training history is ORDER BY date DESC
-            # LIMIT 20, so a past date falls out of the window as soon as other
-            # tests leave later sessions behind — and the precondition below
-            # depends on this session being rendered.
             (date.today().isoformat(), "ZZ unusable parse", stored),
         )
         conn.commit()

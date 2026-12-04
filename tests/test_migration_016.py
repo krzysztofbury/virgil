@@ -84,11 +84,7 @@ def test_seeds_crossfit_movements_with_sections_and_metrics(tmp_path):
             assert by_name["Row"]["metric"] == "time"
             assert by_name["Double-under"]["section"] == "Cardio"
             assert by_name["Double-under"]["metric"] == "reps"
-            # The bodyweight squat every benchmark WOD is built on. Seeding only
-            # Back/Front/Overhead Squat left a note reading "15 squats" with no
-            # canonical match, and the closed vocabulary correctly refused to
-            # guess - so a third of Cindy came back as `unmatched` (021 backfills
-            # this for databases seeded before it was added here).
+            # Why: benchmark WODs need Air Squat; without it a third of Cindy came back unmatched (021 backfills it).
             assert by_name["Air Squat"]["section"] == "Core"
             assert by_name["Air Squat"]["metric"] == "reps"
             assert all(r["builtin"] == 0 for r in rows)
@@ -168,12 +164,12 @@ def test_017_flips_crossfit_rows_to_user_editable(tmp_path):
                     UNIQUE(category, name)
                 )"""
             )
-            # Simulate the old 016: CrossFit rows with builtin=1
+            # Why: the old 016 seeded CrossFit rows with builtin=1.
             await db.execute(
                 "INSERT INTO exercise_library (category, section, name, metric, builtin) VALUES (?, ?, ?, ?, 1)",
                 ("CrossFit", "Core", "Thruster", "reps"),
             )
-            # Simulate legacy rows from migration 015: non-CrossFit with builtin=1
+            # Why: migration 015 left non-CrossFit legacy rows with builtin=1.
             await db.execute(
                 "INSERT INTO exercise_library (category, section, name, metric, builtin) VALUES (?, ?, ?, ?, 1)",
                 ("Gym classics", "Core", "Back Squat", "reps"),

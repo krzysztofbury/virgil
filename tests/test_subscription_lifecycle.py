@@ -443,8 +443,7 @@ def test_oura_adapter_has_canonical_specs_and_requires_aware_expiry():
     assert OURA_SUBSCRIPTION_ADAPTER.owns_remote(context, alias, set()) is True
     assert OURA_SUBSCRIPTION_ADAPTER.owns_remote(context, foreign, set()) is False
 
-    # What Oura actually sends: no offset, in UTC. Refusing it left the webhook
-    # retrying forever in production.
+    # Why: Oura sends this with no offset, in UTC; refusing it left the webhook retrying forever in production.
     as_sent = parse_oura_subscription(
         {
             "id": "subscription-1",

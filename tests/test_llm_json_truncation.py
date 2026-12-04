@@ -48,8 +48,7 @@ def _truncate_mid_entry(payload: dict, after_entries: int) -> str:
     entry at index `after_entries` - exactly where the prod response stopped
     (immediately after a "set_number" value, with no closing brace)."""
     text = json.dumps(payload, indent=2)
-    # Walk to the (after_entries + 1)-th "movement" key, then cut at the end of
-    # that entry's "set_number" line - no closing brace, exactly as prod stopped.
+    # Why: cut after the next entry's set_number line, with no closing brace, exactly where production stopped.
     idx = -1
     for _ in range(after_entries + 1):
         idx = text.index('"movement":', idx + 1)
@@ -107,13 +106,12 @@ def test_truncation_mid_key_falls_back_to_the_last_complete_pair():
     "text, expected",
     [
         ('{"andy_body_desc": "x"', {"andy_body_desc": "x"}),
-        # A cut mid-VALUE keeps the partial string (what the old '"}' suffix did):
-        # a truncated free-text note is harmless, losing the field is not.
+        # Why: a truncated free-text note is harmless and losing the field is not, so a cut mid-value keeps the string.
         ('{"a": 1, "b": "tex', {"a": 1, "b": "tex"}),
         ('{"a": 1}', {"a": 1}),
         ('```json\n{"a": 1}\n```', {"a": 1}),
         ('{"a": 1}\n}\n', {"a": 1}),
-        # The model wraps the object in prose.
+        # Why: the model wraps the object in prose.
         ('Sure, here you go:\n{"a": 1, "b": 2}\nHope that helps!', {"a": 1, "b": 2}),
     ],
 )

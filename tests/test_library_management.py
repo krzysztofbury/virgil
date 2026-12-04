@@ -15,8 +15,7 @@ def test_library_has_search_and_a_section_filter(auth_client):
     assert "data-library-tags" in html
     assert "data-library-section" in html
     assert "data-library-block" in html, "a collapsed section must be openable by a match"
-    # x-data names a registered component. Without it the component throws on
-    # init and the whole card loses its Alpine behaviour.
+    # Why: an unregistered x-data component throws on init and the card loses its Alpine behaviour.
     components = Path("app/static/js/components.js").read_text()
     assert "Alpine.data('libraryFilter', libraryFilter)" in components, "the component named by x-data must exist"
 

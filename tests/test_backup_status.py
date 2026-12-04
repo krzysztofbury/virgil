@@ -84,13 +84,12 @@ def _status(tmp_path, monkeypatch, *, files=(), jobs=(), settings=()) -> dict:
     [
         ([(_named(_OTHER_ACCOUNT, _HOUR), _HOUR)], [], [], "none", None),
         ([(_named(_STEM, 3 * _HOUR), 3 * _HOUR)], [], [], "ok", "3 hours ago"),
-        # A job queued three days ago that only ran a minute ago: the age is
-        # when the copy was written, not when the job was queued.
+        # Why: the age is when the copy was written, not when the job was queued three days ago.
         ([(_named(_STEM, 3 * _DAY, job_id=7), timedelta(minutes=1))], [], [], "ok", "1 minute ago"),
-        # Daily schedule: just inside two intervals, then just past them.
+        # Why: a daily schedule, just inside two intervals, then just past them.
         ([(_named(_STEM, 2 * _DAY), 2 * _DAY - timedelta(minutes=1))], [], [], "ok", "1 day ago"),
         ([(_named(_STEM, 2 * _DAY), 2 * _DAY + timedelta(minutes=1))], [], [], "overdue", "2 days ago"),
-        # Off outranks a failure the scheduler will never retry while off.
+        # Why: off outranks a failure the scheduler will never retry while off.
         (
             [(_named(_STEM, 3 * _DAY), 3 * _DAY)],
             [("failed", 30 * _DAY, 30 * _DAY, "Disk full.")],
@@ -98,8 +97,7 @@ def _status(tmp_path, monkeypatch, *, files=(), jobs=(), settings=()) -> dict:
             "off",
             "3 days ago",
         ),
-        # A retried older job finished after a newer one failed: the last
-        # attempt succeeded.
+        # Why: a retried older job finished after a newer one failed, so the last attempt succeeded.
         (
             [(_named(_STEM, 5 * _HOUR, job_id=1), _HOUR)],
             [("succeeded", 5 * _HOUR, _HOUR), ("failed", 3 * _HOUR, 2 * _HOUR, "Disk full.")],
@@ -108,10 +106,10 @@ def _status(tmp_path, monkeypatch, *, files=(), jobs=(), settings=()) -> dict:
             "1 hour ago",
         ),
         ([(_named(_STEM, 3 * _HOUR), 3 * _HOUR)], [("queued", timedelta(minutes=5))], [], "running", "3 hours ago"),
-        # A job queued for days hides nothing: the copy is still too old.
+        # Why: a job queued for days hides nothing, as the copy is still too old.
         ([(_named(_STEM, 10 * _DAY), 10 * _DAY)], [("queued", 9 * _DAY)], [], "overdue", "10 days ago"),
         ([], [("queued", timedelta(minutes=5))], [], "running", None),
-        # An ambiguous job whose own file exists did make its copy.
+        # Why: an ambiguous job whose own file exists did make its copy.
         (
             [(_named(_STEM, 2 * _HOUR, job_id=1), 2 * _HOUR)],
             [("needs_attention", 2 * _HOUR, _HOUR)],
@@ -119,8 +117,7 @@ def _status(tmp_path, monkeypatch, *, files=(), jobs=(), settings=()) -> dict:
             "ok",
             "2 hours ago",
         ),
-        # Intervals the Automation form never saves fall back to a day instead
-        # of failing the page.
+        # Why: intervals the Automation form never saves fall back to a day instead of failing the page.
         ([(_named(_STEM, 30 * _HOUR), 30 * _HOUR)], [], [("backup_interval_hours", "nan")], "ok", "1 day ago"),
         ([(_named(_STEM, 30 * _HOUR), 30 * _HOUR)], [], [("backup_interval_hours", "1e300")], "ok", "1 day ago"),
         ([(_named(_STEM, 30 * _HOUR), 30 * _HOUR)], [], [("backup_interval_hours", "daily")], "ok", "1 day ago"),
@@ -182,7 +179,7 @@ def test_reset_offers_a_download_before_the_reset_button(auth_client, account_ba
     html = auth_client.get("/settings?tab=data").text
 
     offer = html.index("data-reset-backup")
-    # The full export, because Restore takes it back after the reset.
+    # Why: the full export, because Restore takes it back after the reset.
     download = html.index('href="/settings/export/json"', offer)
     reset = html.index('action="/settings/factory-reset"')
     assert offer < download < reset

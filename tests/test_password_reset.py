@@ -86,7 +86,7 @@ def test_a_reset_link_sets_the_password_once_and_signs_out_every_session(auth_cl
 
     user_id, central = member
     old_session = create_session(user_id, 0)
-    # (member has no database, so the token's use is shown by the registry, not a 200.)
+    # Why: member has no database, so the token's use is shown by the registry, not a 200.
     api_token = asyncio.run(create_api_token(user_id, "laptop", ["read"], None))
     token = _reset_link(auth_client, user_id)
     try:
@@ -111,7 +111,7 @@ def test_a_reset_link_sets_the_password_once_and_signs_out_every_session(auth_cl
         assert client.get("/api/summary", headers=bearer).status_code == 401, "and so do its API tokens"
         assert central.execute("SELECT revoked_at FROM api_tokens WHERE user_id = ?", (user_id,)).fetchone()[0]
 
-        # Ten sign-in requests a minute per client: this test alone has made that many.
+        # Why: ten sign-in requests a minute per client, and this test alone has made that many.
         rate_limit._buckets.clear()
         assert _query(_submit(client, token, "yet-another-one-4")) == {"err": UNUSABLE}
     finally:

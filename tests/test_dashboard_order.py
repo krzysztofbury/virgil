@@ -21,7 +21,7 @@ def _positions(html: str, *markers: str) -> list[int]:
 
 def test_today_block_comes_before_the_analytics(auth_client):
     html = auth_client.get("/").text
-    # Section titles, not bare words: the nav carries an "Oura" link of its own.
+    # Why: section titles, not bare words, since the nav carries an "Oura" link of its own.
     today, week, insights, oura, calendar = _positions(
         html,
         'id="today-block"',
@@ -36,7 +36,7 @@ def test_today_block_comes_before_the_analytics(auth_client):
 
 
 def test_today_block_carries_the_cta_and_the_count(auth_client):
-    # The app's own "today", not SQLite's UTC date('now'), which differs near midnight.
+    # Why: the app's own today, not SQLite's UTC date('now'), which differs near midnight.
     today = date.today().isoformat()
     conn = sqlite3.connect(user_db_path())
     try:

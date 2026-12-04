@@ -365,7 +365,7 @@ def test_custom_habits_with_non_latin_names_stay_apart(auth_client):
     rows = _fetchall(
         "SELECT slug, name FROM habits WHERE name IN (?, ?, ?) ORDER BY id", ("Алкоголь", "Сахар", "Słodycze")
     )
-    # The same name in another case or with punctuation resumes that habit.
+    # Why: the same name in another case or with punctuation resumes that habit.
     assert [tuple(row) for row in rows] == [("habit", "Алкоголь"), ("habit-2", "Сахар"), ("slodycze", "Słodycze")]
 
 
@@ -458,7 +458,7 @@ def test_the_dashboard_can_leave_freedom_out(auth_client):
         data = {"_csrf_token": token, "feature_freedom": "on", "freedom_habits_shown": "1", "habits": ["porn"], **extra}
         assert auth_client.post("/settings/features", data=data, follow_redirects=False).status_code == 303
 
-    save(freedom_dashboard_shown="1")  # the box shown and left unchecked
+    save(freedom_dashboard_shown="1")  # Why: the box shown and left unchecked
     assert 'id="freedom-today-block"' not in auth_client.get("/").text
     assert "Show these habits on the dashboard" in auth_client.get("/settings?tab=general").text
     save()
@@ -477,7 +477,7 @@ def test_the_today_row_is_the_quick_log_and_the_day_card_adds_details(auth_clien
     assert 'href="/freedom?habit=porn&amp;slip=1#day-card"' in page, "Slipped opens the card with the slip chosen"
 
     slip = auth_client.get("/freedom?habit=porn&slip=1").text
-    # &#39; is the quote, escaped in the attribute; the browser reads used: '1'.
+    # Why: &#39; is the quote escaped in the attribute; the browser reads used: '1'.
     assert '<div class="card day-card" id="day-card" x-data="{ used: &#39;1&#39;, edged: false }">' in slip
 
     past = (date.today() - timedelta(days=3)).isoformat()

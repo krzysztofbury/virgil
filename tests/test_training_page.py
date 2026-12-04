@@ -34,8 +34,7 @@ def test_kpis_and_history_survive(auth_client):
     try:
         cur = conn.execute(
             "INSERT INTO training_sessions (date, duration_minutes, notes) VALUES (?, 42, 'ZZTestPageSession')",
-            # Today, not a hardcoded date: the default calendar shows the
-            # current year, so a fixed past date would require year navigation.
+            # Why: the default calendar shows the current year, so a fixed past date would need year navigation.
             (date.today().isoformat(),),
         )
         session_id = cur.lastrowid

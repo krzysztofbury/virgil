@@ -112,7 +112,7 @@ def test_page_orders_the_baseline_above_the_charts(auth_client):
     assert "Compare metrics" in html, "the four-series chart is labelled as a comparison"
     assert html.index("Monthly Trends") < html.index("Compare metrics"), "the default trend comes first"
     assert baseline < html.index("Monthly Trends"), "the baseline comes before every chart"
-    # 88 today against a 70 baseline is above it, by rule.
+    # Why: 88 today against a 70 baseline is above it, by rule.
     assert "+18 versus baseline" in html
     assert "above" in html
 

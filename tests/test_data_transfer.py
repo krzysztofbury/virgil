@@ -82,7 +82,7 @@ def test_export_then_import_reproduces_the_account(tmp_path, import_dir):
         target = await _database(tmp_path / "target.db")
         try:
             await _seed(source)
-            # A goal whose parent comes later in the same table.
+            # Why: a goal whose parent comes later in the same table.
             child, parent = (
                 row[0] for row in await source.execute_fetchall("SELECT id FROM goals ORDER BY id LIMIT 2")
             )
@@ -97,7 +97,7 @@ def test_export_then_import_reproduces_the_account(tmp_path, import_dir):
                 "INSERT INTO app_settings (key, value) VALUES (?, ?)",
                 [("oura_webhook_id", "this-server"), ("theme", "light")],
             )
-            # The account being replaced has data of its own, referencing each other.
+            # Why: the account being replaced has data of its own, referencing each other.
             await _seed(target)
             await target.execute("INSERT INTO daily_logs (date) VALUES ('2001-01-01')")
             await target.commit()
@@ -129,7 +129,7 @@ def test_a_broken_reference_refuses_the_whole_file(tmp_path, import_dir):
             exported = await export_document(source)
         finally:
             await source.close()
-        # Deleting an exercise that entries use is refused, so this cannot be an old leftover.
+        # Why: deleting an exercise that entries use is refused, so this cannot be an old leftover.
         exported["tables"]["training_entries"][0]["exercise_id"] = 999_999
         with pytest.raises(ImportRefused, match="training_entries"):
             await _stage(exported)
@@ -217,8 +217,7 @@ def test_an_export_from_an_older_schema_is_upgraded(tmp_path, import_dir):
         target = await _database(tmp_path / "target.db")
         try:
             await source.execute("INSERT INTO daily_logs (date, energy) VALUES ('2026-03-01', 7)")
-            # The older database is also the one likely to hold a leftover of a
-            # row deleted without foreign keys; the newer migrations run on it.
+            # Why: the older database likely holds leftovers of rows deleted without foreign keys; newer migrations run on it.
             await source.commit()
             await source.execute("PRAGMA foreign_keys=OFF")
             await source.execute("INSERT INTO feniks_daily (habit_id, date) VALUES (999999, '2026-03-01')")

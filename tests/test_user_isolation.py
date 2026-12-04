@@ -13,7 +13,7 @@ from datetime import date
 from conftest import csrf_token
 from fastapi.testclient import TestClient
 
-# Freedom days use today: a habit tracked today refuses days before its start.
+# Why: Freedom days use today, since a habit tracked today refuses days before its start.
 DAY = "2024-02-29"
 TODAY = date.today().isoformat()
 PROBE = "isolation probe written by the second account"
@@ -53,7 +53,7 @@ def test_one_accounts_writes_never_reach_another_account(auth_client, monkeypatc
     second.portal = auth_client.portal
     try:
         second_db = _sign_up_second_account(second)
-        # Setup, not behavior under test: skip the second account's onboarding.
+        # Why: onboarding is setup here, not the behavior under test.
         conn = sqlite3.connect(os.path.join(users_dir, second_db))
         conn.executemany(
             "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, '1')",
@@ -66,7 +66,7 @@ def test_one_accounts_writes_never_reach_another_account(auth_client, monkeypatc
         assert second.post("/daily/save", data={"date": DAY, "notes": PROBE, "_csrf_token": token}).status_code == 200
         second.post("/freedom/habits", data={"slug": "alcohol", "_csrf_token": token})
         second.post("/freedom/alcohol/daily", data={"date": TODAY, "slipped": "0", "note": PROBE, "_csrf_token": token})
-        # Control: the writes landed, so their absence below means isolation.
+        # Why: a control: the writes landed, so their absence below means isolation.
         assert PROBE in second.get(f"/daily/{DAY}").text
         assert PROBE in second.get(f"/freedom?habit=alcohol&date={TODAY}").text
 

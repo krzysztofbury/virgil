@@ -65,7 +65,7 @@ def other_account(client):
 
 @pytest.fixture
 def own_day(auth_client):
-    # By name, not user_db_path(): other_account may already have added a second file.
+    # Why: by name, not user_db_path(), since other_account may have added a second file.
     central = _central()
     filename = central.execute("SELECT db_filename FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
     central.close()
@@ -163,8 +163,7 @@ def test_hosted_mcp_tools_act_as_the_token_with_its_scopes(auth_client, client, 
     caller reached the server key's account; now they carry the caller's own token."""
     import app.mcp_endpoint as endpoint
 
-    # The production hook on the in-process client: a tool runs on a worker thread,
-    # so this also proves the caller's secret reaches it there.
+    # Why: tools run on a worker thread, so this also proves the caller's secret reaches it there.
     rest = TestClient(app)
     rest.portal = client.portal
     rest.event_hooks = {"request": [endpoint._forward_caller_secret]}

@@ -114,8 +114,7 @@ def test_the_scheduler_queues_one_missing_week_at_a_time(monkeypatch):
         db = await _db()
         try:
             first = await enqueue_due_summary(db, experiment_id)
-            # Migration 029 allows one queued paid job per kind, so the next
-            # week has to wait rather than filling the queue.
+            # Why: migration 029 allows one queued paid job per kind, so the next week waits.
             second = await enqueue_due_summary(db, experiment_id)
             return first, second, await due_summary_weeks(db, experiment_id)
         finally:

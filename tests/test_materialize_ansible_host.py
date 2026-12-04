@@ -76,7 +76,7 @@ def test_tailnet_name_on_port_22_means_public_ssh_is_closed(tmp_path, operator_k
 
     host_vars = (repository / "infra/ansible/inventory/host_vars/virgil-production.yml").read_text()
     assert 'ssh_exposure: "tailnet"' in host_vars
-    # OpenSSH records port 22 under the bare name.
+    # Why: OpenSSH records port 22 under the bare host name.
     assert (repository / "infra/ansible/known_hosts").read_text() == (
         f"virgil-production.tail1234.ts.net {_HOST_KEY}\n"
     )

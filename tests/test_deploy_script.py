@@ -34,9 +34,7 @@ def test_anything_else_is_refused(image, revision):
         release_env(image, revision)
 
 
-# What the host prints for the evidence read, in the shapes Docker and df give
-# them (`docker stats --format '{{.MemUsage}}'`, `df -P -h`), with the log
-# line's prefix from app/main.py's logging format.
+# Why: host output in the shapes docker stats and df -P -h give, with app/main.py's log line prefix.
 _PREVIOUS_SHA = "fedcba9876543210fedcba9876543210fedcba98"  # pragma: allowlist secret
 _PREVIOUS_DIGEST = "sha256:" + "b" * 64
 _STARTUP = "Virgil version=" + _SHA + " \u2014 central migration=ok, user migrations OK for 1 DB(s), 0 failed"
@@ -185,11 +183,7 @@ def test_a_failed_public_check_still_prints_the_evidence_and_fails(monkeypatch, 
     assert capsys.readouterr().out.splitlines()[1:] == _EVIDENCE
 
 
-# A stand-in for the host's `docker`, answering only the calls the image
-# cleanup makes. Its replies follow Docker 29: `inspect --format {{.Image}}`
-# and `image inspect --format {{.Id}}` print full sha256 image IDs, and
-# `image ls --quiet --no-trunc` lists the same full IDs. The real host was
-# checked with the same selection, read-only, before this cleanup shipped.
+# Why: replies follow Docker 29's full sha256 image IDs, as checked read-only on the real host before shipping.
 _FAKE_DOCKER = r"""#!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
 case "$1 $2" in

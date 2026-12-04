@@ -12,7 +12,7 @@ def test_multipart_form_token_accepted(auth_client):
     resp = auth_client.post(
         "/settings/features",
         data={"_csrf_token": token},
-        files={"dummy": ("dummy.txt", b"payload")},  # forces multipart encoding
+        files={"dummy": ("dummy.txt", b"payload")},  # Why: forces multipart encoding
         follow_redirects=False,
     )
     assert resp.status_code == 303, resp.text
@@ -40,7 +40,7 @@ def test_urlencoded_form_token_still_accepted(auth_client):
 
 def test_oversize_urlencoded_body_413(auth_client):
     token = csrf_token(auth_client, "/settings")
-    # 10 MB cap for urlencoded bodies — this one is ~10.5 MB.
+    # Why: the urlencoded body cap is 10 MB and this one is about 10.5 MB.
     resp = auth_client.post(
         "/settings/features",
         data={"_csrf_token": token, "blob": "x" * (10_500_000)},

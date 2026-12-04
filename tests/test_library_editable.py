@@ -11,8 +11,7 @@ from conftest import csrf_token, user_db_path
 
 
 def _row(name: str) -> dict | None:
-    # `category` is gone (migration 019); exercise_library.name is now unique
-    # library-wide, so a bare name lookup is both sufficient and correct.
+    # Why: exercise_library.name is unique library-wide since migration 019, so a bare name lookup suffices.
     conn = sqlite3.connect(user_db_path())
     try:
         conn.row_factory = sqlite3.Row

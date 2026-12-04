@@ -50,7 +50,7 @@ def test_a_password_check_leaves_the_event_loop_free():
         started = time.perf_counter()
         assert await verify_password_async("correct horse battery", stored)
         took = time.perf_counter() - started
-        await asyncio.sleep(0.02)  # a tick held up by a blocking check lands only now
+        await asyncio.sleep(0.02)  # Why: a tick held up by a blocking check lands only now
         ticker.cancel()
         return took, max(stalls)
 

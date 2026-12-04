@@ -116,11 +116,7 @@ def test_invalid_metric_rejected_by_both_surfaces(auth_client):
     )
     location = resp.headers["location"]
     assert "err=" in location, "settings must reject an invalid metric, not coerce to reps"
-    # I1's design is that BOTH surfaces reach validate_library_write and carry
-    # its message through — not just that both happen to reject. Asserting
-    # only "err=" / only the status code (as this test used to) is satisfied
-    # by any rejection reason at all, including an unrelated one substituted
-    # in by mistake; pin the actual, stable reason text on both surfaces.
+    # Why: any rejection passes an err= check, so pin validate_library_write's own reason on both surfaces.
     assert "metric must be one of" in parse_qs(urlsplit(location).query)["err"][0], (
         "settings must surface the SAME rejection reason validate_library_write raised, not just any err="
     )
@@ -157,8 +153,7 @@ def test_duplicate_name_rejected_by_both_surfaces(auth_client):
         assert "err=" not in resp.headers["location"]
         assert _row("Parity Dup") is not None
 
-        # settings.py used to INSERT OR IGNORE here — a silent success with no
-        # `err`, indistinguishable from the first, real add.
+        # Why: settings.py once used INSERT OR IGNORE here, a silent success indistinguishable from the first add.
         resp = auth_client.post(
             "/settings/library/add",
             data={

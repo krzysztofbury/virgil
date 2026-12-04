@@ -162,7 +162,7 @@ def test_the_harness_leaves_litellm_as_it_found_it(client, tmp_path):
     assert litellm.acompletion is REAL_ACOMPLETION
 
 
-# gemini-3-pro-preview is priced at 0 in LiteLLM's bundled map; the other is not in it at all.
+# Why: LiteLLM's bundled map prices gemini-3-pro-preview at 0 and lacks the other entirely.
 UNPRICED = ["gemini/gemini-3-pro-preview", "openai/not-in-the-cost-map"]
 
 
@@ -330,7 +330,7 @@ def test_a_timed_out_call_counts_against_the_budget_at_its_worst_case(client, tm
     (result,), _cut, spent, _skipped = _run(tmp_path, timing_out)
     fran = next(run for run in result["runs"] if run["case_id"] == "en-fran")
     assert fran["cost_estimated"] and fran["json_health"] == "no_response"
-    # gpt-4o-mini output costs 0.6 USD per million tokens, and parse_wod allows 16384.
+    # Why: gpt-4o-mini output costs 0.6 USD per million tokens, and parse_wod allows 16384.
     assert fran["cost_usd"] >= 16384 * 0.6e-6
     assert spent >= fran["cost_usd"]
     assert result["summary"]["cost_estimated"] == 1

@@ -27,7 +27,7 @@ def test_seeded_labels_turn_english_and_custom_names_stay(tmp_path):
     async def scenario():
         db = await _db_at_035(tmp_path / "upgrade.db")
         try:
-            # An account created before the seed was English, with one area renamed by hand.
+            # Why: an account created before the seed was English, with one area renamed by hand.
             polish = ["Planowanie Życia", "Duchowość", "Zdrowie", "Praca", "Moja firma", "Rozwój", "Relaks", "Rodzina"]
             for order, name in enumerate(polish, 1):
                 await db.execute("UPDATE goal_areas SET name = ? WHERE display_order = ?", (name, order))
@@ -36,7 +36,7 @@ def test_seeded_labels_turn_english_and_custom_names_stay(tmp_path):
                 "('Ferrytyna', 'Witaminy i Minerały', 'ng/mL'), ('Moje badanie', 'Własne', '')"
             )
             await db.commit()
-            for _ in range(2):  # a crashed run is simply repeated
+            for _ in range(2):  # Why: a crashed run is simply repeated
                 await migration.up(db)
                 await db.commit()
             areas = await db.execute_fetchall("SELECT name FROM goal_areas ORDER BY display_order")

@@ -312,14 +312,14 @@ def test_experiment_api_pairs_target_with_the_same_calendar_week(auth_client, mo
     class FixedDate(real_date):
         @classmethod
         def today(cls):
-            return cls(2026, 8, 31)  # Monday
+            return cls(2026, 8, 31)  # Why: a Monday
 
     monkeypatch.setattr("app.routers.api.date", FixedDate)
     conn = sqlite3.connect(user_db_path())
     try:
         exp_id = conn.execute(
             "INSERT INTO experiments (title, start_date, num_weeks, status) VALUES (?, ?, 2, 'active')",
-            ("Calendar week probe", "2026-08-26"),  # Wednesday in the previous calendar week
+            ("Calendar week probe", "2026-08-26"),  # Why: a Wednesday in the previous calendar week
         ).lastrowid
         conn.execute(
             "INSERT INTO experiment_weeks (experiment_id, week_number, label) VALUES (?, 1, 'First')", (exp_id,)
@@ -413,8 +413,7 @@ def test_api_post_entry_validation(auth_client):
         headers=KEY,
     )
     assert resp.status_code == 422
-    # Valid ISO date outside the experiment window → 422 (would be invisible
-    # in every grid/progress view - a silent success for the MCP client)
+    # Why: a valid date outside the window would hide in every grid view, a silent success for an MCP client.
     resp = auth_client.post(
         f"/api/experiments/{exp_id}/entries",
         json={"metric": metric_id, "date": "2020-01-01"},

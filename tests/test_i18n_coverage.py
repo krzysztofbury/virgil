@@ -20,11 +20,9 @@ from app.main import app
 APP = Path(__file__).resolve().parents[1] / "app"
 TEMPLATES = APP / "templates"
 
-# The service worker caches one offline page for everyone, and the language
-# switch names itself so either reader finds it: both carry both languages.
+# Why: the offline page is cached for everyone and the language switch names itself, so both carry both languages.
 BILINGUAL_TEMPLATES = {"offline.html", "partials/language_switch.html"}
-# The privacy policy and the terms are whole documents, one file per language,
-# picked by the reader's language (#179).
+# Why: the privacy policy and terms are whole documents, one file per reader's language (#179).
 BILINGUAL_TEMPLATES |= {f"legal/{page}_{lang}.html" for page in ("privacy", "terms") for lang in ("en", "pl")}
 
 SAME_IN_BOTH = re.compile(
@@ -33,7 +31,7 @@ SAME_IN_BOTH = re.compile(
 WORD = re.compile(r"[^\W\d_]{2,}")
 _JINJA_TRANS = re.compile(r"{%-?\s*trans\b.*?{%-?\s*endtrans\s*-?%}", re.S)
 _JINJA = re.compile(r"{{.*?}}|{%.*?%}|{#.*?#}", re.S)
-# Code samples (commands to paste) are not translated.
+# Why: code samples (commands to paste) are not translated.
 _HIDDEN = re.compile(
     r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<pre\b.*?</pre>|<code\b.*?</code>", re.S | re.I
 )
@@ -41,12 +39,12 @@ _TEXT_ATTRIBUTES = re.compile(
     r'\b(?:placeholder|title|aria-label|alt|data-confirm|data-label|data-pending-label)="([^"]*)"'
 )
 _TEXT_NODE = re.compile(r">([^<>]+)<")
-# Chart labels and titles written into inline scripts.
+# Why: chart labels and titles live in inline scripts, outside the text nodes.
 _SCRIPT_TEXT = re.compile(r"""\b(?:label|title|text)\s*:\s*(['"])([A-Z][a-z][^'"]*)\1""")
 _SCRIPT = re.compile(r"<script\b.*?</script>", re.S | re.I)
-# Alpine expressions that render text: an English literal inside one is shown as is.
+# Why: an English literal inside an Alpine expression that renders text is shown as is.
 _ALPINE_TEXT = re.compile(r"""\b(?:x-text|x-html|:aria-label|:title|:placeholder)=(["'])(.*?)\1""", re.S)
-# A quoted literal inside a Jinja tag that reads like a sentence or a label.
+# Why: a quoted Jinja literal that reads like a sentence or a label is shown as is.
 _JINJA_LITERAL = re.compile(r"""(?<![\w(])(?<!== )(?<!!= )(['"])([A-Z][a-z]+(?: [^'"]*)?|[a-z]+ [a-z][^'"]*)\1""")
 _MARKED_CALL = re.compile(r"""\b(?:_|gettext|ngettext)\(\s*(['"]).*?\1""", re.S)
 
@@ -81,12 +79,12 @@ def test_templates_have_no_untranslated_text():
     assert offenders == {}
 
 
-# A literal a person could read: starts with a capital, has a space, ends a sentence.
+# Why: a literal a person could read starts with a capital, has a space and ends a sentence.
 SENTENCE = re.compile(
     r"^(?!(?:SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|PRAGMA|WHERE|FROM|AND|OR)\b)[A-Z][^\n]*\s[^\n]*[.!?:]$"
 )
 MARKERS = {"_", "N_", "ngettext"}
-# services/habits.py is left out: its presets are English starter content.
+# Why: services/habits.py is left out, since its presets are English starter content.
 UI_MODULES = [
     "routers/*.py",
     "validation.py",
@@ -174,7 +172,7 @@ def _html_pages() -> list[str]:
 
     routes = []
     for route in app.routes:
-        # Included routers are wrapped; their own routes carry the full paths.
+        # Why: included routers are wrapped; their own routes carry the full paths.
         routes += getattr(getattr(route, "original_router", None), "routes", [route])
     paths = sorted(
         {
@@ -240,12 +238,11 @@ def test_polish_pages_render(polish, modules_on, path):
     if response.status_code in (302, 303, 307):
         pytest.skip(f"{path} redirects a signed-in account ({response.headers['location']})")
     assert response.status_code == 200
-    # The service worker caches one offline page for everyone; it carries both languages.
+    # Why: the service worker caches one offline page for everyone, so it carries both languages.
     if path != "/offline":
         assert '<html lang="pl"' in response.text or "<html" not in response.text
     text = _visible_text(response.text)
-    # The account's own goal areas are its data (English starter content),
-    # even where one shares a word with a translated label.
+    # Why: the account's goal areas are its data (English starter content), even when one shares a translated word.
     from conftest import user_db_path
 
     conn = sqlite3.connect(user_db_path())
@@ -279,8 +276,7 @@ def test_api_errors_stay_english(polish):
 
     secret = asyncio.run(create_api_token(user_id, "i18n", ["read", "write"], 1))
     try:
-        # A Polish account and a Polish cookie, through an error that has a Polish
-        # translation: the API still answers in English.
+        # Why: a Polish account and cookie, through an error with a Polish translation, still get an English API answer.
         response = polish.post(
             "/api/library",
             headers={"Authorization": f"Bearer {secret}"},

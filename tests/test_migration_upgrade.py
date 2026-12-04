@@ -38,8 +38,7 @@ async def _legacy_pre007_db(tmp_path):
         await db.execute("INSERT INTO schema_migrations (version, name) VALUES (?, ?)", (version, name))
         await db.commit()
 
-    # Recreate llm_providers with the ORIGINAL CHECK (the live SCHEMA constant
-    # no longer carries it) and seed a legacy claude row.
+    # Why: the live SCHEMA no longer carries the original CHECK, so recreate it and seed a legacy claude row.
     await db.execute("DROP TABLE llm_providers")
     await db.execute(
         """CREATE TABLE llm_providers (

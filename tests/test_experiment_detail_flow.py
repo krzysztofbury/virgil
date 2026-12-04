@@ -20,8 +20,7 @@ def _experiment(kind="count", weeks=4, start_offset=-3):
             "VALUES ('ZZ Flow Probe', 'probe', ?, ?, 'active')",
             (start, weeks),
         ).lastrowid
-        # target_value must be set: _metric_progress returns None without one, and
-        # then the stats bar would carry two entries instead of the three under test.
+        # Why: _metric_progress returns None without a target_value, leaving two stats instead of the three under test.
         conn.execute(
             "INSERT INTO experiment_activity_types (experiment_id, name, kind, color, target_value, target_period) "
             "VALUES (?, 'Impuls', ?, '#22c55e', 8, 'total')",

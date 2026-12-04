@@ -13,7 +13,7 @@ from tests.conftest import user_db_path
 
 TODAY = date.today()
 IN_FOUR = (TODAY - timedelta(days=3)).isoformat()
-IN_TWELVE = (TODAY - timedelta(weeks=5)).isoformat()  # outside 4 weeks, inside 12
+IN_TWELVE = (TODAY - timedelta(weeks=5)).isoformat()  # Why: outside 4 weeks, inside 12
 IN_TWENTY_SIX = (TODAY - timedelta(weeks=20)).isoformat()
 
 
@@ -71,7 +71,7 @@ def test_life_score_history_covers_the_window_including_incomplete_assessments(a
             f"INSERT INTO life_scores ({columns}) VALUES ({', '.join('?' * (len(areas) + 2))})",  # noqa: S608
             (day, power, *areas.values()),
         )
-    # Saved with only a weight: a measurement, not an assessment.
+    # Why: saved with only a weight: a measurement, not an assessment.
     conn.execute("INSERT INTO life_scores (date, weight) VALUES (?, 80.5)", ((TODAY - timedelta(days=1)).isoformat(),))
     conn.commit()
 
@@ -116,7 +116,7 @@ def test_personal_bests_follow_the_window(auth_client, user_rows, logged, shown_
         assert 'data-pb-exercise="ZZ window PB"' in pages[weeks]
     for weeks in empty_in:
         assert 'data-pb-exercise="ZZ window PB"' not in pages[weeks]
-        # The card stays, so its picker can reach a window that has the record.
+        # Why: the card stays, so its picker can reach a window that has the record.
         assert f"No personal bests in the last {weeks} weeks." in pages[weeks]
 
 
