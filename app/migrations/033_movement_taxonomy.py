@@ -226,15 +226,14 @@ ALIASES = {
     "Full Body Stretch": ("stretching", "full body stretching"),
 }
 
-# Duplicate pairs: the first name's history moves to the second, the first
-# becomes an alias. Training rows are matched by name, as resolve_movement does.
+# Why: training rows are matched by name, as resolve_movement does; each pair's first name moves into the second as an alias.
 MERGES = (
     ("Kettlebell Swing", "KB Swing"),
     ("Shoulder Press", "Overhead Press"),
     ("Halo (KB)", "KB Halo"),
 )
 
-# A builtin seeded with the wrong metric: its target is "12-15" reps.
+# Why: Hanging Knee Raise was seeded with the wrong metric; its target is "12-15" reps.
 METRIC_FIXES = (("Hanging Knee Raise", "reps"),)
 
 
@@ -360,7 +359,7 @@ async def up(db: aiosqlite.Connection) -> None:
         if library_id is None:
             continue
         for alias in aliases:
-            # An alias that equals a library name would make matching ambiguous.
+            # Why: an alias that equals a library name would make matching ambiguous.
             if alias.lower() in library_names:
                 continue
             await db.execute(

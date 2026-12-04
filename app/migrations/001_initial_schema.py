@@ -397,7 +397,6 @@ VALUES (1, '2026-01-01', 90, '');""",
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # execute(), never executescript(): executescript commits on its own and
-    # would escape the runner's transaction.
+    # Why: executescript commits on its own and would escape the runner's transaction.
     for statement in (*_SCHEMA, *_SEEDS):
         await db.execute(statement)

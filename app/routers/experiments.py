@@ -44,9 +44,9 @@ def _normalize_metric(name: str, color: str, kind: str, target: str, period: str
     except TypeError, ValueError:
         target_value = 0
     if kind not in ("count", "boolean"):
-        target_value = 0  # targets only defined for count/boolean metrics
+        target_value = 0  # Why: targets are only defined for count and boolean metrics
     if kind == "boolean" and period == "day":
-        target_value = min(target_value, 1)  # "every day" — 1 is the only sane daily bar
+        target_value = min(target_value, 1)  # Why: for "every day" 1 is the only sane daily bar
     return {
         "name": truncate(name.strip(), 100),
         "color": color.strip() or "#3b82f6",
@@ -86,9 +86,7 @@ def _metric_progress(metric: dict, entries: list[dict], exp_start: date, num_wee
     ]
 
     if metric["kind"] == "boolean" and period == "day":
-        # "Every day": measure yes-days against elapsed experiment days.
-        # Both window and denominator clamp to the experiment end, so stray
-        # post-end entries (API accepts any in-window date) can't yield 15/14.
+        # Why: window and denominator clamp to the end, so post-end entries the API accepts cannot yield 15/14.
         window_end = min(today, exp_end)
         active_days = (exp_end - exp_start).days + 1
         elapsed = max(1, min((today - exp_start).days + 1, active_days))
@@ -158,7 +156,7 @@ def _build_week_grid(
     duration_ids = {at["id"] for at in duration_types}
     type_names = {at["id"]: at["name"] for at in activity_types}
     has_duration = bool(duration_types)
-    # A single-boolean experiment reads best as a filled ✓ calendar.
+    # Why: a single-boolean experiment reads best as a filled ✓ calendar.
     single_boolean = len(activity_types) == 1 and activity_types[0]["kind"] == "boolean"
 
     grid = []
@@ -347,15 +345,11 @@ async def experiments_list(request: Request):
         exp["end_fmt"] = _fmt_date(end)
         exp["current_week"] = experiment_week_number(start, exp["num_weeks"], today)
         exp["weeks_done"] = 0 if today < start else exp["num_weeks"] if today > end else exp["current_week"] - 1
-        # Day-based on purpose. weeks_done/num_weeks rendered "0% elapsed" for the
-        # whole of week 1, right next to a "Week 1/4" label saying the opposite.
-        # The label the template prints is "% elapsed", so it has to measure
-        # elapsed time.
+        # Why: the template prints "% elapsed"; weeks_done showed 0% through week 1 beside a "Week 1/4" label.
         total_days = (end - start).days + 1
         elapsed_days = min(max((today - start).days + 1, 0), total_days)
         exp["progress_pct"] = round(elapsed_days / total_days * 100) if total_days else 0
-        # Past its last day an experiment is over, whatever its status says: it
-        # stays "active" in the database until the user marks it completed.
+        # Why: an experiment stays "active" in the database until the user marks it completed, even past its end.
         exp["display_status"] = "ended" if exp["status"] == "active" and today > end else exp["status"]
         exp["activity_types"] = types_by_exp.get(exp["id"], [])
         has_duration = any(at["kind"] == "duration" for at in exp["activity_types"])
@@ -389,7 +383,7 @@ async def create_experiment(
     description: str = Form(""),
     start_date: str = Form(...),
     num_weeks: int = Form(...),
-    target_min: OptionalFormInt = None,  # blank when the weekly-targets card is hidden
+    target_min: OptionalFormInt = None,  # Why: blank when the weekly-targets card is hidden
     target_max: OptionalFormInt = None,
     metric_names: list[str] = Form(default=[]),  # noqa: B008
     metric_colors: list[str] = Form(default=[]),  # noqa: B008
@@ -409,13 +403,11 @@ async def create_experiment(
     description = truncate(description, 2000)
     if not title.strip():
         return error_redirect(request, "/experiments/new", _("Experiment title is required."))
-    # Normalize targets the same way week editing does — an inverted range
-    # otherwise renders nonsense progress percentages.
+    # Why: as in week editing, an inverted range would render nonsense progress percentages.
     target_min = max(0, target_min or 0)
     target_max = max(target_min, target_max or 0)
 
-    # Parse metric rows up front — weekly minute targets only mean something
-    # when at least one duration metric exists.
+    # Why: weekly minute targets only mean something when at least one duration metric exists.
     def _get(lst: list[str], i: int) -> str:
         return lst[i] if i < len(lst) else ""
 
@@ -549,12 +541,10 @@ async def experiment_detail(request: Request, experiment_id: int, job_id: int | 
         if progress:
             metric_progress.append(progress)
 
-    # Days left, not weeks done: "0 weeks done" through the whole of week 1 reads
-    # as no progress, next to a "Week 1 of 4" label that says the opposite.
+    # Why: "0 weeks done" through week 1 reads as no progress beside a "Week 1 of 4" label.
     total_days = (end - start).days + 1
     days_left = max(0, (end - max(today, start)).days + (1 if today < start else 0))
-    # Over, but not yet marked completed: no logging for a day outside it, and
-    # the page asks for the decision instead.
+    # Why: an ended experiment takes no logging for a day outside it, and the page asks for the decision instead.
     ended = experiment["status"] == "active" and today > end
 
     stats = {
@@ -575,8 +565,7 @@ async def experiment_detail(request: Request, experiment_id: int, job_id: int | 
     oura_rows = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'oura'")
     oura_connected = bool(oura_rows and oura_rows[0]["status"] == "connected")
 
-    # LLM summaries. A GET renders what exists and nothing else: missing weeks
-    # are queued by the scheduler, so opening this page can no longer spend money.
+    # Why: the scheduler queues missing weeks, so opening this page never spends money.
     from app.services.experiment_summary import get_existing_summaries, has_llm
 
     llm_available = await has_llm(db)
@@ -599,7 +588,7 @@ async def experiment_detail(request: Request, experiment_id: int, job_id: int | 
             "value_bounds": METRIC_VALUE_BOUNDS,
             "today": today.isoformat(),
             "ended": ended,
-            # The entry form's date: today is outside an ended experiment.
+            # Why: today is outside an ended experiment, so the entry form defaults to its last day.
             "entry_default_date": end.isoformat() if today > end else today.isoformat(),
             "oura_connected": oura_connected,
             "summaries": summaries,
@@ -668,7 +657,7 @@ async def edit_experiment(
         return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Choose a valid experiment status."))
 
     db = get_user_db_from_request(request)
-    # Unknown id: the week INSERT below would otherwise raise an FK violation (500).
+    # Why: an unknown id would make the week INSERT below raise an FK violation (500).
     rows = await db.execute_fetchall("SELECT id FROM experiments WHERE id = ?", (experiment_id,))
     if not rows:
         return error_redirect(request, "/experiments", _("Experiment not found."))
@@ -676,8 +665,7 @@ async def edit_experiment(
         goal = await db.execute_fetchall("SELECT 1 FROM goals WHERE id = ?", (goal_id,))
         if not goal:
             return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Linked goal was not found."))
-    # The page saves its metrics with the basics. All are checked before
-    # anything is written, so one bad row leaves the whole page unsaved.
+    # Why: one bad metric row must leave the whole page unsaved, so all are checked before any write.
     metric_updates, problem = await _metric_updates_from_form(db, experiment_id, await request.form())
     if problem:
         return error_redirect(request, f"/experiments/{experiment_id}/edit", problem)
@@ -688,8 +676,7 @@ async def edit_experiment(
     for metric_id, metric in metric_updates:
         await _write_metric(db, experiment_id, metric_id, metric)
 
-    # Resync weeks: drop rows beyond the new horizon, add missing ones.
-    # New weeks inherit the last surviving week's targets (a sane template).
+    # Why: new weeks inherit the last surviving week's targets as a sane template.
     await db.execute(
         "DELETE FROM experiment_weeks WHERE experiment_id = ? AND week_number > ?", (experiment_id, num_weeks)
     )
@@ -724,7 +711,7 @@ async def add_metric(
     if metric is None:
         return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Metric name is required."))
     db = get_user_db_from_request(request)
-    # Unknown id: the metric INSERT below would otherwise raise an FK violation (500).
+    # Why: an unknown id would make the metric INSERT below raise an FK violation (500).
     rows = await db.execute_fetchall("SELECT id FROM experiments WHERE id = ?", (experiment_id,))
     if not rows:
         return error_redirect(request, "/experiments", _("Experiment not found."))
@@ -780,7 +767,7 @@ async def update_metric(
     )
     if not rows:
         return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Metric not found."))
-    # kind is immutable — changing it would silently reinterpret logged values.
+    # Why: kind is immutable, since changing it would silently reinterpret logged values.
     metric = _normalize_metric(name, color, rows[0]["kind"], target_value, target_period, source_match)
     if metric is None:
         return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Metric name is required."))
@@ -854,7 +841,7 @@ async def delete_metric(request: Request, experiment_id: int, metric_id: int):
     experiment_rows = await db.execute_fetchall("SELECT id FROM experiments WHERE id = ?", (experiment_id,))
     if not experiment_rows:
         return error_redirect(request, f"/experiments/{experiment_id}/edit", _("Experiment not found."))
-    # Entries cascade via FK (activity_type_id ... ON DELETE CASCADE).
+    # Why: entries go with the metric through ON DELETE CASCADE on activity_type_id.
     cursor = await db.execute(
         "DELETE FROM experiment_activity_types WHERE id = ? AND experiment_id = ?", (metric_id, experiment_id)
     )
@@ -912,7 +899,7 @@ async def add_entry(
     notes = truncate(notes, 500)
 
     if kind == "boolean":
-        # One row per metric per day — the latest answer wins.
+        # Why: one row per metric per day, and the latest answer wins.
         await db.execute(
             "DELETE FROM experiment_entries WHERE experiment_id = ? AND activity_type_id = ? AND date = ?",
             (experiment_id, metric_id, date),
@@ -1086,7 +1073,7 @@ async def complete_experiment(
     new_status: str = Form("completed"),
 ):
     db = get_user_db_from_request(request)
-    # 'active' allows undoing a mistaken Complete/Abandon click (reopen).
+    # Why: 'active' lets a mistaken Complete or Abandon click be undone.
     messages = {
         "completed": _("Experiment marked as completed."),
         "abandoned": _("Experiment marked as abandoned."),

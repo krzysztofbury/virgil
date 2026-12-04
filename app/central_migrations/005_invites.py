@@ -17,9 +17,7 @@ _COLUMNS = [
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # Only the SHA-256 of the link's secret is stored. Deleting the admin who
-    # issued an invite deletes it too: an outstanding link should not outlive
-    # the account that vouched for it.
+    # Why: only the secret's SHA-256 is stored, and an outstanding link must not outlive the admin account that vouched for it.
     await db.execute(
         """CREATE TABLE invites (
             id TEXT PRIMARY KEY,

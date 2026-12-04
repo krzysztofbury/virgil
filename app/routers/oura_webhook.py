@@ -30,8 +30,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Oura event payloads carry event_type (create/update/delete) and data_type
-# (which collection changed). We sync on the data types we store.
+# Why: Oura names the changed collection in data_type, and only the types we store need a sync.
 SUPPORTED_DATA_TYPES = frozenset(OURA_SUBSCRIPTION_DATA_TYPES)
 
 _WEBHOOK_ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -100,7 +99,7 @@ async def oura_webhook_event(request: Request, webhook_id: str):
         if not integration or not integration["webhook_secret"]:
             return Response("Webhook not configured", status_code=404)
 
-        body = await request.body()  # raw bytes — the signature covers these
+        body = await request.body()  # Why: the signature covers these raw bytes
 
         signature = request.headers.get("x-oura-signature", "")
         timestamp = request.headers.get("x-oura-timestamp", "")
@@ -114,8 +113,7 @@ async def oura_webhook_event(request: Request, webhook_id: str):
         if abs(int(time.time()) - delivered_at) > WEBHOOK_TIMESTAMP_SKEW_SECONDS:
             return Response("Stale timestamp", status_code=403)
 
-        # Per Oura docs: HMAC-SHA256 keyed with the OAuth CLIENT SECRET over
-        # timestamp + body, uppercase hex digest.
+        # Why: Oura signs timestamp + body with HMAC-SHA256 keyed by the OAuth client secret, as uppercase hex.
         client_secret = decrypt(integration["client_secret_enc"]) if integration["client_secret_enc"] else ""
         if not client_secret:
             return Response("Webhook not configured", status_code=404)
@@ -124,7 +122,7 @@ async def oura_webhook_event(request: Request, webhook_id: str):
             logger.warning("Invalid Oura webhook signature")
             return Response("Invalid signature", status_code=403)
 
-        # Starlette caches the body, so request.json() reuses the bytes above.
+        # Why: Starlette caches the body, so request.json() reuses the signed bytes.
         try:
             data = await request.json()
         except Exception:

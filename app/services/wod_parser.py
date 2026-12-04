@@ -24,22 +24,10 @@ logger = logging.getLogger(__name__)
 
 MAX_WOD_CHARS = 4000
 
-# The vocabulary is concatenated whole into the system prompt (see
-# parse_wod below) — with no LIMIT and no count check, it grows unbounded:
-# POST /api/library is agent-callable (an agent looping on add_exercise is
-# exactly what an MCP-writable dictionary invites), and every extra row is
-# paid for on every subsequent parse until the prompt breaks the model's
-# context window and the feature degrades to permanent parse_error. The
-# user has 73 non-archived exercise_library rows today (77 before migration
-# 019 merged the 4 same-name duplicates that used to exist across
-# categories); 500 is a generous ceiling that still fails loudly well
-# before that happens.
+# Why: see docs/adr/0026-wod-parser-bounds.md
 MAX_LIBRARY_MOVEMENTS = 500
 
-# The confirm screen refuses a submission above this row count, and that refusal
-# costs the user the whole form (app.routers.training.MAX_CONFIRM_ENTRIES, which
-# a test pins to this value). So the parser truncates here instead: 200 rows the
-# user can save beat 250 rows the user can only discard.
+# Why: see docs/adr/0026-wod-parser-bounds.md
 MAX_PARSED_ENTRIES = 200
 
 _SYSTEM_PROMPT = """You extract structured training data from a short, messy \
@@ -73,11 +61,7 @@ Allowed movements:
 """
 
 
-# The words a note uses for each equipment value: the prompt's own (DB, KB) and
-# their Polish forms. A model's equipment survives only when its word is in the
-# note (#187): the smaller models fill it in from the movement ("back squat" ->
-# barbell) although the prompt says not to. "other" has no word, so it never
-# survives.
+# Why: smaller models fill in equipment from the movement name, so it survives only when its word is in the note (#187).
 EQUIPMENT_WORDS = (
     (re.compile(r"\b(?:barbells?|sztang\w*)\b", re.IGNORECASE), "barbell"),
     (re.compile(r"\b(?:dumbbells?|db|hantl\w*)\b", re.IGNORECASE), "dumbbell"),
@@ -89,7 +73,7 @@ EQUIPMENT_WORDS = (
     (re.compile(r"\b(?:machines?|maszyn\w*)\b", re.IGNORECASE), "machine"),
 )
 
-# A word, with an apostrophe inside it kept ("farmer's").
+# Why: an apostrophe inside a word ("farmer's") keeps it one word.
 _WORD = re.compile(r"\w+(?:['’]\w+)*")
 
 
@@ -97,7 +81,7 @@ def _words(text: str) -> list[tuple[str, int, int]]:
     return [(m.group().lower().replace("'", "").replace("’", ""), m.start(), m.end()) for m in _WORD.finditer(text)]
 
 
-# English endings and the Polish ones a gym word takes ("pull-upy", "OHS-ów").
+# Why: English endings and the Polish ones a gym word takes ("pull-upy", "OHS-ów").
 _SHORT_ENDINGS = ("", "s", "es", "ing", "ed", "y", "i", "a", "e", "u", "ów", "om", "em", "ach", "ami")
 
 
@@ -154,7 +138,7 @@ def _longest_written(spans_by_name: dict[str, list[tuple[int, int]]]) -> dict[st
     return {name: spans for name, spans in kept.items() if spans}
 
 
-# A note lists its parts on lines or between commas and semicolons.
+# Why: a note lists its parts on lines or between commas and semicolons.
 _PART = re.compile(r"[^,;\n]+")
 
 
@@ -192,8 +176,7 @@ class ParsedEntry:
 class ParsedWod:
     entries: list[ParsedEntry] = field(default_factory=list)
     unmatched: list[str] = field(default_factory=list)
-    # Rows cut to stay inside MAX_PARSED_ENTRIES. The confirm screen states the
-    # number: a silent truncation reads as "this is everything you did".
+    # Why: see docs/adr/0026-wod-parser-bounds.md
     dropped: int = 0
 
 
@@ -300,32 +283,7 @@ async def parse_wod(db, text: str) -> ParsedWod:
     system_prompt = _SYSTEM_PROMPT + "\n".join(
         f"- {m['name']}" + (f" (also written: {', '.join(m['aliases'])})" if m["aliases"] else "") for m in movements
     )
-    # Bound thinking and budget generously - this call is the token-hungriest in
-    # the app and it was the only structured one still asking for neither.
-    #
-    # The reported failure: a note reading "amrap 20 minutes, 7 series, 5x pull
-    # up, 10x push ups, 15 squats" plus a warm-up and 6 snatch singles. The
-    # one-entry-per-round rule above makes that ~28 entries, roughly 1200 output
-    # tokens of JSON - an order of magnitude more than any other caller here
-    # produces. Against gemini/gemini-3-pro-preview the response came back cut
-    # off after 837 characters, mid-object, and 25 correctly-parsed movements
-    # were thrown away with it.
-    #
-    # call_llm always sends an effort now - the user's Settings choice, default
-    # medium - so litellm never omits thinkingConfig and Gemini 3 never falls
-    # back to its own default level (high on Pro), which is what consumed nearly
-    # the whole 4096 allowance. The old hardcoded "disable" is gone because
-    # OpenAI rejects that value with a 400.
-    #
-    # The effort is a request for a level, never a guarantee of none: Gemini 3
-    # Pro cannot turn thinking off, and litellm clamps the cheapest values to
-    # thinkingLevel 'low'. That is exactly why the cap below has to be generous
-    # rather than merely sufficient, and why raising the setting is safe here.
-    #
-    # MAX_WOD_CHARS (4000) bounds the input, so the output cannot grow without
-    # bound either; 16384 clears the worst realistic note with thinking headroom
-    # to spare. A cap costs nothing when unused - only generated tokens are
-    # billed - whereas one set too low costs the user their whole session.
+    # Why: see docs/adr/0027-wod-parse-token-cap.md
     raw = await call_llm(db, system_prompt, text, json_mode=True, max_tokens=16384)
     payload = parse_andy_response(raw)
 
@@ -334,10 +292,7 @@ async def parse_wod(db, text: str) -> ParsedWod:
     entries: list[ParsedEntry] = []
     unmatched: list[str] = [str(u) for u in raw_unmatched] if isinstance(raw_unmatched, list) else []
 
-    # Where the note writes each movement, by its name or any alias. An entry
-    # for a movement the note never writes is refused (#187): the smaller models
-    # map an unlisted name ("bieg", "pul ups") onto a listed movement, which
-    # would hide exactly the gap `unmatched` exists to show.
+    # Why: smaller models map an unlisted name onto a listed movement, hiding the gap `unmatched` shows, so unwritten ones are refused (#187).
     note_parts = [[(w, s + p.start(), e + p.start()) for w, s, e in _words(p.group())] for p in _PART.finditer(text)]
     written = _longest_written(
         {
@@ -354,21 +309,18 @@ async def parse_wod(db, text: str) -> ParsedWod:
     returned = {
         by_lower.get(str(item.get("movement") or "").strip().lower()) for item in items if isinstance(item, dict)
     }
-    # An equipment word inside a returned movement as written ("KB swings",
-    # "wall balls") belongs to that movement; the note's other ones are free.
+    # Why: an equipment word inside a returned movement as written ("KB swings") belongs to it; the note's other ones are free.
     claimed = [span for name in returned if name in written for span in written[name]]
     free_equipment = {
         value for at, value in _equipment_in(text) if not any(start <= at < end for start, end in claimed)
     }
-    # A refused entry is reported by what the note wrote for it, in order, while
-    # an unclaimed part of the note is left; after that, by the movement's name.
+    # Why: a refused entry is reported by what the note wrote for it while an unclaimed part is left, then by its name.
     unwritten = _unwritten_parts(text, [span for spans in written.values() for span in spans], unmatched)
 
     refused: set[str] = set()
     for item in items:
         if not isinstance(item, dict):
-            # Nothing identifiable to surface — no movement name to put in
-            # `unmatched`. Logged so it is at least visible in the container logs.
+            # Why: nothing identifiable to surface in `unmatched`, so the container log is where it shows.
             logger.warning("WOD parser skipped a non-object entry: %r", item)
             continue
         name = str(item.get("movement") or "").strip()
@@ -386,10 +338,7 @@ async def parse_wod(db, text: str) -> ParsedWod:
                     unmatched.append(label)
             continue
         try:
-            # Sets are 1-indexed. A missing value means a single set; a parsed
-            # value below 1 is nonsense from the model — clamp it, but say so,
-            # because silently collapsing set 0 and set 1 corrupts the workout
-            # rather than crashing, which is the failure that hides longest.
+            # Why: a set below 1 is model nonsense; silently merging set 0 into set 1 corrupts the workout, the failure that hides longest.
             parsed_set = _coerce(item.get("set_number"), int)
             if parsed_set is None:
                 parsed_set = 1
@@ -406,27 +355,14 @@ async def parse_wod(db, text: str) -> ParsedWod:
                 equipment=_entry_equipment(item.get("equipment"), written[canonical], text, free_equipment),
             )
         except TypeError, ValueError:
-            # One malformed row must not lose the rest of the workout — but it
-            # must not vanish either. `continue` alone put the movement in
-            # neither `entries` nor `unmatched`, so the confirm screen showed no
-            # trace of it: the user reviewed two of three movements, confirmed,
-            # and the third had never existed.
-            #
-            # This needs no failure injection to hit. The system prompt above
-            # invites exactly the shapes that break _coerce — "Rep schemes such
-            # as 21-15-9" lands as `"reps": "21-15-9"`, and a weight comes back
-            # as "43kg" often enough. Surfacing the movement as unmatched costs
-            # its numbers but keeps the row on screen, where the user can map it.
+            # Why: a malformed row ("21-15-9" reps, "43kg") must not vanish from the confirm screen, so it shows as unmatched.
             logger.warning("WOD parser could not coerce entry for %r: %r", canonical, item)
             if canonical not in unmatched:
                 unmatched.append(canonical)
             continue
         entries.append(entry)
 
-    # Both lists occupy confirm rows, so both are bounded. unmatched is cut
-    # first: an unmatched name carries no numbers, so it is the cheaper row to
-    # lose. Bounding entries alone left the total unbounded, which is the same
-    # unsavable form with a different cause.
+    # Why: see docs/adr/0026-wod-parser-bounds.md
     dropped = 0
     if len(unmatched) > MAX_PARSED_ENTRIES:
         dropped += len(unmatched) - MAX_PARSED_ENTRIES

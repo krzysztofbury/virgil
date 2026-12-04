@@ -111,21 +111,6 @@ def test_enqueueing_starts_the_work_now_instead_of_at_the_next_tick(auth_client,
     assert stored == ("row 2k",)
 
 
-@pytest.mark.to_delete(issue=263)
-def test_a_wake_is_bounded_and_never_runs_without_a_loop(monkeypatch):
-    from app.services import job_worker
-
-    monkeypatch.setattr("app.config.WORKER_WAKE", True)
-    # No running loop: the caller is not in a request, so there is nothing to
-    # attach a task to and the tick must remain the only path.
-    assert job_worker.wake_worker("user", "user.db") is False
-
-    monkeypatch.setattr("app.config.WORKER_WAKE", False)
-    assert job_worker.wake_worker("user", "user.db") is False
-    assert job_worker.WAKE_TASKS_MAX >= 1
-    assert job_worker.WAKE_JOBS_MAX >= 1
-
-
 def _answer(raw: str):
     async def fake_call_llm(db, system_prompt, user_prompt, **kwargs):
         return raw

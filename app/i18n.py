@@ -74,8 +74,7 @@ def _(message: str) -> str:
 
 
 def ngettext(singular: str, plural: str, n: int) -> str:
-    # A count can reach a template as text ("2" from a form or a joined row);
-    # the Polish plural rule needs a number where English never looked.
+    # Why: a count can arrive as text ("2" from a form or a joined row), and the Polish plural rule needs a number.
     try:
         n = int(float(n))
     except TypeError, ValueError:
@@ -172,7 +171,7 @@ class LocalizedError(ValueError):
 
     def __init__(self, message: str, **params) -> None:
         self.template, self.params = message, params
-        # Without params the message is final text, braces and all.
+        # Why: without params the message is final text, braces and all.
         super().__init__(message.format(**params) if params else message)
 
     def localized(self) -> str:
@@ -180,7 +179,7 @@ class LocalizedError(ValueError):
             return str(self)
         if not self.params:
             return _(self.template)
-        # Only field names are translated; a user's own text is shown as given.
+        # Why: only field names are translated; a user's own text is shown as given.
         params = {
             key: _(self.labels[value]) if isinstance(value, str) and value in self.labels else value
             for key, value in self.params.items()

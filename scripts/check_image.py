@@ -133,8 +133,7 @@ def check(image: str) -> None:
         subprocess.run(["docker", "logs", name], check=False, timeout=10)
         raise
     finally:
-        # Cleanup only the uniquely named resources owned by this invocation.
-        # The operator normally removes itself, but may outlive an interrupted CLI.
+        # Why: the operator normally removes itself but may outlive an interrupted CLI; only this run's named resources go.
         subprocess.run(
             ["docker", "rm", "--force", name + "-operator"],
             check=False,

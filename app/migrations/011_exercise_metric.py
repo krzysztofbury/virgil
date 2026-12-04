@@ -10,7 +10,7 @@ past mis-entries drop out once their exercise is flagged 'time').
 
 import aiosqlite
 
-# holds/carries whose rep spec may not end in 's'
+# Why: holds and carries, whose rep spec may not end in 's'.
 _TIME_NAME_PATTERNS = ("%plank%", "%hold%", "%hang%", "%carry%", "%farmer%")
 
 

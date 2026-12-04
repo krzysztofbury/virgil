@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 README_DIR = ROOT / "docs" / "screenshots"
-# The README gallery, in order. EXTRA pages can be named to check a change.
+# Why: the README gallery order; EXTRA pages can be named to check a change.
 PAGES = {
     "dashboard": "/",
     "daily": "/daily",
@@ -87,7 +87,7 @@ def _shoot(base: str, browser_path: str | None, shots: dict[str, str], out: Path
             for name, path in shots.items():
                 page.goto(base + path)
                 page.wait_for_load_state("networkidle")
-                page.wait_for_timeout(1200)  # charts animate in
+                page.wait_for_timeout(1200)  # Why: charts animate in
                 if "/login" in page.url:
                     raise SystemExit(f"{name}: not signed in")
                 page.screenshot(path=str(out / f"{name}.png"), full_page=True)

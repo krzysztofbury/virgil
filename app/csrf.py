@@ -13,20 +13,15 @@ from app.i18n import _
 logger = logging.getLogger(__name__)
 
 CSRF_COOKIE = "csrf_token"
-# ASGI normalizes all header names to lowercase, so this matches "X-CSRF-Token" sent by HTMX
+# Why: ASGI lowercases header names, so this matches the "X-CSRF-Token" HTMX sends.
 CSRF_HEADER = "x-csrf-token"
 CSRF_FIELD = "_csrf_token"
 SAFE_METHODS = frozenset({b"GET", b"HEAD", b"OPTIONS", b"TRACE"})
-# X-API-Key routes (app.api_paths) authenticate via a header, never cookies, so
-# CSRF does not apply: browsers cannot attach custom headers cross-site without a
-# CORS preflight. Per-user webhook callbacks (/api/oura/webhook/{id}) authenticate
-# via HMAC.
+# Why: API-key routes (app.api_paths) use a header browsers cannot send cross-site without a CORS preflight; webhooks use HMAC.
 CSRF_EXEMPT_PREFIXES = ("/api/oura/webhook/",)
-# Hard caps on buffered form body size to prevent memory exhaustion.
-# Multipart gets a higher cap: onboarding accepts medical PDFs up to 20 MB
-# (app/services/medical_import.py MEDICAL_UPLOAD_MAX_BYTES) plus multipart framing overhead.
+# Why: buffered bodies are capped against memory exhaustion; multipart fits a 20 MB medical PDF (MEDICAL_UPLOAD_MAX_BYTES) and framing.
 MAX_URLENCODED_BODY_BYTES = 10 * 1024 * 1024
-MAX_MULTIPART_BODY_BYTES = 21 * 1024 * 1024  # 20 MB payload + framing
+MAX_MULTIPART_BODY_BYTES = 21 * 1024 * 1024
 
 
 async def _extract_multipart_token(scope: Scope, receive: Receive) -> str:
@@ -41,12 +36,11 @@ async def _extract_multipart_token(scope: Scope, receive: Receive) -> str:
         value = form.get(CSRF_FIELD, "")
         return value if isinstance(value, str) else ""
     except Exception:
-        # Malformed multipart — treat as missing token; the 403 below applies.
+        # Why: a malformed multipart counts as a missing token, so the 403 below applies.
         logger.warning("Could not parse multipart body for CSRF token", exc_info=True)
         return ""
     finally:
-        # Large parts spool to temp files — close them instead of leaning on
-        # refcounting (Request.close() closes every parsed UploadFile).
+        # Why: large parts spool to temp files, so close them instead of leaning on refcounting.
         await request.close()
 
 
@@ -84,7 +78,7 @@ class CSRFMiddleware:
         if method not in SAFE_METHODS:
             cookie_token = request.cookies.get(CSRF_COOKIE, "")
             if not cookie_token:
-                # Nothing could match, so refuse before buffering up to 21 MB of body.
+                # Why: nothing could match, so refuse before buffering up to 21 MB of body.
                 response = Response(_("CSRF validation failed. Reload the page and try again."), status_code=403)
                 await response(scope, receive, send)
                 return
@@ -133,7 +127,7 @@ class CSRFMiddleware:
                         return replay_receive
 
                     if is_multipart:
-                        # Consumes one replay; hand a fresh one to the app below.
+                        # Why: this consumes one replay, so the app below gets a fresh one.
                         submitted = await _extract_multipart_token(scope, make_replay())
                     else:
                         parsed = parse_qs(body.decode(), keep_blank_values=True)
@@ -141,8 +135,7 @@ class CSRFMiddleware:
 
                     receive = make_replay()
 
-            # compare_digest on str raises TypeError for non-ASCII input, and
-            # `submitted` is attacker-controlled — always compare bytes.
+            # Why: compare_digest on str raises TypeError for non-ASCII input, and `submitted` is attacker-controlled.
             token_ok = bool(cookie_token and submitted) and secrets.compare_digest(
                 submitted.encode("utf-8"), cookie_token.encode("utf-8")
             )

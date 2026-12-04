@@ -9,7 +9,7 @@ import aiosqlite
 import pytest
 
 import app.services.backup as backup_module
-from app.services.backup import _prune_backups, db_main_path, run_backup
+from app.services.backup import _prune_backups, run_backup
 
 
 def test_corrupt_recent_central_backup_is_replaced(tmp_path, monkeypatch):
@@ -54,23 +54,6 @@ def _make_source_db(path: Path) -> None:
     conn.executemany("INSERT INTO things(name) VALUES (?)", [("a",), ("b",), ("c",)])
     conn.commit()
     conn.close()
-
-
-@pytest.mark.to_delete(issue=263)
-def test_db_main_path_resolves_file(tmp_path):
-    src = tmp_path / "user-abc.db"
-    _make_source_db(src)
-
-    async def run():
-        db = await aiosqlite.connect(src)
-        db.row_factory = aiosqlite.Row
-        try:
-            return await db_main_path(db)
-        finally:
-            await db.close()
-
-    resolved = asyncio.run(run())
-    assert Path(resolved).resolve() == src.resolve()
 
 
 def test_run_backup_copies_user_db(tmp_path, monkeypatch):

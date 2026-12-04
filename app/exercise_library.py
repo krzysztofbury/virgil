@@ -376,12 +376,7 @@ EXERCISE_LIBRARY: list[dict] = [
     },
 ]
 
-# ── CrossFit movements (WOD parser vocabulary) ───────────────────────
-# Deliberately NOT part of EXERCISE_LIBRARY: migration 009 seeds that list
-# before the `metric` column exists, and migration 011 would then derive
-# metric='reps' for every row below — silently mis-typing the Cardio/time
-# movements on fresh databases. Migration 016 owns seeding these, with the
-# metric written explicitly.
+# Why: see docs/adr/0020-crossfit-movements-seeded-by-migration-016.md
 CROSSFIT_MOVEMENTS: list[dict] = [
     *[
         {
@@ -394,13 +389,7 @@ CROSSFIT_MOVEMENTS: list[dict] = [
             "notes": "",
         }
         for n in (
-            # Air Squat is the bodyweight squat every benchmark WOD is built on
-            # (Cindy is pull-up / push-up / air squat; so is Murph). Seeding only
-            # the loaded variants left a note reading "15 squats" with no
-            # canonical match at all, so a third of the workout came back as
-            # `unmatched` - the closed vocabulary refusing, correctly, to guess
-            # between Back, Front and Overhead Squat. Migration 021 backfills it
-            # for databases seeded before this line existed.
+            # Why: benchmark WODs (Cindy, Murph) are built on Air Squat; without it "15 squats" had no match. Migration 021 backfills it.
             "Air Squat",
             "Back Squat",
             "Front Squat",

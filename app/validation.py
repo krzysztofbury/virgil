@@ -25,22 +25,19 @@ def _blank_to_none_decimal(v):
     return v
 
 
-# Use as `x: OptionalFormInt = None` — blank input becomes None instead of 422.
-# Form() must live INSIDE Annotated: with `= Form(None)` FastAPI ignores the validators
-# (verified empirically against this FastAPI version).
+# Why: Form() lives inside Annotated, since with `= Form(None)` FastAPI ignores the validators (checked on this version).
 OptionalFormInt = Annotated[int | None, BeforeValidator(_blank_to_none), Form()]
 OptionalFormFloat = Annotated[float | None, BeforeValidator(_blank_to_none_decimal), Form()]
 
 
-# --- Experiment metrics ---------------------------------------------------
-# Shared by the experiments router (forms) and the REST API (MCP writes).
+# Why: the experiments forms and the REST API (MCP writes) share these.
 
 METRIC_KINDS = ("duration", "count", "boolean", "scale")
 TARGET_PERIODS = ("day", "week", "total")
 
 METRIC_VALUE_BOUNDS = {
-    "duration": (1, 1440),  # minutes; a day has 1440
-    "count": (1, 1000),  # events per single log
+    "duration": (1, 1440),  # Why: minutes, and a day has 1440
+    "count": (1, 1000),  # Why: events in one log, not per day
     "boolean": (0, 1),
     "scale": (0, 10),
 }
@@ -108,7 +105,7 @@ def truncate(s: str, max_len: int = 5000) -> str:
     return s[:max_len]
 
 
-EMAIL_MAX_LENGTH = 254  # RFC 5321's limit on a forward path
+EMAIL_MAX_LENGTH = 254  # Why: RFC 5321's limit on a forward path
 
 
 def valid_email(value: str) -> bool:

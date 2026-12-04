@@ -15,7 +15,7 @@ from app.validation import OptionalFormFloat, past_or_today, truncate, valid_dat
 router = APIRouter()
 
 
-# More than any lab reports, and short of float noise (5.0400000001).
+# Why: more places than any lab reports, yet short of float noise (5.0400000001).
 DECIMALS_MAX = 3
 
 
@@ -158,7 +158,7 @@ async def bloodwork_page(request: Request, category: str = "all"):
             chart_marker = dict(m_row[0])
             chart_ref_low = chart_marker.get("ref_low")
             chart_ref_high = chart_marker.get("ref_high")
-            # Its own query: the marker can sit outside the category tab shown.
+            # Why: the charted marker can sit outside the category tab shown.
             chart_results = [
                 dict(r)
                 for r in await db.execute_fetchall(
@@ -180,9 +180,7 @@ async def bloodwork_page(request: Request, category: str = "all"):
             "test_dates": test_dates,
             "results": results,
             "chart_marker": chart_marker,
-            # Newest first, for correcting or deleting one result at a time. A flag
-            # that matches the range is offered as "from the range", so a corrected
-            # value does not keep a flag its old value earned.
+            # Why: newest first for one-at-a-time edits; a range-matching flag is auto, so a corrected value drops it.
             "chart_results": [
                 {
                     **r,
@@ -230,17 +228,12 @@ async def save_result(
     value_text = truncate(value_text, 200)
     db = get_user_db_from_request(request)
 
-    # Validate the marker exists — a stale/forged id otherwise surfaces as a
-    # foreign-key 500 instead of a controlled redirect.
+    # Why: a stale or forged marker id would otherwise surface as a foreign-key 500, not a redirect.
     marker_rows = await db.execute_fetchall("SELECT ref_low, ref_high FROM blood_markers WHERE id = ?", (marker_id,))
     if not marker_rows:
         return error_redirect(request, "/bloodwork", _("Blood marker was not found."))
 
-    # No explicit flag → derive it from the stored reference range, so the
-    # lab-reported value can still override (labs use their own ranges). Here an
-    # empty flag means "derive it"; the edit form says "auto" for the same thing,
-    # because there an empty flag is a lab saying "normal". A text result
-    # ("negative") is not flagged from the number stored beside it.
+    # Why: labs use their own ranges, so only a missing flag is derived, and never for a text result ("negative").
     if not flag and not value_text:
         marker = dict(marker_rows[0])
         flag = compute_flag(value, marker["ref_low"], marker["ref_high"])

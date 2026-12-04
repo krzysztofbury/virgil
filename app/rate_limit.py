@@ -14,8 +14,7 @@ GENERAL_LIMIT = 120
 GENERAL_WINDOW_SECONDS = 60
 AUTH_LIMIT = 10
 AUTH_WINDOW_SECONDS = 60
-# The settings forms that check a password share the sign-in limit, so a stolen
-# session cannot guess the password fast through any of them.
+# Why: the settings forms that check a password share the sign-in limit, so a stolen session cannot guess fast through them.
 AUTH_PATHS = frozenset(
     {
         "/login",
@@ -34,7 +33,7 @@ AUTH_PATHS = frozenset(
     }
 )
 
-# LLM-backed endpoints cost money per call — a far tighter bucket than GENERAL.
+# Why: LLM-backed endpoints cost money per call.
 LLM_LIMIT = 10
 LLM_WINDOW_SECONDS = 60
 LLM_PATHS = frozenset({"/training/wod"})
@@ -49,7 +48,7 @@ def _clean_bucket(bucket: list[float], window: int, now: float) -> list[float]:
     return [t for t in bucket if t > cutoff]
 
 
-# One warning per process: the header arrives on every request through the tunnel.
+# Why: one warning per process, since the header arrives on every request through the tunnel.
 _warned_untrusted_forwarding = False
 
 
@@ -58,7 +57,7 @@ def _is_trusted_proxy(peer_ip: str) -> bool:
         address = ipaddress.ip_address(peer_ip)
     except ValueError:
         return False
-    # A dual-stack socket reports an IPv4 peer as ::ffff:a.b.c.d.
+    # Why: a dual-stack socket reports an IPv4 peer as ::ffff:a.b.c.d.
     address = getattr(address, "ipv4_mapped", None) or address
     return any(address in network for network in TRUSTED_PROXY_IPS)
 
@@ -105,8 +104,7 @@ class RateLimitMiddleware:
             return
 
         path = scope.get("path", "")
-        # Files from disk cost nothing to serve, and a cold cache fetches a
-        # dozen per page: counting them spent a fast reader's whole budget.
+        # Why: static files cost nothing, and a cold cache fetches a dozen per page: counting them spent a fast reader's budget.
         if path.startswith("/static/"):
             await self.app(scope, receive, send)
             return
@@ -115,8 +113,7 @@ class RateLimitMiddleware:
         ip = client_ip(request)
         now = time.monotonic()
 
-        # Opening a sign-in page checks nothing; one email-first sign-in opens
-        # three of them, so only the form posts spend the sign-in budget.
+        # Why: opening a sign-in page checks nothing and one email-first sign-in opens three, so only form posts spend the budget.
         if path in AUTH_PATHS and scope.get("method") not in ("GET", "HEAD"):
             limit, window, key = AUTH_LIMIT, AUTH_WINDOW_SECONDS, f"{ip}:auth"
         elif path in LLM_PATHS:
@@ -126,14 +123,13 @@ class RateLimitMiddleware:
 
         bucket = _clean_bucket(_buckets.get(key, []), window, now)
 
-        # Evict empty buckets to prevent unbounded memory growth
+        # Why: empty buckets would grow memory without bound.
         if not bucket:
             _buckets.pop(key, None)
         else:
             _buckets[key] = bucket
 
-        # Safety cap: evict oldest 25% of buckets when capacity exceeded.
-        # Preserves rate-limit state for active abusers instead of nuking everything.
+        # Why: evicting the oldest quarter keeps the state of active abusers instead of clearing every bucket.
         if len(_buckets) > MAX_BUCKETS:
             evict_count = MAX_BUCKETS // 4
             keys_to_evict = sorted(

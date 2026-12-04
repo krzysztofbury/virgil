@@ -78,7 +78,7 @@ async def main():
         email = user["username"]
         role = "admin" if email.lower() in ADMIN_EMAILS else "user"
 
-        # 4. Put the user database in place before publishing its registry row.
+        # Why: the user database is in place before its registry row is published, so the row never names a missing file.
         os.makedirs(USERS_DB_DIR, exist_ok=True)
         new_path = os.path.join(USERS_DB_DIR, db_filename)
         moved = _move_database_bundle(old_db_path, new_path)
