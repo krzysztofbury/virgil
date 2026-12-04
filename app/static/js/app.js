@@ -1,4 +1,3 @@
-// Initialize Lucide icons
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -8,7 +7,6 @@ document.addEventListener('DOMContentLoaded', function() {
     updateThemeIcon();
 });
 
-// Month and weekday names for the date picker, in the page's language.
 function datePickerLocale() {
     var days = [gettext('Sun'), gettext('Mon'), gettext('Tue'), gettext('Wed'), gettext('Thu'), gettext('Fri'), gettext('Sat')];
     var longDays = [gettext('Sunday'), gettext('Monday'), gettext('Tuesday'), gettext('Wednesday'),
@@ -25,7 +23,6 @@ function datePickerLocale() {
     };
 }
 
-// Flatpickr datepicker for all date inputs
 function initDatePickers(root) {
     if (typeof window.flatpickr !== 'function') return;
     var container = root || document;
@@ -48,7 +45,6 @@ function initDatePickers(root) {
     });
 }
 
-// Re-initialize Lucide + datepickers after HTMX swaps
 document.addEventListener('htmx:afterSwap', function(e) {
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -58,7 +54,6 @@ document.addEventListener('htmx:afterSwap', function(e) {
     scanNotifications();
 });
 
-// Shared calendar summaries plus optional click-through dialogs.
 function initCalendarInteractions(root) {
     var container = root || document;
     var tooltip = document.getElementById('calendar-tooltip');
@@ -115,8 +110,7 @@ function initCalendarInteractions(root) {
         dialog.addEventListener('click', function(e) {
             if (e.target === dialog) dialog.close();
         });
-        // Back to the day that opened it, or a keyboard user starts over at the top.
-        // A dialog the server rendered open came from that day's calendar link.
+        // Why: focus returns to the opener (for a dialog the server rendered open, its day's calendar link), or a keyboard user starts over at the top.
         dialog.addEventListener('close', function() {
             var opener = dialog.openedBy ||
                 document.querySelector('[data-calendar-dialog="' + dialog.id + '"]');
@@ -138,7 +132,6 @@ function initCalendarInteractions(root) {
     }
 }
 
-// One accessible mutation-feedback surface for native forms and HTMX.
 var DRAFT_PREFIX = 'virgil-draft:';
 var DRAFT_INDEX_KEY = 'virgil-draft-index';
 var DRAFT_CLEAR_PENDING_PREFIX = 'virgil-draft-clear-pending:';
@@ -150,8 +143,7 @@ var HTMX_TIMEOUT_MS = 30000;
 
 if (window.htmx) window.htmx.config.timeout = HTMX_TIMEOUT_MS;
 
-// A confirmation has said everything it has to say after a few seconds; an
-// error and an unfinished job have not, so only success self-dismisses.
+// Why: only success self-dismisses; an error or an unfinished job still has something to say.
 var TOAST_DISMISS_MS = 4000;
 var JOB_TOAST_DISMISS_MS = 6000;
 var TOAST_LEAVE_MS = 220;
@@ -180,8 +172,7 @@ function clearNamedJob(node) {
     return true;
 }
 
-// Hover and focus hold the timer open on a job card, so it cannot vanish out from
-// under a pointer or a keyboard user reading it. A confirmation takes no pointer.
+// Why: hover and focus pause the timer, so a job card cannot vanish under its reader; a confirmation takes no pointer.
 function armAutoDismiss(node, delay) {
     if (!node || node.dataset.autodismissArmed === 'true') return;
     node.dataset.autodismissArmed = 'true';
@@ -202,8 +193,7 @@ function armAutoDismiss(node, delay) {
     start();
 }
 
-// A poll replaces the tray's contents every few seconds, so without this the same
-// card would replay its entrance each time. Only a card not seen before enters.
+// Why: a poll replaces the tray every few seconds, and only a card not seen before should replay its entrance.
 function watchJobEntrances() {
     var tray = document.getElementById('job-notifications');
     if (!tray) return;
@@ -218,7 +208,7 @@ function watchJobEntrances() {
     };
     mark();
     new MutationObserver(mark).observe(tray, { childList: true });
-    // htmx carries a same-id element's classes onto its replacement until it settles.
+    // Why: htmx carries a same-id element's classes onto its replacement until it settles.
     tray.addEventListener('htmx:beforeSwap', function () {
         tray.querySelectorAll('.is-entering').forEach(function (card) { card.classList.remove('is-entering'); });
     });
@@ -228,8 +218,7 @@ function scanNotifications() {
     document.querySelectorAll('#mutation-feedback [data-feedback-autodismiss]').forEach(function(node) {
         armAutoDismiss(node, TOAST_DISMISS_MS);
     });
-    // Polling replaces the body div, not the article, so a job re-arms only
-    // once it actually reaches a terminal success.
+    // Why: polling replaces the body div, not the article, so a job re-arms only once it reaches a terminal success.
     document.querySelectorAll('#job-notifications [data-job-status="succeeded"]:not([data-job-notice])').forEach(function(node) {
         clearNamedJob(node);
         if (node.dataset.jobKind === 'andy_generation') refreshAndySuggestions(node);
@@ -415,9 +404,7 @@ function pendingControl(form, fallback) {
     return (form && form._feedbackSubmitter) || fallback || null;
 }
 
-// Disabling the focused submit button drops keyboard focus to the page, and
-// htmx can then put nothing back. Its id is kept to refocus it, or the control
-// with that id in the swapped-in markup, once the request settles.
+// Why: disabling the focused submit drops focus to the page and htmx restores none, so its id is kept to refocus after the swap.
 var pendingFocusId = null;
 
 function refocusPending() {
@@ -482,8 +469,7 @@ document.addEventListener('submit', function(event) {
     if (!form.hasAttribute('hx-post')) {
         window.setTimeout(function() { markPending(form, pendingControl(form)); }, 0);
     }
-    // The attribute, not form.action: a field named "action" (the WOD confirm
-    // buttons) shadows that property.
+    // Why: a field named "action" (the WOD confirm buttons) shadows form.action.
     if ((form.getAttribute('action') || '').endsWith('/logout')) {
         try {
             Object.keys(sessionStorage).filter(function(key) {
@@ -505,7 +491,7 @@ document.addEventListener('htmx:beforeRequest', function(event) {
 
 document.addEventListener('htmx:afterSettle', refocusPending);
 
-// The server percent-encodes the message: header values cannot carry Polish letters.
+// Why: header values cannot carry Polish letters, so the server percent-encodes the message.
 function feedbackHeader(xhr) {
     var message = xhr.getResponseHeader('X-Feedback-Message');
     if (!message) return message;
@@ -519,7 +505,7 @@ function feedbackHeader(xhr) {
 document.addEventListener('htmx:afterRequest', function(event) {
     var form = requestForm(event);
     restorePending(form);
-    // A request that swapped nothing (an error, hx-swap="none") settles nowhere.
+    // Why: a request that swapped nothing (an error, hx-swap="none") never settles.
     if (!event.detail.successful || !event.detail.target || !event.detail.target.isConnected) refocusPending();
     if (!event.detail.successful) return;
     var xhr = event.detail.xhr;
@@ -538,7 +524,7 @@ document.addEventListener('htmx:responseError', function(event) {
     restorePending(form);
     clearDraftPending(form);
     var message = feedbackHeader(xhr);
-    // A failed read lost nothing; the offline banner reports an unreachable Virgil.
+    // Why: a failed read lost nothing, and the offline banner reports an unreachable Virgil.
     if (event.detail.requestConfig.verb === 'get' && isProxyUnreachable(xhr.status)) return;
     if (message) showFeedback(message, xhr.getResponseHeader('X-Feedback-Kind') || 'error');
     else if (xhr.status === 422) showFeedback(gettext('Check the submitted values and try again.'), 'error');
@@ -554,7 +540,7 @@ document.addEventListener('htmx:sendError', function(event) {
     saveNetworkDraft(form);
     restorePending(form);
     clearDraftPending(form);
-    // A failed read lost nothing; the offline banner reports the connection.
+    // Why: a failed read lost nothing, and the offline banner reports the connection.
     if (event.detail.requestConfig && event.detail.requestConfig.verb === 'get') return;
     showFeedback(gettext('Network error. Your changes were not confirmed.'), 'error');
 });
@@ -594,7 +580,6 @@ document.addEventListener('DOMContentLoaded', function() {
     watchJobEntrances();
 });
 
-// Three-state toggle cycle: pending -> done -> skipped -> pending
 function cycleStatus(btn) {
     var input = btn.closest('.toggle-group').querySelector('input[type="hidden"]');
     var states = ['pending', 'done', 'skipped'];
@@ -611,9 +596,7 @@ function cycleStatus(btn) {
     btn.setAttribute('aria-pressed', next === 'done' ? 'true' : 'false');
     var stateLabel = btn.parentElement.querySelector('.toggle-state');
     if (stateLabel) stateLabel.textContent = {pending: gettext('Pending'), done: gettext('Done'), skipped: gettext('Skipped')}[next];
-    // Keep the stated count in step with the toggles, or it reads as stale until
-    // the page is saved. Read el.value (the live property), never the value
-    // ATTRIBUTE, which still holds whatever the server rendered.
+    // Why: read el.value, the live property; the value attribute still holds what the server rendered.
     var counter = document.getElementById('done-count');
     if (counter) {
         var done = 0;
@@ -629,9 +612,6 @@ function cycleStatus(btn) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// ═══════════════════════════════════════════
-// Theme Toggle
-// ═══════════════════════════════════════════
 function getTheme() {
     return document.documentElement.getAttribute('data-theme') || 'dark';
 }
@@ -658,10 +638,9 @@ function toggleTheme() {
 
     updateThemeIcon();
 
-    // Rebuild charts with new colors
     if (window.rebuildAllCharts) window.rebuildAllCharts();
 
-    // Fire-and-forget save to server for cross-device sync
+    // Why: the server copy carries the theme to the user's other devices.
     var csrf = document.querySelector('meta[name="csrf-token"]');
     if (csrf) {
         fetch('/api/settings/theme', {
@@ -675,12 +654,7 @@ function toggleTheme() {
     }
 }
 
-// ═══════════════════════════════════════════
-// Offline: read-only until the server answers again
-// ═══════════════════════════════════════════
-// There is no offline write queue, so while Virgil is unreachable every
-// control that writes is disabled and a banner says why. Reading stays as it
-// was. Only controls disabled here are re-enabled, never one the page disabled.
+// Why: see docs/adr/0045-offline-mode-is-read-only.md
 var OFFLINE_PROBE_MS = 10000;
 var OFFLINE_PROBE_TIMEOUT_MS = 5000;
 var WRITE_CONTROL = /^(BUTTON|INPUT|SELECT|TEXTAREA|FIELDSET)$/;
@@ -720,8 +694,7 @@ function showOfflineText(text) {
     if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [banner] });
 }
 
-// Also run while already offline: a request that was in flight when the
-// connection dropped re-enables its own button when it ends.
+// Why: also run while offline: a request in flight when the connection dropped re-enables its own button when it ends.
 function disableWriteControls() {
     writeControls().forEach(function(el) {
         if (el.disabled) return;
@@ -750,9 +723,7 @@ function setOffline(offline) {
     showFeedback(gettext('Connection is back.'), 'success');
 }
 
-// Only Virgil's own answer means it is back: a proxy in front of it answers
-// with a 5xx while Virgil is down. A redirect is a sign-in page in front of
-// Virgil (the session expired), which a reload fixes and waiting does not.
+// Why: a proxy answers 5xx while Virgil is down, and a redirect is an expired session that a reload fixes and waiting does not.
 function probeConnection() {
     if (probeRunning) return;
     probeRunning = true;
@@ -766,29 +737,25 @@ function probeConnection() {
         .then(function() { probeRunning = false; });
 }
 
-// What a proxy answers when it cannot reach Virgil: 502, 504, and Cloudflare's
-// 520 to 530 (530 is a tunnel with no connection).
+// Why: 502, 504 and Cloudflare's 520 to 530 (530 is a tunnel with no connection) are a proxy that cannot reach Virgil.
 function isProxyUnreachable(status) {
     return status === 502 || status === 504 || (status >= 520 && status <= 530);
 }
 
 window.addEventListener('offline', function() { setOffline(true); });
 window.addEventListener('online', probeConnection);
-// The browser can report online while Virgil is unreachable (a dead tunnel or
-// NAS): a request that fails on the network, or that a proxy answers for it,
-// shows that too.
+// Why: the browser can report online while Virgil is unreachable (a dead tunnel or NAS).
 document.addEventListener('htmx:sendError', function() { setOffline(true); });
 document.addEventListener('htmx:responseError', function(event) {
     if (isProxyUnreachable(event.detail.xhr.status)) setOffline(true);
 });
-// Any request Virgil answered proves it is reachable again; one that ends
-// while still offline must not leave its controls enabled.
+// Why: any answer from Virgil proves it is back; a request ending while offline must not leave its controls enabled.
 document.addEventListener('htmx:afterRequest', function(event) {
     if (!isOffline()) return;
     if (event.detail.successful) setOffline(false);
     else disableWriteControls();
 });
-// A write a disabled control did not cover never leaves the page.
+// Why: a write that no disabled control covered must still never leave the page.
 document.addEventListener('htmx:confirm', function(event) {
     if (!isOffline() || event.detail.verb === 'get') return;
     event.preventDefault();
@@ -804,9 +771,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!navigator.onLine) setOffline(true);
 });
 
-// ═══════════════════════════════════════════
-// Keyboard Shortcuts
-// ═══════════════════════════════════════════
 (function() {
     var gPressed = false;
     var gTimeout = null;
@@ -825,7 +789,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (features.freedom) navMap['f'] = '/freedom';
 
     document.addEventListener('keydown', function(e) {
-        // Skip if focused on input
         var tag = (e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
             return;
@@ -833,20 +796,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
         var key = e.key;
 
-        // Escape: close shortcut overlay
         if (key === 'Escape') {
             closeShortcutOverlay();
             return;
         }
 
-        // ? : toggle shortcut overlay
         if (key === '?') {
             e.preventDefault();
             toggleShortcutOverlay();
             return;
         }
 
-        // Arrow keys: prev/next on daily page
         if (key === 'ArrowLeft' || key === 'ArrowRight') {
             var nav = document.querySelector('.date-nav');
             if (nav) {
@@ -858,7 +818,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // "g" prefix navigation
         if (gPressed) {
             gPressed = false;
             clearTimeout(gTimeout);
@@ -878,12 +837,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 })();
 
-// The overlay is a modal dialog: it takes focus, keeps Tab inside (it holds
-// nothing focusable but itself) and gives focus back to where it was opened.
+// Why: the overlay is a modal dialog: it holds nothing focusable but itself, and focus returns to its opener.
 var shortcutOverlayOpener = null;
 
 function toggleShortcutOverlay() {
-    // No keyboard to use them with on a touch-only screen.
+    // Why: a touch-only screen has no keyboard to use the shortcuts with.
     if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
     if (document.querySelector('.shortcut-overlay')) {
         closeShortcutOverlay();
@@ -897,8 +855,7 @@ function toggleShortcutOverlay() {
         if (e.key === 'Tab') e.preventDefault();
     });
     var feat = JSON.parse(document.body.getAttribute('data-features') || '{}');
-    // Built from elements, never innerHTML: a translation is text, and markup
-    // in one must not become part of the page.
+    // Why: a translation is text, never markup, so the overlay is built from elements, not innerHTML.
     function el(tag, attrs, children) {
         var node = document.createElement(tag);
         Object.keys(attrs || {}).forEach(function(name) { node.setAttribute(name, attrs[name]); });
@@ -955,9 +912,6 @@ function closeShortcutOverlay() {
     shortcutOverlayOpener = null;
 }
 
-// ═══════════════════════════════════════════
-// Swipe Gestures
-// ═══════════════════════════════════════════
 (function() {
     var startX = 0, startY = 0, startTime = 0;
 
@@ -974,11 +928,9 @@ function closeShortcutOverlay() {
         var dy = touch.clientY - startY;
         var dt = Date.now() - startTime;
 
-        // Require: min 80px horizontal, max 300ms, horizontal > vertical
         if (Math.abs(dx) < 80 || dt > 300 || Math.abs(dx) < Math.abs(dy)) return;
 
-        // A swipe clicks the page's own previous or next link, as the arrow keys
-        // do, so no URL is ever read from page data.
+        // Why: a swipe clicks the page's own date link, as the arrow keys do, so no URL is read from page data.
         var area = e.target.closest ? e.target.closest('[data-swipe]') : null;
         var links = area ? area.querySelectorAll('.date-nav a') : [];
         var link = dx < 0 ? links[1] : links[0];
@@ -986,9 +938,7 @@ function closeShortcutOverlay() {
     }, { passive: true });
 })();
 
-// Textareas marked .autosize grow with their text. CSS field-sizing does this where
-// supported; this covers the rest (Safari). A hidden one reports no height, so it is
-// left alone until it is shown.
+// Why: CSS field-sizing grows .autosize textareas except in Safari; a hidden one reports no height, so it waits until shown.
 (function () {
     function autosize(el) {
         el.style.height = 'auto';
@@ -1006,14 +956,9 @@ function closeShortcutOverlay() {
     window.addEventListener('resize', function () { autosizeAll(); });
 })();
 
-// ═══════════════════════════════════════════
-// Page wiring
-// ═══════════════════════════════════════════
-// The CSP allows no inline event handlers, so templates mark elements with data
-// attributes and these listeners act on them.
+// Why: see docs/adr/0046-csp-safe-page-wiring.md
 
-// Every mutating form carries the CSRF token, including HTMX forms without
-// method="POST". A form that already has one keeps it.
+// Why: htmx forms without method="POST" mutate too, and a form that already has a token keeps it.
 document.addEventListener('submit', function(e) {
     var form = e.target;
     var mutates = form.tagName === 'FORM' && (
@@ -1032,8 +977,7 @@ document.addEventListener('submit', function(e) {
     }
 });
 
-// data-confirm on a form or a button asks first. Capture phase, so a refusal
-// stops the event before htmx or the form's own submission sees it.
+// Why: capture phase, so a refused data-confirm stops the event before htmx or the form's own submission sees it.
 function refuseUnconfirmed(event, element) {
     if (!element || confirm(element.dataset.confirm)) return;
     event.preventDefault();
@@ -1041,7 +985,7 @@ function refuseUnconfirmed(event, element) {
 }
 document.addEventListener('submit', function(event) {
     var submitter = event.submitter;
-    // A confirming button already asked on click.
+    // Why: a confirming button already asked on click.
     if (submitter && submitter.hasAttribute('data-confirm')) return;
     refuseUnconfirmed(event, event.target.closest('form[data-confirm]'));
 }, true);
@@ -1049,22 +993,18 @@ document.addEventListener('click', function(event) {
     refuseUnconfirmed(event, event.target.closest('button[data-confirm], input[type="submit"][data-confirm]'));
 }, true);
 
-// data-auto-submit sends its form as soon as the page opens: a sign-in link
-// opened in the browser that asked for it needs no second click.
+// Why: a sign-in link opened in the browser that asked for it needs no second click.
 document.addEventListener('DOMContentLoaded', function() {
     var form = document.querySelector('form[data-auto-submit]');
     if (form) form.requestSubmit();
 });
 
-// data-navigate="/path/{value}" goes to the address with the control's value.
 document.addEventListener('change', function(event) {
     var control = event.target.closest('[data-navigate]');
     if (!control) return;
     window.location.href = control.dataset.navigate.replace('{value}', encodeURIComponent(control.value));
 });
 
-// A select with data-view-switch shows the [data-view-for=its id] block whose
-// data-view is its value, and hides the others.
 document.addEventListener('change', function(event) {
     var select = event.target.closest('select[data-view-switch]');
     if (!select) return;
@@ -1073,8 +1013,7 @@ document.addEventListener('change', function(event) {
     });
 });
 
-// A one-line text area: Enter saves (an htmx trigger named enter-save), never a
-// newline. A trigger filter would do this inline, but htmx evaluates those.
+// Why: htmx evaluates trigger filters, which the CSP forbids, so Enter on [data-no-newline] fires enter-save from here.
 document.addEventListener('keydown', function(event) {
     var field = event.target.closest('[data-no-newline]');
     if (event.key !== 'Enter' || !field) return;
@@ -1089,8 +1028,7 @@ document.addEventListener('click', function(event) {
     if (event.target.closest('#pwa-install-btn')) pwaInstall();
 });
 
-// Daily energy: the slider shows its value, and only a moved slider fills the
-// field that is saved, so an untouched day is not stored as a 5.
+// Why: only a moved slider fills the saved field, so an untouched day is not stored as a 5.
 document.addEventListener('input', function(event) {
     var slider = event.target;
     if (slider.id !== 'energy-slider') return;
@@ -1099,9 +1037,6 @@ document.addEventListener('input', function(event) {
     document.getElementById('energy-field').value = slider.value;
 });
 
-// ═══════════════════════════════════════════
-// Install as an app
-// ═══════════════════════════════════════════
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/service-worker.js', { scope: '/' }).catch(function() {});
 }
@@ -1123,9 +1058,7 @@ function pwaInstall() {
     deferredInstall.userChoice.then(function() { deferredInstall = null; });
 }
 
-// A tab row that scrolls sideways on a phone: the active tab is brought into
-// view (Security sat off-screen, so no visible tab was marked), and an edge
-// with more tabs past it fades out to show the row scrolls.
+// Why: on a phone the active tab sat off-screen with no visible tab marked, and a faded edge shows the row scrolls.
 function markTabOverflow(row) {
     var left = row.scrollLeft > 2;
     var right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
@@ -1142,8 +1075,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-// data-copy="#selector" copies that element's text, for values to paste
-// elsewhere, such as Oura's redirect URI.
 document.addEventListener('click', function(event) {
     var button = event.target.closest('[data-copy]');
     if (!button) return;
@@ -1156,10 +1087,7 @@ document.addEventListener('click', function(event) {
     });
 });
 
-// data-validate: the browser's checks, said on the page. Its own bubble shows
-// nothing on a phone but a focus ring, so an invalid form looked like a dead
-// button. Each invalid field gets its message below it, the form a summary
-// beside its submit button, and the first invalid field the focus.
+// Why: the browser's own bubble shows nothing on a phone but a focus ring, so an invalid form looked like a dead button.
 function clearFieldErrors(form) {
     form.querySelectorAll('.field-error').forEach(function(note) { note.remove(); });
     form.querySelectorAll('[aria-invalid="true"]').forEach(function(field) {
