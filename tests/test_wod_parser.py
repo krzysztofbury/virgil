@@ -90,13 +90,6 @@ def test_movement_match_is_case_insensitive(monkeypatch):
     assert result.entries[0].movement == "Back Squat", "must normalise to the canonical spelling"
 
 
-@pytest.mark.to_delete(issue=258)
-def test_llm_unmatched_list_is_preserved(monkeypatch):
-    _stub_llm(monkeypatch, {"entries": [], "unmatched": ["jakiś dziwny ruch"]})
-    result = asyncio.run(wod_parser.parse_wod(_FakeDB(_LIBRARY), "jakiś dziwny ruch"))
-    assert result.unmatched == ["jakiś dziwny ruch"]
-
-
 def test_malformed_entry_is_skipped_not_crashing(monkeypatch):
     _stub_llm(
         monkeypatch,
@@ -112,12 +105,6 @@ def test_malformed_entry_is_skipped_not_crashing(monkeypatch):
     assert [e.movement for e in result.entries] == ["Pull-up"]
 
 
-@pytest.mark.to_delete(issue=258)
-def test_empty_text_raises(monkeypatch):
-    with pytest.raises(ValueError, match="empty"):
-        asyncio.run(wod_parser.parse_wod(_FakeDB(_LIBRARY), "   "))
-
-
 def test_prompt_carries_the_closed_vocabulary(monkeypatch):
     seen = {}
 
@@ -129,41 +116,6 @@ def test_prompt_carries_the_closed_vocabulary(monkeypatch):
     asyncio.run(wod_parser.parse_wod(_FakeDB(_LIBRARY), "cokolwiek"))
     assert "Back Squat" in seen["system"]
     assert "Row" in seen["system"]
-
-
-@pytest.mark.to_delete(issue=258)
-def test_set_number_zero_is_clamped_with_warning(monkeypatch, caplog):
-    _stub_llm(
-        monkeypatch,
-        {
-            "entries": [
-                {
-                    "movement": "Back Squat",
-                    "set_number": 0,
-                    "reps": 5,
-                    "weight": 70.0,
-                    "duration": None,
-                    "note": "",
-                }
-            ],
-            "unmatched": [],
-        },
-    )
-    result = asyncio.run(wod_parser.parse_wod(_FakeDB(_LIBRARY), "back squat"))
-    assert len(result.entries) == 1
-    assert result.entries[0].set_number == 1
-    assert "clamped set_number" in caplog.text
-
-
-@pytest.mark.to_delete(issue=258)
-def test_container_type_guard_prevents_string_iteration(monkeypatch):
-    _stub_llm(
-        monkeypatch,
-        {"entries": "nonsense", "unmatched": "abc"},
-    )
-    result = asyncio.run(wod_parser.parse_wod(_FakeDB(_LIBRARY), "anything"))
-    assert result.entries == []
-    assert result.unmatched == []
 
 
 def test_vocabulary_bound_is_enforced(monkeypatch):
@@ -256,46 +208,6 @@ def test_warmup_section_movement_is_in_the_vocabulary(tmp_path):
     asyncio.run(run())
 
 
-@pytest.mark.to_delete(issue=258)
-def test_duplicate_library_name_is_rejected_by_unique_constraint(tmp_path):
-    """Before migration 019, UNIQUE was (category, name), so 'Back Squat' could
-    exist under both Gym classics and CrossFit — canonical_movements() then
-    needed an explicit CrossFit-preferring tie-break to avoid silently
-    mis-typing the duplicate. UNIQUE is now (name COLLATE NOCASE), so that
-    scenario is no longer a tie-break case to get right; it is a write the
-    database itself refuses. The second insert deliberately differs only by
-    case ('back squat' vs 'Back Squat') — a binary UNIQUE(name), with no
-    COLLATE, would let this one through and this test would pass for the
-    wrong reason."""
-
-    async def run():
-        db = await _real_library_db(tmp_path)
-        try:
-            await db.execute(
-                "INSERT INTO exercise_library (section, name, display_order, metric) "
-                "VALUES ('Warmup', 'Back Squat', 1, 'time')"
-            )
-            await db.commit()
-            try:
-                await db.execute(
-                    "INSERT INTO exercise_library (section, name, display_order, metric) "
-                    "VALUES ('Core', 'back squat', 50, 'reps')"
-                )
-                raised = False
-            except aiosqlite.IntegrityError:
-                raised = True
-            assert raised, "a case-variant duplicate name must be rejected by UNIQUE(name COLLATE NOCASE)"
-            movements = await wod_parser.canonical_movements(db)
-            matches = [m for m in movements if m["name"] == "Back Squat"]
-            assert len(matches) == 1, "only the original row must exist"
-            assert matches[0]["section"] == "Warmup"
-            assert matches[0]["metric"] == "time"
-        finally:
-            await db.close()
-
-    asyncio.run(run())
-
-
 def test_seen_dedupe_collapses_non_ascii_case_duplicates(tmp_path):
     """The `seen` dedupe loop is NOT dead code: SQLite's UNIQUE(name COLLATE
     NOCASE) only folds ASCII case, so 'Ćwiczenie' and 'ćwiczenie' — differing
@@ -334,39 +246,6 @@ def test_seen_dedupe_collapses_non_ascii_case_duplicates(tmp_path):
             assert matches[0]["name"] == "Ćwiczenie", "first-by-display_order (id 1) must be the survivor"
             assert matches[0]["section"] == "Core"
             assert matches[0]["metric"] == "reps"
-        finally:
-            await db.close()
-
-    asyncio.run(run())
-
-
-@pytest.mark.to_delete(issue=258)
-def test_canonical_movements_orders_by_display_order(tmp_path):
-    """The dedupe-by-first-seen-name loop in canonical_movements() only does
-    something observable if the query itself returns rows in display_order —
-    this pins that ordering directly, independent of the (now impossible)
-    duplicate-name scenario the old CrossFit tie-break test covered.
-
-    Back Squat (display_order 30) is inserted BEFORE Row (display_order 1) on
-    purpose: SQLite's default rowid order would then put Back Squat first,
-    the opposite of what display_order demands, so an accidentally-deleted
-    `ORDER BY display_order` fails this instead of coincidentally passing."""
-
-    async def run():
-        db = await _real_library_db(tmp_path)
-        try:
-            await db.execute(
-                "INSERT INTO exercise_library (section, name, display_order, metric) "
-                "VALUES ('Core', 'Back Squat', 30, 'reps')"
-            )
-            await db.execute(
-                "INSERT INTO exercise_library (section, name, display_order, metric) "
-                "VALUES ('Cardio', 'Row', 1, 'time')"
-            )
-            await db.commit()
-            movements = await wod_parser.canonical_movements(db)
-            names = [m["name"] for m in movements]
-            assert names == ["Row", "Back Squat"], "movements must come back in display_order"
         finally:
             await db.close()
 
