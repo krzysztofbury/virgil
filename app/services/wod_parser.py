@@ -99,17 +99,30 @@ def _same_word(written: str, listed: str) -> bool:
 _SET_COUNTING_PLURALS = frozenset({"rows"})
 
 
-def _occurrences(term: str, note_words: list[tuple[str, int, int]]) -> list[tuple[int, int]]:
-    """Where the note writes `term`, as character spans.
+def _joiners(gap: str) -> set[str]:
+    return {char for char in gap if char in "/+"}
+
+
+def _gaps(text: str, words: list[tuple[str, int, int]]) -> list[set[str]]:
+    return [_joiners(text[before[2] : after[1]]) for before, after in zip(words, words[1:], strict=False)]
+
+
+def _occurrences(term: str, note_words: list[tuple[str, int, int]], text: str) -> list[tuple[int, int]]:
+    """Where the note (`text`, split into `note_words`) writes `term`, as character spans.
 
     The term's words must appear in order, each as the same word (_same_word),
     or run together ("pullups" for Pull-up). A misspelling ("pul ups") or another
     word ("bieg" for Run) does not match. A plural that counts sets ("3 rows of
     10 burpees") matches a one-word term only when the term spells it (#250).
+    A "/" or "+" between two note words joins two movements, so the term spans
+    it only where the term writes the same separator, or "&" for a "+" ("clean +
+    jerk" is Clean & Jerk) (#294).
     """
-    parts = [word for word, _, _ in _words(term)]
+    term_words = _words(term)
+    parts = [word for word, _, _ in term_words]
     if not parts:
         return []
+    term_gaps = _gaps(term.replace("&", "+"), term_words)
     joined = "".join(parts)
     spans = []
     for i, (word, start, end) in enumerate(note_words):
@@ -118,7 +131,11 @@ def _occurrences(term: str, note_words: list[tuple[str, int, int]]) -> list[tupl
         if len(parts) > 1 and _same_word(word, joined):
             spans.append((start, end))
         window = note_words[i : i + len(parts)]
-        if len(window) == len(parts) and all(_same_word(w, p) for (w, _, _), p in zip(window, parts, strict=True)):
+        if (
+            len(window) == len(parts)
+            and all(_same_word(w, p) for (w, _, _), p in zip(window, parts, strict=True))
+            and all(gap <= allowed for gap, allowed in zip(_gaps(text, window), term_gaps, strict=True))
+        ):
             spans.append((start, window[-1][2]))
     return spans
 
@@ -300,7 +317,7 @@ async def parse_wod(db, text: str) -> ParsedWod:
                 span
                 for term in [m["name"], *m["aliases"]]
                 for words in note_parts
-                for span in _occurrences(term, words)
+                for span in _occurrences(term, words, text)
             ]
             for m in movements
         }

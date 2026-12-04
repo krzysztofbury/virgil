@@ -116,6 +116,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- The WOD parser no longer reads one listed movement across a `/` or `+`
+  in the note: "burpees + pull-ups" is Burpee and Pull-up, not the Burpee
+  Pull-up alias, and "snatch + pull-ups" no longer refuses Snatch. A library
+  name that writes the separator itself still matches where the note writes it
+  the same way, and a "+" matches an "&" there, so "clean + jerk" is still
+  Clean & Jerk (#294).
 - The WOD note check credits each written phrase to the longest listed
   movement it names, so "bench press" no longer also accepts Overhead Press
   (alias "press"), and "bent-over row", "power clean" and "ring dips" no longer
