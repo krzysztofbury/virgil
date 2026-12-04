@@ -240,6 +240,6 @@ async def up(db: aiosqlite.Connection) -> None:
         library_id = survivor_ids[key]
         for tag in sorted(tags):
             await db.execute(
-                "INSERT OR IGNORE INTO exercise_library_tags (library_id, tag) VALUES (?, ?)",
+                "INSERT INTO exercise_library_tags (library_id, tag) VALUES (?, ?)",
                 (library_id, tag),
             )

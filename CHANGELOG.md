@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   word that merely starts with it ("backpack", "wallet", "cleaner") no longer
   accepts the model's Back Squat, Wall Ball or Clean, and the note's own text is
   listed as not recognised (#238).
+- Migration 019 inserts tags with a plain `INSERT`, so a tag the table's CHECK
+  rejects fails the migration instead of being skipped silently (#265).
 - `scripts/deploy.py release` ends with the evidence the release record needs,
   read from the host in the same run: the previous pin's digest and the commit
   GHCR published it for, the container's `Virgil version=` startup line, memory
