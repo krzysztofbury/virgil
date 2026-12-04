@@ -107,6 +107,34 @@ def test_saves_raw_text_and_shows_parsed_entries(auth_client, monkeypatch):
     assert latest["duration_minutes"] == 60
 
 
+def test_a_set_number_below_one_is_offered_as_set_one(auth_client, monkeypatch):
+    """The confirm form refuses a set below 1, so a model's set 0 or -2
+    pre-filled as-is would cost the user the whole submission."""
+    _stub_llm(
+        monkeypatch,
+        {
+            "entries": [
+                {"movement": "Thruster", "set_number": 0, "reps": 21, "weight": 43.0, "duration": None, "note": ""},
+                {"movement": "Thruster", "set_number": -2, "reps": 15, "weight": 43.0, "duration": None, "note": ""},
+            ],
+            "unmatched": [],
+        },
+    )
+    resp = auth_client.post(
+        "/training/wod",
+        data={
+            "date": "2026-07-30",
+            "duration_minutes": "60",
+            "wod_text": "ZZ thruster 21-15 43",
+            "_csrf_token": csrf_token(auth_client, "/training"),
+        },
+    )
+    drain_jobs()
+    html = auth_client.get(resp.url).text
+    assert 'name="entry_0_set_number" value="1"' in html
+    assert 'name="entry_1_set_number" value="1"' in html
+
+
 def test_note_survives_an_llm_failure(auth_client, monkeypatch):
     _stub_llm(monkeypatch, exc=ValueError("LLM request timed out"))
     token = csrf_token(auth_client, "/training")
@@ -573,13 +601,6 @@ def test_wod_redirects_to_confirm_and_get_does_not_reparse(auth_client, monkeypa
     assert second.status_code == 200
     assert 'value="Thruster" selected' in second.text
     assert calls["n"] == 1, "a refresh of the confirm screen must never cost another LLM call"
-
-
-@pytest.mark.to_delete(issue=258)
-def test_confirm_get_unknown_session_redirects_to_training(auth_client):
-    resp = auth_client.get("/training/wod/confirm/999999", follow_redirects=False)
-    assert resp.status_code == 303
-    assert resp.headers["location"] == "/training"
 
 
 def test_confirm_get_with_library_over_bound_renders_instead_of_500ing(auth_client):

@@ -232,10 +232,5 @@
     "tests/test_wod_manual_entry.py": 9,
     "tests/test_wod_parser.py": 12
   },
-  "to_delete": {
-    "tests/test_wod_capture.py": 1,
-    "tests/test_wod_eval_scoring.py": 1,
-    "tests/test_wod_parser.py": 6,
-    "tests/test_wod_partial_resolve.py": 1
-  }
+  "to_delete": {}
 }

@@ -2,8 +2,6 @@
 
 import json
 
-import pytest
-
 from evals.wod.scoring import aggregate, json_health, off_list_names, score_case
 
 
@@ -60,13 +58,6 @@ def test_an_unknown_movement_mapped_to_a_known_one_is_hallucinated():
 def test_an_unknown_movement_that_vanishes_is_dropped():
     score = score_case(CASE, [_entry("Thruster", 1, 21, 43), _entry("Thruster", 2, 15, 43)], [])
     assert (score.oov_rejected, score.oov_hallucinated, score.oov_dropped) == (0, 0, 1)
-
-
-@pytest.mark.to_delete(issue=258)
-def test_a_failed_parse_scores_nothing_and_keeps_its_error():
-    score = score_case(CASE, [], [], error="ValueError: no JSON")
-    assert not score.case_exact and score.paired == 0
-    assert score.details[0] == "error: ValueError: no JSON"
 
 
 def test_json_health_tells_valid_repaired_and_unusable_apart():

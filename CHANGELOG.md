@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/mcp` alike) and the `feniks` key of `/api/summary`. Use
   `GET /api/freedom/porn/history` or `get_freedom_history` with the Freedom
   names (`slipped`, `amount`, `near_miss`) and the `freedom` key.
+- The nine WOD parser, capture and scoring tests a test audit marked for
+  replacement (#258). A capture test now proves that a model's set number
+  below 1 reaches the confirm form as set 1, which the form accepts.
 
 ### Fixed
 - The WOD note check credits each written phrase to the longest listed
