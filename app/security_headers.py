@@ -5,10 +5,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import BASE_URL
 
-# Every script, stylesheet and font is served from /static. The one outside
-# origin is Cloudflare's Web Analytics beacon, which the proxy can inject.
+# Why: all assets come from /static; the one outside origin is Cloudflare's Web Analytics beacon, which the proxy can inject.
 BEACON_ORIGIN = "https://static.cloudflareinsights.com"
-# A host and an optional port, nothing that could end or extend the policy.
+# Why: a host and an optional port only, so nothing can end or extend the policy.
 _HOST = re.compile(r"[A-Za-z0-9.-]+(:[0-9]{1,5})?")
 
 
@@ -57,7 +56,7 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # One per response: templates read it as request.state.csp_nonce.
+        # Why: one nonce per response; templates read it as request.state.csp_nonce.
         nonce = secrets.token_urlsafe(18)
         scope.setdefault("state", {})["csp_nonce"] = nonce
 
@@ -73,7 +72,6 @@ class SecurityHeadersMiddleware:
                         (b"content-security-policy", content_security_policy(nonce).encode()),
                     ]
                 )
-                # HSTS: enforce HTTPS when deployed behind TLS-terminating proxy.
                 if BASE_URL.startswith("https"):
                     headers.append((b"strict-transport-security", b"max-age=63072000; includeSubDomains"))
                 message = {**message, "headers": headers}

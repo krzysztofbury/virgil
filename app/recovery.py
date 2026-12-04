@@ -98,7 +98,7 @@ def verify(bundle: Path) -> dict:
                 if column not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
                     continue
                 for (value,) in db.execute(f"SELECT {column} FROM {table}"):
-                    # Legacy MFA secrets can be unencrypted base32.
+                    # Why: legacy MFA secrets can be unencrypted base32.
                     if not value or (column == "totp_secret" and not value.startswith("gAAAA")):
                         continue
                     try:
@@ -148,17 +148,16 @@ def restore(bundle: Path, destination: Path) -> None:
         for name in manifest["files"]:
             shutil.copyfile(bundle / name, staging / name)
             (staging / name).chmod(0o600)
-        # Recheck copied bytes before publishing, including source changes during copying.
+        # Why: the source can change during copying, so the copied bytes are checked again before publishing.
         shutil.copyfile(bundle / "manifest.json", staging / "manifest.json")
         verify(staging)
         (staging / "manifest.json").unlink()
         staging.rename(destination)
 
 
-# An off-site copy is a bundle with each file stored separately, compressed and
-# then encrypted, so one account's file can be deleted or restored on its own.
+# Why: each file is compressed and encrypted on its own, so one account's off-site file can be deleted or restored alone.
 SEALED_SUFFIX = ".gz.age"
-# Far past any real database here, short of a disk filled by a crafted file.
+# Why: far past any real database here, short of a disk filled by a crafted file.
 UNSEALED_MAX_BYTES = 16 * 1024**3
 
 

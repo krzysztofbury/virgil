@@ -20,9 +20,7 @@ logger = logging.getLogger(__name__)
 SESSION_COOKIE = "virgil_session"
 SESSION_MAX_AGE_SECONDS = 86400 * 7
 
-# Paths that bypass session auth entirely. X-API-Key routes (REST and /mcp) are
-# found by app.api_paths from the routes themselves, so a new API route cannot
-# drift out of this list and a session route cannot slip into it.
+# Why: API-key routes (REST and /mcp) come from app.api_paths, so a new one cannot drift out of this list nor a session route slip in.
 PUBLIC_PATHS = frozenset(
     {
         "/welcome",
@@ -41,14 +39,12 @@ PUBLIC_PATHS = frozenset(
         "/service-worker.js",
     }
 )
-# /api/oura/webhook/{webhook_id}: per-user webhook callbacks authenticate via
-# HMAC signature inside the handler, never via session cookies.
+# Why: per-user Oura webhook callbacks authenticate by HMAC signature in the handler, never by session cookie.
 PUBLIC_PREFIXES = ("/static/", "/api/oura/webhook/")
 
 BCRYPT_ROUNDS = 12
 
-# What a password account may still reach while "require TOTP" sends it to set
-# up its authenticator: the setup itself, and the way out.
+# Why: while "require TOTP" sends a password account to set up its authenticator, the setup and the way out stay reachable.
 TOTP_SETUP_PATHS = ("/settings/mfa", "/mfa/qr.png", "/logout", "/language", "/static/", "/service-worker")
 
 _signer: TimestampSigner | None = None
@@ -84,7 +80,7 @@ def hash_password(password: str) -> str:
         raise ValueError("Cannot hash an empty password")
     if len(password) < 8:
         raise ValueError("Password must be at least 8 characters")
-    # Pre-hash with SHA-256 to avoid bcrypt's 72-byte truncation.
+    # Why: a SHA-256 pre-hash avoids bcrypt's 72-byte truncation.
     prehashed = hashlib.sha256(password.encode()).hexdigest()
     return bcrypt.hashpw(prehashed.encode(), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode()
 
@@ -98,9 +94,7 @@ def verify_password(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(prehashed.encode(), password_hash.encode())
 
 
-# bcrypt takes about 0.2 s here and longer on the NAS. It releases the GIL, so in
-# a thread every other request is served meanwhile; on the event loop each
-# sign-in made everyone wait.
+# Why: bcrypt takes about 0.2 s and releases the GIL, so in a thread other requests are served; on the event loop everyone waited.
 async def hash_password_async(password: str) -> str:
     return await asyncio.to_thread(hash_password, password)
 
@@ -109,8 +103,7 @@ async def verify_password_async(password: str, password_hash: str) -> bool:
     return await asyncio.to_thread(verify_password, password, password_hash)
 
 
-# A session carries the account's session epoch next to its UUID. Logout and MFA
-# changes bump the epoch in the registry, which refuses every older session.
+# Why: logout and MFA changes bump the epoch in the registry, which refuses every session signed with an older one.
 _EPOCH_SEPARATOR = "|"
 
 
@@ -127,10 +120,7 @@ def validate_session(token: str, max_age: int = SESSION_MAX_AGE_SECONDS) -> str 
         return None
 
 
-# A sign-in this recent proves who is at the keyboard (#168): an account without
-# a password has no password to re-enter, so steps that a session alone must not
-# take (a first password, a first authenticator, a token) ask for a fresh one.
-# The same span as a sign-in link's lifetime.
+# Why: a recent sign-in proves who is at the keyboard (#168) for steps a session alone must not take; as long as a sign-in link lives.
 FRESH_SESSION_SECONDS = 15 * 60
 
 
@@ -139,8 +129,7 @@ def session_is_fresh(token: str) -> bool:
     return bool(token) and validate_session(token, max_age=FRESH_SESSION_SECONDS) is not None
 
 
-# A password-verified login waiting for its TOTP code. It only lets the browser
-# reach /mfa/verify, so it lives minutes, not the full session lifetime.
+# Why: a pending MFA login only reaches /mfa/verify, so it lives minutes, not the full session lifetime.
 MFA_PENDING_PREFIX = "_mfa_pending:"
 MFA_PENDING_MAX_AGE_SECONDS = 600
 
@@ -254,8 +243,7 @@ class AuthMiddleware:
 
         path = scope.get("path", "")
 
-        # A signed-out visitor to "/" sees the landing page there (#168), when the
-        # instance has one; the address stays "/".
+        # Why: a signed-out visitor to "/" sees the landing page there when the instance has one (#168).
         if path == "/":
             from app.server_settings import current
 
@@ -286,16 +274,12 @@ class AuthMiddleware:
         if not user or not user["is_active"]:
             await _stale_session_response(scope)(scope, receive, send)
             return
-        # A bumped epoch (logout, MFA change) revokes every session signed before it.
-        # The cookie is left alone: a poll sent just before this browser turned MFA
-        # on would otherwise clear the fresh cookie the MFA response set. /login
-        # checks the epoch too, so the stale cookie cannot loop.
+        # Why: the cookie stays: clearing it could drop the fresh one an MFA response just set, and /login checks the epoch, so no loop.
         if user["session_epoch"] != session_epoch:
             await _login_response(scope)(scope, receive, send)
             return
 
-        # Open per-user database connection. Opening and every step after it
-        # stay in this try so a failure (flag loading included) still closes it.
+        # Why: opening and every step after it stay in this try, so a failure (flag loading included) still closes the connection.
         from app.user_db import UserDatabaseMissing, close_user_db, open_user_db
 
         user_db = None
@@ -305,11 +289,10 @@ class AuthMiddleware:
             except UserDatabaseMissing:
                 current = await get_user_by_id(user_id)
                 if current and current["db_filename"] != user["db_filename"]:
-                    # The row was read just before a factory reset swapped the file.
+                    # Why: the row was read just before a factory reset swapped the file.
                     await _login_response(scope, "/")(scope, receive, send)
                     return
-                # Gone for good (or the account was deleted meanwhile). Redirecting
-                # to / would loop, since / opens the same missing file.
+                # Why: gone for good (or the account was deleted meanwhile); redirecting to / would loop on the same missing file.
                 logger.error("Database %s of account %s is missing", user["db_filename"], user_id)
                 await Response(
                     "Your data could not be opened. Ask the administrator to restore it.",
@@ -318,9 +301,7 @@ class AuthMiddleware:
                 )(scope, receive, send)
                 return
 
-            # Store user + DB + feature flags in request state.
-            # Flags MUST be loaded here (not in a separate outer middleware): only here
-            # is user_db guaranteed open, and this dict overwrites scope["state"] wholesale.
+            # Why: flags load here, not in an outer middleware: only here is user_db open, and this dict replaces scope["state"] wholesale.
             from app.db import get_feature_flags, get_setting
 
             scope["state"] = {
@@ -331,8 +312,7 @@ class AuthMiddleware:
                 "features": await get_feature_flags(user_db),
             }
 
-            # A password needs a second factor when the instance says so (#168):
-            # until it is set up, every page leads to the setup.
+            # Why: a password needs a second factor when the instance says so (#168); until it is set up, every page leads to the setup.
             from app import config
 
             if (
@@ -345,8 +325,7 @@ class AuthMiddleware:
                 return
 
             done = await get_setting(user_db, "onboarding_completed", "0")
-            # The TOTP setup stays reachable before onboarding, or the two gates
-            # would send each other's pages back forever.
+            # Why: the TOTP setup stays reachable before onboarding, or the two gates would send each other's pages back forever.
             if done != "1" and not path.startswith(("/onboarding", "/api/", *TOTP_SETUP_PATHS)):
                 response = RedirectResponse("/onboarding", status_code=303)
                 await response(scope, receive, send)

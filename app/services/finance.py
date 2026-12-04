@@ -40,8 +40,7 @@ def to_minor(value: object, field: str = "amount") -> int:
     if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
         raise FinanceError(N_("{field} must be a number"), field=field)
     try:
-        # Any whitespace groups thousands, including the no-break spaces a bank
-        # statement copies with; a comma is the Polish decimal mark.
+        # Why: any whitespace groups thousands, including the no-break spaces a bank statement copies with; a comma is the Polish decimal mark.
         number = Decimal("".join(str(value).split()).replace(",", "."))
     except InvalidOperation as exc:
         raise FinanceError(N_("{field} must be a number"), field=field) from exc
@@ -228,8 +227,7 @@ async def _state(db: aiosqlite.Connection, day: str, layers: list[dict], account
     balances = await _balances_as_of(db, day)
     last_dates = await _last_balance_dates(db)
 
-    # A closed account's last balance holds on the day it was recorded, not on
-    # any later day, whatever other accounts recorded. Earlier days are unchanged.
+    # Why: a closed account's last balance holds on the day it was recorded, not later, whatever other accounts recorded.
     def counts(account: dict) -> bool:
         balance = balances.get(account["id"])
         if not account["archived"]:
@@ -288,8 +286,7 @@ async def overview(db: aiosqlite.Connection, day: str | None = None) -> dict:
     independent_share = independent / cost * 100 if cost and income else None
     stable_share = stable / cost * 100 if cost and income else None
 
-    # Two readings of the same rules: income that does not depend on current work
-    # only, and all stable income (a partner's salary, say) counted as well.
+    # Why: two readings of the same rules: work-independent income only, and all stable income (a partner's salary) as well.
     scored, total_points, all_income_points, max_total, known = [], 0, 0, 0, True
     for layer in layers:
         result = None
@@ -381,7 +378,7 @@ async def history(db: aiosqlite.Connection, months: int = 12) -> dict:
 async def _find(db: aiosqlite.Connection, table: str, ref: object, what: str) -> dict:
     if isinstance(ref, bool) or ref is None or ref == "":
         raise FinanceError(N_("{what} is required"), what=what)
-    # A JSON number is an id; text is always a name, even "2024".
+    # Why: a JSON number is an id; text is always a name, even "2024".
     if isinstance(ref, int):
         rows = await db.execute_fetchall(f"SELECT * FROM {table} WHERE id = ?", (int(ref),))  # noqa: S608 - fixed table
     else:

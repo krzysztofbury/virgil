@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The Decision Record comments in the core modules (`app/*.py`, the user and
+  central migrations, `app/services/`, `mcp_server/`, `scripts/` and
+  `evals/`) are one-line `# Why:` comments, and the ones that span modules or
+  record a rejected alternative moved to ADRs 0020 to 0027 in `docs/adr/`
+  (#266). Comments only: no code, SQL or behavior changes.
 - The counted comments in `app/routers/` are one-line `# Why:` reasons or ADRs
   (`docs/adr/0030` exercise library writes, `0031` training schedule form,
   `0032` WOD capture and confirm); the comment baseline drops from 435 to 1

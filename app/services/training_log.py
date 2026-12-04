@@ -16,7 +16,7 @@ from app.services.movement_vocab import EQUIPMENT, valid_equipment
 from app.services.wod_movements import resolve_movement
 from app.validation import past_or_today
 
-# Server-side sanity bounds, shared with the form routes.
+# Why: shared with the form routes, so both bound a set the same way.
 REPS_MAX = 1000
 WEIGHT_KG_MAX = 1000.0
 DURATION_MINUTES_MAX = 1440.0
@@ -50,8 +50,7 @@ class TrainingWriteError(LocalizedError):
         )
 
 
-# The one-set wording of the per-entry messages, for extraction; the rest are
-# shared with other forms ("{field} must be between {low} and {high}").
+# Why: the one-set wording of the per-entry messages, for extraction; the rest are shared with other forms.
 _ONE_SET_MESSAGES = (N_("movement is required"), N_("equipment must be one of: {choices}"))
 
 
@@ -235,8 +234,7 @@ async def update_entry(db, entry_id: int, entry: dict) -> str:
         )
         if not rows:
             raise TrainingWriteError(404, N_("That set no longer exists"))
-        # An unchanged movement keeps its row: resolving it again could
-        # reactivate an archived movement as a side effect of fixing a note.
+        # Why: resolving an unchanged movement again could reactivate an archived one as a side effect of fixing a note.
         if movement.lower() == rows[0]["name"].lower():
             exercise_id = rows[0]["exercise_id"]
         else:

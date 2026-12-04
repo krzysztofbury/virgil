@@ -48,7 +48,7 @@ KEY_VARS = {
     "deepseek": "DEEPSEEK_API_KEY",
     "openrouter": "OPENROUTER_API_KEY",
 }
-# The map LiteLLM publishes; the bundled one is a snapshot of it from the release.
+# Why: the bundled cost map is a snapshot of this one from the LiteLLM release, so it lags.
 PUBLISHED_COST_MAP_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 
 
@@ -242,8 +242,7 @@ class Meter:
         except litellm.RateLimitError:
             raise
         except litellm.Timeout, litellm.APIError:
-            # call_llm reports these as LLMCallAmbiguousError: the provider may
-            # have accepted, and billed, the request before the transport failed.
+            # Why: the provider may have accepted, and billed, the request before the transport failed (LLMCallAmbiguousError).
             cost = worst_case_cost(kwargs)
             self.last = {
                 "latency_s": round(time.perf_counter() - started, 3),
@@ -262,7 +261,7 @@ class Meter:
             cost = litellm.completion_cost(completion_response=response)
         except Exception:  # noqa: BLE001 - a model without a price still gets scored
             cost = None
-        # LiteLLM prices some preview models at 0, which would count as free.
+        # Why: LiteLLM prices some preview models at 0, which would count as free.
         cost = cost or None
         usage = getattr(response, "usage", None)
         self.last = {
@@ -328,7 +327,7 @@ async def run_suite(
     db.row_factory = aiosqlite.Row
     await run_migrations(db)
     movements = await canonical_movements(db)
-    # Aliases are allowed answers too: the parser maps them to their movement.
+    # Why: aliases are allowed answers too, since the parser maps them to their movement.
     vocabulary = {name for m in movements for name in [m["name"], *m["aliases"]]}
 
     meter = Meter(inner)

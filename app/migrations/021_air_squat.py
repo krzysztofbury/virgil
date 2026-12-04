@@ -27,14 +27,11 @@ logger = logging.getLogger(__name__)
 async def up(db: aiosqlite.Connection) -> None:
     cols = {c["name"] for c in await db.execute_fetchall("PRAGMA table_info(exercise_library)")}
     if not cols:
-        # No exercise_library at all - a database this old predates 009 and has
-        # no vocabulary to extend.
+        # Why: a database this old predates 009 and has no vocabulary to extend.
         logger.info("021: exercise_library absent - nothing to seed")
         return
 
-    # 019 drops `category`; 016 still writes it. Support both so this migration
-    # is correct whichever shape it lands on, rather than depending on the
-    # ordering of a future backfill.
+    # Why: 019 drops `category` and 016 still writes it, so this works on either shape without depending on a later backfill.
     columns = ["section", "name", "display_order", "metric"]
     values: list = ["Core", "Air Squat", 0, "reps"]
     if "category" in cols:

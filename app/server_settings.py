@@ -81,14 +81,13 @@ SETTINGS = (
 )
 
 _BY_ATTRIBUTE = {setting.attribute: setting for setting in SETTINGS}
-# A new address clears the credential that went with the old one, so pointing
-# mail or backups elsewhere never sends the stored password there.
+# Why: a new address clears the old credential, so mail or backups pointed elsewhere never get the stored password.
 _CREDENTIAL_OF = {"SMTP_HOST": "SMTP_PASSWORD", "OFFSITE_ENDPOINT": "OFFSITE_SECRET_ACCESS_KEY"}
-# The script runs on pages signed-in people open too, so from Plausible only.
+# Why: the script runs on pages signed-in people open too, so it may come from Plausible only.
 _PLAUSIBLE_SCRIPT = re.compile(r"https://plausible\.io/js/[A-Za-z0-9_.-]+\.js")
 _MAX_LENGTH = 2000
 
-# attribute -> the saved text, decrypted. Absent means the environment applies.
+# Why: an absent attribute means the environment applies, so this holds only saved text, decrypted.
 _values: dict[str, str] = {}
 
 
@@ -134,7 +133,7 @@ def _check(item: Setting, raw: str) -> str:
         if parts.scheme != "https" or not parts.netloc:
             raise SettingError(N_("Enter an https:// address."))
     elif item.kind == "plausible":
-        # Plausible hands out a whole snippet; its one script address is what counts.
+        # Why: Plausible hands out a whole snippet, and its one script address is what counts.
         found = _PLAUSIBLE_SCRIPT.findall(raw)
         if len(found) == 1 and raw.lstrip().startswith("<"):
             raw = found[0]
@@ -194,10 +193,7 @@ async def load() -> None:
         try:
             values[row["name"]] = decrypt(row["value"]) if item.secret else row["value"]
         except Exception:
-            # Saved under another encryption key (a restore, a changed key). Empty,
-            # not the environment's value: that credential belongs to the
-            # environment's address, and the address in use may be one saved here.
-            # One bad row cannot stop the start; the admin enters it again.
+            # Why: empty, not the environment's value, which belongs to its own address; and one undecryptable row must not stop the start.
             logger.error("Server setting %s cannot be decrypted; it is empty until saved again", row["name"])
             values[row["name"]] = ""
     _values.clear()
@@ -238,8 +234,7 @@ async def reset(attribute: str) -> None:
     address = next((name for name, credential in _CREDENTIAL_OF.items() if credential == attribute), None)
     if address and str(getattr(current, address) or "") != str(getattr(config, address) or ""):
         raise SettingError(N_("Reset the address first: the environment's credential belongs to its own address."))
-    # Back to the environment's address: a credential saved for the app's one
-    # goes too, or it would be sent to the environment's server.
+    # Why: a credential saved for the app's address goes too, or it would be sent to the environment's server.
     names = [attribute]
     if (credential := _CREDENTIAL_OF.get(attribute)) and credential in _values:
         names.append(credential)

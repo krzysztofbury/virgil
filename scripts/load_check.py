@@ -44,8 +44,7 @@ ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() and Path(_
 sys.path.insert(0, str(ROOT))
 
 PASSWORD = "load-check-password-1"  # pragma: allowlist secret - synthetic accounts in a temporary directory
-# Spacing between simulated clicks. SystemRandom only because it is the one
-# bandit accepts; nothing here needs to be unpredictable.
+# Why: SystemRandom only because bandit accepts it; nothing here needs to be unpredictable.
 _random = secrets.SystemRandom()
 READ_PATHS = ["/", "/daily", "/training", "/oura", "/bloodwork", "/goals", "/experiments", "/freedom"]
 JOB_KINDS = ("backup", "medical_import")
@@ -84,11 +83,10 @@ def _environment(work: Path, port: int) -> dict:
         "VIRGIL_CENTRAL_DB_PATH": str(work / "data" / "virgil-central.db"),
         "VIRGIL_BACKUP_DIR": str(work / "backups"),
         "VIRGIL_REGISTRATION_OPEN": "false",
-        # Each simulated user gets an address of its own, as behind Cloudflare,
-        # so the per-address rate limit applies per user and not to the check.
+        # Why: each simulated user gets its own address, as behind Cloudflare, so the rate limit applies per user.
         "VIRGIL_TRUST_CLOUDFLARE_HEADERS": "true",
         "VIRGIL_TRUSTED_PROXY_IPS": "127.0.0.1",
-        # A placeholder key, refused by the stand-in provider below.
+        # Why: a placeholder the stand-in provider below refuses, so no real key is needed.
         "VIRGIL_INTERNAL_LLM_KEY": "load-check-placeholder",
         "GEMINI_API_BASE": f"http://127.0.0.1:{port + 1}",
         "VIRGIL_API_KEY": "",
@@ -195,7 +193,7 @@ class Session:
         started = time.perf_counter()
         try:
             response = await self.client.request(method, path, **kwargs)
-        except Exception as exc:  # a refused or reset connection is a finding, not a crash
+        except Exception as exc:  # Why: a refused or reset connection is a finding, not a crash
             self.recorder.errors[kind] += 1
             self.recorder.add(kind, time.perf_counter() - started, 0)
             print(f"  {kind}: {type(exc).__name__}", file=sys.stderr)
@@ -253,7 +251,7 @@ class Session:
 async def _reader(session: Session, until: float):
     while time.monotonic() < until:
         await session.read()
-        await asyncio.sleep(_random.uniform(0.5, 1.5))  # a person reading, not a benchmark
+        await asyncio.sleep(_random.uniform(0.5, 1.5))  # Why: a person reading, not a benchmark
 
 
 async def _probe(base: str, recorder_of, until: float):
@@ -267,7 +265,7 @@ async def _probe(base: str, recorder_of, until: float):
             n += 1
             started = time.perf_counter()
             try:
-                # An address per request: the probe must not meet the rate limit.
+                # Why: an address per request, so the probe never meets the rate limit.
                 response = await client.get("/livez", headers={"CF-Connecting-IP": f"203.0.113.{n % 250 + 1}"})
                 recorder_of().add("liveness probe", time.perf_counter() - started, response.status_code)
             except Exception:
@@ -428,7 +426,7 @@ def main() -> None:
         memory = _memory(server.pid)
         sizes = sum(p.stat().st_size for p in (work / "data").rglob("*.db")) / 1e6
         log = (work / "server.log").read_text(errors="replace")
-        # The exception lines, not the traceback frames around them.
+        # Why: the exception lines matter, not the traceback frames around them.
         problems = sorted(
             {
                 re.sub(r"^\d{4}-\d\d-\d\d [\d:,]+ ", "", line.strip(" │╰╯─"))[:160]

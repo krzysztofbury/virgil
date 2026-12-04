@@ -57,7 +57,7 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
-# Rows verified on 2026-08-02; see the module docstring.
+# Why: rows verified on 2026-08-02; see the module docstring.
 MAX_LEGACY_ENTRY_ID = 103
 MAX_LEGACY_SESSION_DATE = "2026-07-30"
 
@@ -78,8 +78,7 @@ _LEGACY_MINUTES = """
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # A fresh install has nothing to convert and must not error — the count is
-    # logged rather than asserted for exactly that reason.
+    # Why: a fresh install has nothing to convert and must not error, so the count is logged, not asserted.
     rows = await db.execute_fetchall(_LEGACY_MINUTES, (MAX_LEGACY_ENTRY_ID, MAX_LEGACY_SESSION_DATE))
     ids = [r["id"] for r in rows]
     if not ids:

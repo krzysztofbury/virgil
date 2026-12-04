@@ -28,13 +28,7 @@ async def up(db: aiosqlite.Connection) -> None:
     base_order = order_row[0]["m"] if order_row else 0
 
     for offset, ex in enumerate(CROSSFIT_MOVEMENTS, start=1):
-        # Direct indexing (not .get()) ensures missing keys raise loudly at migration
-        # time, catching future bugs. This structure prevents silent mis-typing:
-        # a movement added without an explicit metric would default to 'reps',
-        # recreating the exact defect that motivated the CROSSFIT_MOVEMENTS separation.
-        # builtin = 0 on purpose: app/library_validation.py's validate_library_write
-        # guards update/delete of a builtin row to 'archived' only.
-        # This vocabulary is the user's to curate — add, rename, delete.
+        # Why: see docs/adr/0020-crossfit-movements-seeded-by-migration-016.md
         await db.execute(
             "INSERT OR IGNORE INTO exercise_library "
             "(category, section, name, sets, reps, notes, display_order, metric, builtin) "

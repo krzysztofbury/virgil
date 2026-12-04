@@ -84,7 +84,7 @@ def materialize(
         f'expected_hostname: "{hostname}"\n'
         f'ssh_exposure: "{ssh_exposure(host, port)}"\n'
     )
-    # OpenSSH records and looks up port 22 under the bare host name.
+    # Why: OpenSSH records and looks up port 22 under the bare host name.
     known_hosts = f"{host} {host_key}\n" if port == 22 else f"[{host}]:{port} {host_key}\n"
     outputs = {
         private_path: private_key,
