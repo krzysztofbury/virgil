@@ -13,6 +13,29 @@ Coverage, a test count or green CI alone is not an entry
 [the recovery guide](docs/recovery.md#restore-drill-record) and load checks to
 [docs/load-check.md](docs/load-check.md).
 
+## Release of a212de0: Python 3.15.2, future dates, audit follow-ups (#203, 2026-12-04)
+
+- **Revision:** [`a212de0`](https://github.com/krzysztofbury/virgil/commit/a212de085fe6e6ae5d6bb382e603beef68e256f7),
+  the merge of [#304](https://github.com/krzysztofbury/virgil/pull/304). It
+  carries Python 3.15.2 ([#283](https://github.com/krzysztofbury/virgil/pull/283)),
+  pyyaml 6.0.4 ([#300](https://github.com/krzysztofbury/virgil/pull/300)), the
+  future-date fixes #271 to #273, the WOD parser fixes #274 and #296, the medical
+  import date check #297 and the test and comment audit follow-ups. Main
+  [CI run](https://github.com/krzysztofbury/virgil/actions/runs/47352622064) succeeded.
+- **Command:** with the owner's approval,
+  `uv run python scripts/deploy.py release a212de085fe6e6ae5d6bb382e603beef68e256f7`.
+- **Outcome:**
+  - The release pinned
+    `sha256:e2d5907a61b13295afb721172476bcaa24e48ab64407316bbb101b6f32f6f31b`,
+    replacing the pin of `7551d24`, and its public check passed.
+  - `/livez` 200, `/healthz` 200 `{"status":"ok"}`. The startup log reported
+    `Virgil version=a212de08…` with the central migration ok and no
+    failed user migration. Memory was 298 MiB of 640 MiB (266 MiB before).
+  - Full record in the
+    [release comment](https://github.com/krzysztofbury/virgil/issues/203#issuecomment-7414348787).
+- **Not proved by this record:** a signed-in page or API call on the released
+  paths, password and MFA sign-in, and load on the new Python runtime.
+
 ## Release of 7551d24: restore column order and Oura sleep range (#254, 2026-11-24)
 
 - **Revision:** [`7551d24`](https://github.com/krzysztofbury/virgil/commit/7551d247f13ef9b26c03939967ccf52744976884),
