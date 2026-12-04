@@ -219,7 +219,7 @@ function scanNotifications() {
         armAutoDismiss(node, TOAST_DISMISS_MS);
     });
     // Why: polling replaces the body div, not the article, so a job re-arms only once it reaches a terminal success.
-    document.querySelectorAll('#job-notifications [data-job-status="succeeded"]').forEach(function(node) {
+    document.querySelectorAll('#job-notifications [data-job-status="succeeded"]:not([data-job-notice])').forEach(function(node) {
         clearNamedJob(node);
         if (node.dataset.jobKind === 'andy_generation') refreshAndySuggestions(node);
         armAutoDismiss(node, JOB_TOAST_DISMISS_MS);

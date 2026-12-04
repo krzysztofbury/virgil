@@ -683,6 +683,13 @@ msgstr "Zmieniono język."
 msgid "Choose a valid bloodwork date."
 msgstr "Wybierz prawidłową datę badania."
 
+#: app/routers/bloodwork.py app/routers/daily.py app/routers/training.py
+#: app/services/daily_log.py app/services/finance.py
+#: app/services/freedom_log.py app/services/life_scores.py
+#: app/services/measurements.py app/services/training_log.py
+msgid "Choose a date of today or earlier."
+msgstr "Wybierz dzisiejszą albo wcześniejszą datę."
+
 #: app/routers/bloodwork.py
 msgid "Choose a valid bloodwork result flag."
 msgstr "Wybierz prawidłowe oznaczenie wyniku."
@@ -1255,12 +1262,28 @@ msgid "The previous attempt may have completed outside Virgil."
 msgstr "Poprzednia próba mogła się zakończyć poza Virgilem."
 
 #: app/routers/jobs.py
-msgid "Partial"
-msgstr "Częściowe"
+#, python-brace-format
+msgid "Skipped {num} result dated after today."
+msgid_plural "Skipped {num} results dated after today."
+msgstr[0] "Pominięto {num} wynik z datą późniejszą niż dziś."
+msgstr[1] "Pominięto {num} wyniki z datą późniejszą niż dziś."
+msgstr[2] "Pominięto {num} wyników z datą późniejszą niż dziś."
+
+#: app/routers/jobs.py
+#, python-brace-format
+msgid "Skipped {num} result without a valid date."
+msgid_plural "Skipped {num} results without a valid date."
+msgstr[0] "Pominięto {num} wynik bez poprawnej daty."
+msgstr[1] "Pominięto {num} wyniki bez poprawnej daty."
+msgstr[2] "Pominięto {num} wyników bez poprawnej daty."
 
 #: app/routers/jobs.py
 msgid "Sync completed with partial data; existing data from failed sources was preserved."
 msgstr "Synchronizacja zakończona z częściowymi danymi; dane z nieudanych źródeł zostały zachowane."
+
+#: app/routers/jobs.py
+msgid "Partial"
+msgstr "Częściowe"
 
 #: app/routers/jobs.py
 msgid "Job not found."
@@ -2542,10 +2565,6 @@ msgstr "{label}: kolejność musi być liczbą całkowitą"
 #: app/services/finance.py
 msgid "Two layers cannot share a name"
 msgstr "Dwie warstwy nie mogą mieć tej samej nazwy"
-
-#: app/services/freedom_log.py
-msgid "Choose a date of today or earlier."
-msgstr "Wybierz dzisiejszą albo wcześniejszą datę."
 
 #: app/services/freedom_log.py
 #, python-brace-format

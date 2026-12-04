@@ -116,6 +116,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- The medical record import stores a blood result only when its date is a valid
+  date of today or earlier, in canonical `YYYY-MM-DD` form, the rule the Blood
+  Work forms follow since #249. The import's job card says how many results it
+  skipped as dated after today or without a valid date (#293). The notification
+  tray shows that note too and keeps the card until it is dismissed, the way it
+  keeps a failure, instead of clearing it after six seconds.
 - The WOD parser no longer reads one listed movement across a `/` or `+`
   in the note: "burpees + pull-ups" is Burpee and Pull-up, not the Burpee
   Pull-up alias, and "snatch + pull-ups" no longer refuses Snatch. A library

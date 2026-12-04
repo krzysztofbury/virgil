@@ -8,7 +8,7 @@ from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from app.feedback import error_redirect, feedback_headers, success_redirect
-from app.i18n import N_, _
+from app.i18n import N_, _, ngettext
 from app.main import templates
 from app.services.jobs import get_job_status, list_active_job_statuses, retry_job
 from app.user_db import get_user_db_from_request
@@ -53,6 +53,23 @@ _STATUS_DESCRIPTIONS = {
 }
 
 
+def _skipped_results_note(row: dict[str, Any]) -> str:
+    notes = []
+    if future := row.get("skipped_future", 0):
+        notes.append(
+            ngettext(
+                "Skipped {num} result dated after today.", "Skipped {num} results dated after today.", future
+            ).format(num=future)
+        )
+    if undated := row.get("skipped_undated", 0):
+        notes.append(
+            ngettext(
+                "Skipped {num} result without a valid date.", "Skipped {num} results without a valid date.", undated
+            ).format(num=undated)
+        )
+    return " ".join(notes)
+
+
 def build_job_view(row: dict[str, Any]) -> dict[str, Any]:
     status = row["status"]
     if status not in _STATUS_LABELS:
@@ -64,17 +81,21 @@ def build_job_view(row: dict[str, Any]) -> dict[str, Any]:
     version = hashlib.sha256(version_source.encode()).hexdigest()[:32]
     query = urlencode({"known_version": version})
     partial = row.get("outcome") == "partial"
+    description = (
+        _("Sync completed with partial data; existing data from failed sources was preserved.")
+        if partial
+        else _(_STATUS_DESCRIPTIONS[status])
+    )
+    if skipped := _skipped_results_note(row):
+        description = f"{description} {skipped}"
     return {
         "id": row["id"],
         "kind": row["kind"],
         "kind_label": _kind_label(row["kind"]),
         "status": status,
         "status_label": _("Partial") if partial else _(_STATUS_LABELS[status]),
-        "description": (
-            _("Sync completed with partial data; existing data from failed sources was preserved.")
-            if partial
-            else _(_STATUS_DESCRIPTIONS[status])
-        ),
+        "description": description,
+        "notice": bool(skipped),
         "display_status": "partial" if partial else status,
         "attempts": row["attempts"],
         "max_attempts": row["max_attempts"],
@@ -145,15 +166,16 @@ async def active_jobs(request: Request):
 
     # Why: the job this page enqueued stays visible once settled, so its outcome does not vanish with the queue.
     named = request.query_params.get("job_id", "")
-    named_status = next((job["status"] for job in jobs if str(job["id"]) == named), "")
-    if named.isdigit() and not named_status:
+    named_job = next((job for job in jobs if str(job["id"]) == named), None)
+    if named.isdigit() and named_job is None:
         row = await get_job_status(db, int(named))
         if row is not None:
-            named_status = row["status"]
-            jobs.append(build_job_view(row))
+            named_job = build_job_view(row)
+            jobs.append(named_job)
 
-    # Why: a success is announced once; keeping its id here resurrects the toast after dismissal.
-    tray_query = f"?job_id={named}" if named.isdigit() and named_status != "succeeded" else ""
+    # Why: a plain success is announced once; keeping its id here resurrects the toast after dismissal.
+    held = named_job is not None and (named_job["status"] != "succeeded" or named_job["notice"])
+    tray_query = f"?job_id={named}" if held else ""
 
     return templates.TemplateResponse(
         request,
