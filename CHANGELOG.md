@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The counted comments in `app/routers/` are one-line `# Why:` reasons or ADRs
+  (`docs/adr/0030` exercise library writes, `0031` training schedule form,
+  `0032` WOD capture and confirm); the comment baseline drops from 435 to 1
+  there. No behavior changes (#266).
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15

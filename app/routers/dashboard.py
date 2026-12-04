@@ -35,7 +35,7 @@ LIFE_HISTORY_COLORS = (
     "rgb(239, 68, 68)",
 )
 AREA_LABELS = LIFE_AREA_LABELS
-# The latest assessment is the filled shape; the one before it is an outline to compare with.
+# Why: the latest assessment is the filled shape, and the one before it an outline to compare with.
 RADAR_STYLES = (
     {"backgroundColor": "rgba(168, 85, 247, 0.28)", "borderColor": "rgb(168, 85, 247)", "borderWidth": 2},
     {"backgroundColor": "transparent", "borderColor": "rgb(83, 155, 245)", "borderWidth": 2, "borderDash": [5, 4]},
@@ -44,7 +44,7 @@ RADAR_STYLES = (
 
 def _change(now, before):
     """How far a score moved, or None when either side has no value."""
-    # Restored data can hold anything in these columns.
+    # Why: restored data can hold anything in these columns.
     if not (isinstance(now, int | float) and isinstance(before, int | float)):
         return None
     return round(now - before, 1)
@@ -58,7 +58,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
     row = await db.execute_fetchall("SELECT * FROM daily_logs WHERE date = ?", (today.isoformat(),))
     today_log = dict(row[0]) if row else None
 
-    # The starred goals: direction at a glance, beside what is left today.
+    # Why: starred goals give direction at a glance, beside what is left today.
     focus_goals = [
         dict(g)
         for g in await db.execute_fetchall(
@@ -75,7 +75,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
         "SELECT date, energy, andy_body_status, andy_spirit_status, "
         "andy_account_status, andy_relations_status, morning_routine, "
         "evening_routine, water FROM daily_logs WHERE date BETWEEN ? AND ?",
-        # A day still ahead shows as not logged, even if a row was stored for it.
+        # Why: a day still ahead shows as not logged, even if a row was stored for it.
         (monday.isoformat(), min(sunday, today).isoformat()),
     )
     logs_by_date = {row["date"]: dict(row) for row in week_rows}
@@ -100,8 +100,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
 
     day_names = [weekday_short(index) for index in range(7)]
 
-    # Latest body measurements (prefer body_measurements, fallback to life_scores)
-    # "Latest" stops at today: a row dated ahead must never pass for the current one.
+    # Why: a measurement dated ahead must never pass for the latest one.
     meas = await db.execute_fetchall(
         "SELECT * FROM body_measurements WHERE date <= ? ORDER BY date DESC LIMIT 2", (today.isoformat(),)
     )
@@ -120,15 +119,14 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
 
     oura_daily_row = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today.isoformat(),))
     oura_today = dict(oura_daily_row[0]) if oura_daily_row else None
-    # Each number against its previous days, as the Oura page shows readiness:
-    # a 74 says little until it is "+4 vs 7-day avg".
+    # Why: a 74 says little until it is "+4 vs 7-day avg", as the Oura page shows readiness.
     from app.services.oura_baseline import baselines_for
 
     oura_versus = await baselines_for(
         db, today, oura_today, ("sleep_score", "readiness_score", "avg_hrv", "resting_hr")
     )
 
-    # Yesterday fallback for Activity/Steps (often missing early in the day)
+    # Why: activity and steps are often missing early in the day, so they fall back to yesterday.
     yesterday_fallback = {}
     if oura_today and (oura_today.get("activity_score") is None or oura_today.get("steps") is None):
         yesterday_str = (today - timedelta(days=1)).isoformat()
@@ -145,9 +143,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
     oura = await db.execute_fetchall("SELECT * FROM oura_monthly ORDER BY month DESC LIMIT 1")
     latest_oura = dict(oura[0]) if oura else None
 
-    # The two latest assessments with scores: the section leads with the first, and
-    # the second is what its changes and the radar's dashed outline compare against.
-    # A note on its own date stays in History rather than blanking this card.
+    # Why: the second scored assessment is what changes and the dashed outline compare to; a note stays in History.
     score_rows = await db.execute_fetchall(
         f"SELECT * FROM life_scores WHERE date <= ? AND ({SCORED}) ORDER BY date DESC LIMIT 2",  # noqa: S608
         (today.isoformat(),),
@@ -159,7 +155,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
     chart_datasets = [
         {
             "label": s["date"],
-            # A missing area stays null: the outline crosses it, never dips to a measured 0.
+            # Why: the outline crosses a missing area rather than dipping to a measured 0.
             "data": [s.get(a) for a in AREAS],
             **style,
         }
@@ -182,16 +178,14 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
         _change(latest_score["power_level"], previous_score["power_level"]) if latest_score and previous_score else None
     )
 
-    # Life score history over the chosen window, oldest first for the chart.
-    # Every assessment counts here, complete or not: a missing area is a gap in
-    # its line and a dash in the table, never a 0.
+    # Why: every assessment counts, complete or not: a missing area is a gap and a dash, never a 0.
     life_range = range_context(request, "life-scores")
     history_rows = await db.execute_fetchall(
         f"SELECT * FROM life_scores WHERE date BETWEEN ? AND ? AND ({ASSESSED}) ORDER BY date",  # noqa: S608
         (range_start(life_range["range_weeks"], today).isoformat(), today.isoformat()),
     )
     life_history = [dict(r) for r in history_rows]
-    # Nine lines: Chart.js repeats its own seven colours, so each gets its own.
+    # Why: Chart.js repeats its own seven colours, so each of the nine lines gets its own.
     life_history_datasets = [
         {
             "label": label,
@@ -273,9 +267,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             }
         )
 
-    # Active experiments, each with today's one-tap log. One past its last day
-    # stays "active" until marked completed, but the Experiments page shows it
-    # as ended, so it is not offered here.
+    # Why: past its last day an experiment stays "active" until completed, but Experiments shows it as ended.
     from app.services.experiment_weeks import experiment_calendar
 
     exp_rows = await db.execute_fetchall("SELECT * FROM experiments WHERE status = 'active' ORDER BY created_at DESC")
@@ -291,8 +283,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
     current_job = await current_job_view(db, job_id)
 
     freedom_overviews = []
-    # The block names each habit; whoever glances at the home screen sees them,
-    # so it can stay on the Freedom page only.
+    # Why: the block names each habit to anyone glancing at the home screen, so it can stay on Freedom only.
     if getattr(request.state, "features", {}).get("freedom", False) and (
         await get_setting(db, "freedom_on_dashboard", "1") == "1"
     ):
@@ -327,8 +318,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             "week_dates": [d.isoformat() for d in week_dates],
             "latest_meas": latest_meas,
             "oura_versus": oura_versus,
-            # Daily asks for measurements on Saturdays: the empty card links
-            # to the most recent one.
+            # Why: Daily asks for measurements on Saturdays, so the empty card links to the most recent one.
             "measurement_day": (today - timedelta(days=(today.weekday() - 5) % 7)).isoformat(),
             "prev_meas": prev_meas,
             "oura_today": oura_today,

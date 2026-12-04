@@ -27,7 +27,7 @@ async def welcome(request: Request):
     )
 
 
-# The companies behind LiteLLM's provider prefixes, as the privacy policy names them.
+# Why: these are the companies behind LiteLLM's provider prefixes as the privacy policy names them.
 _AI_PROVIDERS = {
     "openai": "OpenAI",
     "anthropic": "Anthropic",

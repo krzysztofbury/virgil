@@ -30,9 +30,7 @@ HORIZONS = [("1yr", "1 Year"), ("3yr", "3 Years"), ("10yr", "10 Years")]
 HORIZON_KEYS = [key for key, _ in HORIZONS]
 DEFAULT_HORIZON = "1yr"
 
-# Advisory, not enforced. Three is about what a person can hold at once; above
-# that the page says so and still saves the fourth. A cap that refuses a write is
-# a worse failure than a crowded focus list.
+# Why: a cap that refuses a write fails worse than a crowded focus list; three is what a person can hold.
 FOCUS_SOFT_LIMIT = 3
 
 
@@ -48,8 +46,7 @@ async def goals_page(request: Request, horizon: str = DEFAULT_HORIZON):
 
     areas = [dict(a) for a in await db.execute_fetchall("SELECT * FROM goal_areas ORDER BY display_order")]
 
-    # The focus set spans every area and horizon. "Now" is not a horizon of its
-    # own: it is whichever goals the user starred, wherever they live.
+    # Why: "Now" is not a horizon but whichever goals the user starred, so focus spans every area and horizon.
     focus = [
         dict(g)
         for g in await db.execute_fetchall(
@@ -59,8 +56,7 @@ async def goals_page(request: Request, horizon: str = DEFAULT_HORIZON):
         )
     ]
 
-    # One horizon at a time. All three at once is what made this page 3356 px of
-    # identical inputs.
+    # Why: all three horizons at once made this page 3356 px of identical inputs.
     rows = await db.execute_fetchall(
         "SELECT * FROM goals WHERE horizon = ? ORDER BY area_id, display_order", (horizon,)
     )
@@ -165,7 +161,6 @@ async def save_goal(
         await db.rollback()
         return error_redirect(request, f"/goals?horizon={_safe_horizon(horizon)}", exc.localized())
     await db.commit()
-    # Back to the horizon the goal belongs to, not to the default one.
     return success_redirect(request, f"/goals?horizon={horizon}", _("Goal saved."))
 
 
@@ -238,7 +233,6 @@ async def restore_goal(request: Request, goal_id: int = Form(...), horizon: str 
         await db.rollback()
         return error_redirect(request, f"/goals?horizon={_safe_horizon(horizon)}", exc.localized())
     await db.commit()
-    # Back to the horizon the goal lives in, where it now shows again.
     return success_redirect(request, f"/goals?horizon={goal['horizon']}", _("Goal restored."))
 
 

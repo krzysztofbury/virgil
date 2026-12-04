@@ -53,7 +53,7 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
 
     current_job = await current_job_view(db, job_id)
 
-    # Today's daily data (fall back to yesterday for activity/steps)
+    # Why: activity and steps are often missing early in the day, so they fall back to yesterday.
     today_str = date.today().isoformat()
     today_row = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today_str,))
     oura_today = dict(today_row[0]) if today_row else None
@@ -70,8 +70,7 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
             if oura_today.get("steps") is None and yd.get("steps") is not None:
                 yesterday_fallback["steps"] = yd["steps"]
 
-    # The baseline compares against the days BEFORE today, whatever the window:
-    # the latest scored days of the previous 30.
+    # Why: whatever window is chosen, the baseline is the latest scored days of the 30 before today.
     baseline_rows = await db.execute_fetchall(
         "SELECT readiness_score FROM oura_daily WHERE date < ? AND date >= ? AND readiness_score IS NOT NULL "
         "ORDER BY date DESC LIMIT ?",
@@ -82,7 +81,6 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
         oura_today.get("readiness_score") if oura_today else None,
     )
 
-    # The chosen window drives both the compare chart and the daily history.
     oura_range = range_context(request, "compare-metrics")
     since = range_start(oura_range["range_weeks"], date.today()).isoformat()
     daily_rows = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date >= ? ORDER BY date DESC", (since,))
