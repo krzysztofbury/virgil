@@ -19,6 +19,7 @@ from cryptography.fernet import InvalidToken
 
 from app.config import CENTRAL_DB_PATH
 from app.services.encryption import get_fernet
+from app.validation import past_or_today, valid_date
 
 logger = logging.getLogger(__name__)
 
@@ -208,9 +209,15 @@ async def parse_medical_text(db, text: str) -> list[dict[str, Any]]:
     return markers[:MAX_MARKERS]
 
 
-async def save_medical_markers(db, markers: list[dict[str, Any]]) -> int:
-    """Store markers and their results. The caller owns the transaction."""
+async def save_medical_markers(db, markers: list[dict[str, Any]]) -> dict[str, int]:
+    """Store markers and their results, and count the results left out.
+
+    A result keeps the rule every Blood Work form follows: a valid date of today
+    or earlier, stored in canonical form. The caller owns the transaction.
+    """
     imported = 0
+    skipped_future = 0
+    skipped_undated = 0
     for marker in markers:
         if not isinstance(marker, dict):
             continue
@@ -238,13 +245,21 @@ async def save_medical_markers(db, markers: list[dict[str, Any]]) -> int:
         for result in results[:MAX_RESULTS_PER_MARKER]:
             if not isinstance(result, dict):
                 continue
-            date_val = result.get("date", "")
             value = result.get("value")
-            if date_val and value is not None:
-                await db.execute(
-                    """INSERT INTO blood_results (marker_id, date, value, flag)
-                       VALUES (?, ?, ?, ?)
-                       ON CONFLICT DO NOTHING""",
-                    (marker_id, date_val, value, result.get("flag") or ""),
-                )
-    return imported
+            if value is None:
+                continue
+            raw_date = result.get("date")
+            if not valid_date(raw_date):
+                skipped_undated += 1
+                continue
+            result_date = past_or_today(raw_date)
+            if not result_date:
+                skipped_future += 1
+                continue
+            await db.execute(
+                """INSERT INTO blood_results (marker_id, date, value, flag)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT DO NOTHING""",
+                (marker_id, result_date, value, result.get("flag") or ""),
+            )
+    return {"markers": imported, "skipped_future": skipped_future, "skipped_undated": skipped_undated}

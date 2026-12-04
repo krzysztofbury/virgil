@@ -272,11 +272,11 @@ async def handle_medical_import(context: JobContext, payload: Mapping[str, Any])
         return markers
 
     async def publish(markers: list) -> Mapping[str, Any]:
-        imported = await save_medical_markers(context.db, markers)
-        if not imported:
+        saved = await save_medical_markers(context.db, markers)
+        if not saved["markers"]:
             raise ValueError("No blood test markers were found in the upload")
         await update_step5(context.db, commit=False)
-        return {"markers": imported}
+        return saved
 
     result = await run_paid_llm_job(context, "medical_import", key, produce, publish)
     # Why: the bytes exist only to be imported.

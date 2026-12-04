@@ -1,11 +1,11 @@
 <article id="job-status-{{ job.id }}" role="status" aria-live="polite" aria-atomic="true">
 <div id="job-status-body-{{ job.id }}"
-     class="job-status-card job-status-{{ job.display_status | replace('_', '-') }}"
+     class="job-status-card job-status-{{ job.display_status | replace('_', '-') }}{% if job.notice %} job-status-notice{% endif %}"
      data-job-id="{{ job.id }}"
+     {% if job.notice %}data-job-notice{% endif %}
      data-job-kind="{{ job.kind }}"
      data-job-status="{{ job.status }}"
-     {# In the tray the whole section polls as one, so a card must not also poll
-        itself: two swaps racing on the same node drop one of them. #}
+     {# Why: in the tray the whole section polls as one; a card polling too would race the same node and drop one of the swaps. #}
      {% if job.polling and not in_tray %}
      hx-get="{{ job.poll_url }}"
      hx-trigger="every 8s"

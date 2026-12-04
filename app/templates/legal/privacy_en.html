@@ -1,12 +1,7 @@
 {% extends "legal/legal_page.html" %}
 {% block title %}Privacy policy{% endblock %}
 {% block legal_body %}
-{# Self-hosting: sections 7, 9, 11 and 14 describe the providers of the
-   virgil.pl instance, and section 5 states its required two-factor setting
-   (VIRGIL_REQUIRE_TOTP) (mikr.us, Cloudflare, the SMTP provider,
-   Plausible). The server's AI provider is named from Settings > Server. Replace them with your own before publishing this page. The
-   operator's details come from Settings > Server, Operator. This page is a
-   translation of privacy_pl.html, which is the primary text: keep both in step. #}
+{# Why: see docs/adr/0041-legal-pages-describe-the-hosted-instance.md #}
 {% set contact %}{% if contact_email %} at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}{% endset %}
 <h1>Privacy policy</h1>
 <p>Effective from {{ effective_date }}</p>

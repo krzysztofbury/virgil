@@ -2,8 +2,7 @@
 {% from "partials/wod_row.html" import server_row, alpine_row %}
 {% block title %}Virgil - WOD{% endblock %}
 {% block content %}
-{# One wrapper for both states, so the waiting poll can swap itself for the
-   finished form without knowing anything about either. #}
+{# Why: one wrapper for both states, so the waiting poll can swap itself for the finished form without knowing either. #}
 <div id="wod-confirm-root">
 {% if awaiting_parse %}
 <div class="card"
@@ -26,13 +25,12 @@
   <div class="card-header"><h3>WOD - {{ session_date }}</h3></div>
   <div class="card-body">
 
-    {# A refusal rendered without a redirect stays next to the rows to fix. #}
+    {# Why: a refusal rendered without a redirect stays next to the rows to fix. #}
     {% if error %}
     <p class="form-error" role="alert">{{ error }}</p>
     {% endif %}
 
-    {# Sections drive the <optgroup> grouping. Derived from the movement list
-       itself, so no movement can fall outside a group and become unpickable. #}
+    {# Why: sections come from the movement list itself, so no movement falls outside an optgroup and becomes unpickable. #}
     {% set sections = movements | map(attribute='section') | unique | list %}
     {% set seed_row = parsed_row_count == 0 and movements %}
 
@@ -49,24 +47,12 @@
       <p class="text-muted">{% trans %}The movement list is unavailable right now ({{ library_error }}). The note is saved and shown in the training history on /training.{% endtrans %}</p>
     {% endif %}
 
-    {# The form renders whenever there is a row to render. It used to be gated on
-       a parsed row count, which turned a parse failure into a dead end: POST
-       /training/wod/confirm is the only route that writes training_entries, so
-       with no rows there was no way to record a set at all - an LLM outage
-       silently froze weekly volume and PBs. The router seeds blank rows instead,
-       and it seeds none when there is no vocabulary to pick from, because a
-       select whose only option is "skip" cannot write anything. #}
+    {# Why: see docs/adr/0040-wod-confirm-form-saves-without-script.md #}
     {% set form_rows = rows | length %}
     {% if form_rows > 0 %}
     <form method="post" action="/training/wod/confirm" x-data="wodConfirmForm({{ form_rows }}, {{ max_entries }})"
           @submit="syncCount">
-      <!-- Deliberate redundancy, not an oversight: the :value binding below is
-           the first `:value` on an input anywhere in this repo (no other
-           precedent), and its failure mode is silent - a stale entry_count
-           makes confirm_wod's `for i in range(entry_count)` quietly drop the
-           rows the user just added. This handler re-asserts the count
-           explicitly at the moment of submit; a no-op if the binding already
-           worked, a save if it didn't. Do not remove either half. -->
+      {# Why: see docs/adr/0040-wod-confirm-form-saves-without-script.md #}
 
       <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
       <input type="hidden" name="session_id" value="{{ session_id }}">
@@ -74,10 +60,7 @@
       <table class="wod-table">
         <thead><tr><th>{{ _("Movement") }}</th><th>{{ _("Set") }}</th><th>{{ _("Reps") }}</th><th>{{ _("Weight (kg)") }}</th><th>{{ _("Time (s)") }}</th><th>{{ _("Equipment") }}</th><th>{{ _("Note") }}</th><th></th></tr></thead>
         <tbody>
-        {# One numbered list for every row type: a parsed entry, an unmatched
-           name, and the blank seed rows a failed parse gets. The router owns the
-           numbering (_confirm_rows), so this template no longer does index
-           arithmetic across three loops, and the picker markup exists once. #}
+        {# Why: the router numbers every row type (_confirm_rows), so this template does no index arithmetic and the picker markup exists once. #}
         {% for r in rows %}
           {{ server_row(r, movements, tags, recent, sections, equipment_options) }}
         {% endfor %}
@@ -87,29 +70,17 @@
         </tbody>
       </table>
       </div>
-      {# Static value AND the Alpine binding. Alpine loads `defer` from a CDN with
-         no vendored fallback, so `:value` alone meant this field - and therefore
-         every set the user typed - existed only if a third-party script had
-         loaded. That was survivable while a plain-HTML log form also existed;
-         this route is now the only writer of training_entries, so a CDN failure
-         meant no way to record a workout at all. The server-rendered count is
-         correct whenever Alpine has not added rows, which is exactly the case
-         where the binding is absent. #}
+      {# Why: see docs/adr/0040-wod-confirm-form-saves-without-script.md #}
       <input type="hidden" name="entry_count" x-ref="entryCount"
              value="{{ form_rows }}" :value="base + extraRows.length">
-      {# A row for a DIFFERENT movement, which "+ add set" cannot give: that
-         one clones the movement of the row it sits in and increments its set
-         number, which is right for another set and wrong for another exercise.
-         Reaching a second movement used to mean adding a "set" and then changing
-         its select, so the only labelled way in described the wrong action. #}
+      {# Why: "+ add set" clones the movement of its row and bumps the set number, which is wrong for another exercise. #}
       <button type="button" class="btn btn-outline" @click="addExercise()"
               x-show="!atLimit" style="margin-bottom:0.75rem;">{{ _("+ add exercise") }}</button>
       <p class="text-muted" x-show="atLimit" x-cloak style="margin-bottom:0.75rem;">
         {% trans %}One save takes at most {{ max_entries }} rows. Save these entries and add the rest in the next step.{% endtrans %}</p>
       <div>
       <button type="submit" class="btn btn-primary">{{ _("Save entries") }}</button>
-      {# The supported way to end with the note and no entries. formnovalidate so
-         a half-filled row cannot block the exit. #}
+      {# Why: the supported way to end with the note and no entries; formnovalidate so a half-filled row cannot block the exit. #}
       <button type="submit" name="action" value="discard" formnovalidate
               class="btn btn-outline" style="margin-left:0.5rem;" data-confirm="{{ _("Discard the parsed entries? The note stays in your training history.") }}">
         {{ _("Discard entries") }}

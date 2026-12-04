@@ -1,8 +1,4 @@
-{#- Cards, then the poller that asks for the next set. The poller lives in the
-    swapped content on purpose: that is what lets each response choose its own
-    interval, so an idle tray costs one request every 20s while live work is
-    followed closely. The tray section itself is never swapped, so it keeps its
-    initial load trigger. -#}
+{# Why: the poller lives in the swapped content so each response sets its own interval (one request per 20s when idle); the tray section keeps its load trigger. -#}
 {%- set in_tray = true -%}
 {%- for job in jobs %}{% include "partials/job_status.html" %}{% endfor -%}
 <div class="tray-poller" aria-hidden="true"

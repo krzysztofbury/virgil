@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cleans up or restores rows another test wrote and the suite passes in any
   order (#264). The `client` and `auth_client` fixtures restore that copy and
   the signed-in cookies per test.
+- Template comments in `app/templates/` are one-line `Why:` comments (#266):
+  section labels that repeated the markup are gone, and the WOD confirm form's
+  no-script contract and the legal pages' self-hosting rules moved to
+  `docs/adr/0040-wod-confirm-form-saves-without-script.md` and
+  `docs/adr/0041-legal-pages-describe-the-hosted-instance.md`. The note asking
+  for a lawyer's read of the terms' liability section is now #289. Nothing
+  rendered changes.
 - The comments in `app/static/` (CSS and JavaScript) are one-line `Why:`
   reasons or gone (#266): section banners and comments that restated the code
   are removed, and two contracts move to ADRs, offline mode
@@ -109,8 +116,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The nine WOD parser, capture and scoring tests a test audit marked for
   replacement (#258). A capture test now proves that a model's set number
   below 1 reaches the confirm form as set 1, which the form accepts.
+- The guard in migration 021 that returned when `exercise_library` did not
+  exist (#292). Migration 009 creates the table and the runner applies
+  migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- The medical record import stores a blood result only when its date is a valid
+  date of today or earlier, in canonical `YYYY-MM-DD` form, the rule the Blood
+  Work forms follow since #249. The import's job card says how many results it
+  skipped as dated after today or without a valid date (#293). The notification
+  tray shows that note too and keeps the card until it is dismissed, the way it
+  keeps a failure, instead of clearing it after six seconds.
+- The WOD parser no longer reads one listed movement across a `/` or `+`
+  in the note: "burpees + pull-ups" is Burpee and Pull-up, not the Burpee
+  Pull-up alias, and "snatch + pull-ups" no longer refuses Snatch. A library
+  name that writes the separator itself still matches where the note writes it
+  the same way, and a "+" matches an "&" there, so "clean + jerk" is still
+  Clean & Jerk (#294).
 - The WOD note check credits each written phrase to the longest listed
   movement it names, so "bench press" no longer also accepts Overhead Press
   (alias "press"), and "bent-over row", "power clean" and "ring dips" no longer

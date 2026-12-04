@@ -1727,6 +1727,8 @@ details > :not(summary) { margin-top: 1rem; }
 .notification-tray .job-status-queued .job-status-heading p,
 .notification-tray .job-status-running .job-status-heading p,
 .notification-tray .job-status-succeeded .job-status-heading p { display: none; }
+.notification-tray .job-status-succeeded.job-status-notice .job-status-heading p { display: block; }
+.notification-tray .job-status-notice .job-status-heading { align-items: flex-start; }
 /* Why: without flex:0 0 auto the badge's nowrap and the fixed dismiss button overflow the card instead of squeezing the title. */
 .job-status-heading-end { flex: 0 0 auto; display: flex; align-items: center; gap: 0.25rem; }
 

@@ -1,6 +1,4 @@
-{# Life scores: the latest assessment first, what changed since the one before,
-   then the trend, the form and the history. Assessments arrive from this form or
-   from an agent over MCP, so a row may hold only some of its fields. #}
+{# Why: assessments arrive from this form or from an agent over MCP, so a row may hold only some of its fields. #}
 {% macro change_text(value, places) -%}
 {{ ('%+.' ~ places ~ 'f') | format(value) }}
 {%- endmacro %}
@@ -77,8 +75,7 @@
             <h3>{{ _("Over time") }}</h3>
             {% with range_label = _("Life score history window") %}{% include "partials/range_picker.html" %}{% endwith %}
         </div>
-        {# Power level by default, each area one legend tap away. The table under
-           History is the same data as text. #}
+        {# Why: power level by default, each area one legend tap away; the table under History is the same data as text. #}
         {% if life_history | length >= 2 %}
         <div class="chart-container">
             <canvas id="lifeHistoryChart" height="200" role="img"
