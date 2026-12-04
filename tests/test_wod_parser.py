@@ -766,7 +766,6 @@ def test_a_longer_name_never_spans_two_parts_of_the_note(tmp_path, monkeypatch, 
     assert result.unmatched == []
 
 
-
 def test_a_listed_name_with_a_plus_or_slash_matches_only_with_that_separator(tmp_path, monkeypatch):
     """A name may carry the separator itself; the note must write it in the same place."""
     library = {"Snatch + Overhead Squat": [], "Snatch": [], "Overhead Squat": [], "Clean/Jerk Complex": []}
