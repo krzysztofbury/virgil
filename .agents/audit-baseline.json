@@ -215,7 +215,6 @@
     "tests/test_rate_limit.py": 4,
     "tests/test_registration.py": 2,
     "tests/test_required_totp.py": 1,
-    "tests/test_scheduler_runs_paid_jobs.py": 2,
     "tests/test_server_settings.py": 2,
     "tests/test_settings_library.py": 5,
     "tests/test_startup_alert.py": 1,
@@ -233,14 +232,5 @@
     "tests/test_wod_manual_entry.py": 9,
     "tests/test_wod_parser.py": 12
   },
-  "to_delete": {
-    "tests/test_backup.py": 1,
-    "tests/test_blood_result_corrections.py": 1,
-    "tests/test_bloodwork_mobile.py": 2,
-    "tests/test_i18n_catalog.py": 2,
-    "tests/test_llm_reasoning_effort.py": 1,
-    "tests/test_mailer.py": 1,
-    "tests/test_paid_llm_onboarding.py": 1,
-    "tests/test_scheduler_runs_paid_jobs.py": 1
-  }
+  "to_delete": {}
 }
