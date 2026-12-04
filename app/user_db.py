@@ -31,7 +31,7 @@ async def create_user_db(db_filename: str) -> None:
 
         await run_migrations(db)
     finally:
-        # A failed migration must not leave the connection's thread running.
+        # Why: a failed migration must not leave the connection's thread running.
         await db.close()
 
 
@@ -57,8 +57,7 @@ async def open_user_db(db_filename: str) -> aiosqlite.Connection:
     db.row_factory = aiosqlite.Row
     await db.execute("PRAGMA journal_mode=WAL")
     await db.execute("PRAGMA foreign_keys=ON")
-    # Requests, the scheduler, and webhook syncs write concurrently — wait for
-    # a held lock instead of failing instantly with "database is locked".
+    # Why: requests, the scheduler and webhook syncs write concurrently; wait for a held lock instead of "database is locked".
     await db.execute("PRAGMA busy_timeout=5000")
     return db
 

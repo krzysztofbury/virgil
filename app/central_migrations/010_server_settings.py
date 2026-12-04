@@ -29,8 +29,7 @@ async def up(db: aiosqlite.Connection) -> None:
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )"""
     )
-    # Accepting the terms includes the explicit consent to health data (art. 9
-    # GDPR) the privacy policy describes. Accounts made before stay NULL.
+    # Why: accepting the terms includes the explicit consent to health data (art. 9 GDPR); accounts made before stay NULL.
     await db.execute("ALTER TABLE users ADD COLUMN terms_accepted_at TEXT")
 
 

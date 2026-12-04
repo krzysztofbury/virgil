@@ -35,40 +35,14 @@ LIBRARY_SECTIONS = ("Warmup", "Core", "Cardio", "Stretching")
 
 MAX_TAG_LEN = 40
 
-# B3 (2026-07-31 review): MAX_TAG_LEN bounds one tag; nothing bounded how many
-# a single entry could carry. Measured: 200,000 tags accepted in 0.25s.
-# api.py's _replace_tags and settings.py's tag-replace both issue one
-# `await db.execute(INSERT)` per tag INSIDE the write transaction, holding the
-# SQLite write lock for as long as the caller's tag list is long, and every
-# distinct tag then renders as a chip (Training page) and an `x-data` entry
-# (Settings) -- so an unbounded list is a write-lock-hold and a page-weight
-# problem, not merely wasted storage. The caller here is an LLM over MCP: "the
-# model produced an enormous list" is normal operation, not an attack that
-# needs a threat model to justify guarding against. Same discipline this
-# codebase already applies to the library's own vocabulary size --
-# MAX_LIBRARY_MOVEMENTS = 500 in wod_parser.py, with a loud assert rather than
-# a silent truncation.
+# Why: see docs/adr/0023-movement-tags-bounded-and-ascii-folded.md
 MAX_TAGS_PER_ENTRY = 12
 
-# Free-form tags with normalisation on write. The category field this replaces
-# was raw free text with a datalist, which is how a program label ("Workout A
-# (KB full-body)") became a category. Normalising here means "Kettlebell",
-# "KETTLEBELL" and "Kettle Bell " are one tag rather than three.
+# Why: see docs/adr/0023-movement-tags-bounded-and-ascii-folded.md
 _TAG_INVALID_CHARS = re.compile(r"[^a-z0-9-]+")
 _TAG_DASHES = re.compile(r"-{2,}")
 
-# Tags are ASCII kebab-case slugs, deliberately -- the `name` column stays
-# full Unicode, only tags get folded. NFKD + ascii-encode alone is NOT enough:
-# it decomposes an accented vowel (é, ć) into a base letter plus a combining
-# mark that the ascii encode then drops cleanly, but a letter that is its own
-# member of an alphabet rather than a decorated Latin vowel -- Polish "ł"
-# chief among them -- has no decomposition and simply gets deleted by the
-# ascii encode, same as it was deleted by the old invalid-char filter. Measured:
-# NFKD-only turns "siłowy" into "siowy" and "żółty" into "zoty" -- exactly the
-# defect this transliteration step exists to fix, just narrower. The explicit
-# map below runs BEFORE NFKD to catch what NFKD cannot decompose. Keys are
-# lowercase because this only ever runs after `.strip().lower()`, and Python's
-# Unicode-aware str.lower() already folds "Ł" -> "ł".
+# Why: see docs/adr/0023-movement-tags-bounded-and-ascii-folded.md
 _TAG_TRANSLITERATE = str.maketrans(
     {
         "ł": "l",
@@ -116,7 +90,7 @@ class LibraryWriteError(LocalizedError):
     def __init__(self, status: int, message: str, **params):
         super().__init__(message, **params)
         self.status = status
-        # The English text, for the API; pages use localized().
+        # Why: the English text goes to the API; pages use localized().
         self.message = str(self)
 
 
@@ -154,22 +128,13 @@ def normalize_tags(raw: list[str] | str | None) -> list[str]:
     if raw is None:
         return []
     items = raw.split(",") if isinstance(raw, str) else list(raw)
-    # Use dict instead of set to preserve insertion order (Python 3.7+) and
-    # deduplicate by key. This makes sorted() essential — without it, the
-    # output order becomes dependent on input order rather than alphabetical,
-    # which tests can then verify deterministically. A set would leave the
-    # mutation `sorted(out)` → `list(out)` undetectable on some random seeds.
+    # Why: a dict, not a set, so dropping the sorted() below changes the output on every run, not only on some seeds.
     out: dict[str, None] = {}
     for item in items:
         if not str(item).strip():
             continue
         out[normalize_tag(str(item))] = None
-    # B3: bounded on the DEDUPLICATED count, not the raw input length --
-    # `out` is exactly the set of rows _replace_tags is about to INSERT one
-    # at a time inside the caller's write transaction, and exactly the set of
-    # chips/datalist entries that render afterward, so that's the count that
-    # actually matters here. Raising here means both callers reject before
-    # their INSERT loop ever runs a single statement.
+    # Why: see docs/adr/0023-movement-tags-bounded-and-ascii-folded.md
     if len(out) > MAX_TAGS_PER_ENTRY:
         raise LibraryWriteError(
             422, N_("at most {limit} tags allowed per entry, got {count}"), limit=MAX_TAGS_PER_ENTRY, count=len(out)
@@ -305,37 +270,11 @@ async def validate_library_write(
             name = normalize_library_text(fields["name"], 100)
             if not name:
                 raise LibraryWriteError(422, N_("name cannot be blank"))
-            # B2 (2026-07-31 review): this decides "is this a rename at all" --
-            # a DIFFERENT question from "is this the same movement", which is
-            # what _name_taken/_training_history_exists_for below decide (both
-            # deliberately Unicode-aware, per their own docstrings) and what
-            # resolve_movement() (wod_movements.py) decides when the next WOD
-            # gets parsed (deliberately SQL-only, ASCII lower()). A Python
-            # str.lower() comparison HERE used to let a change through as "not
-            # a rename" whenever Python's Unicode-aware fold treated old and
-            # new as equal -- e.g. capitalising a Polish letter ('ćwiczenie
-            # na łydki' -> 'Ćwiczenie na łydki'). That bypassed both the
-            # collision check and the I2 history guard below and still wrote
-            # the new spelling to the column. resolve_movement's SQL lower()
-            # does NOT fold that same pair the same way (it leaves non-ASCII
-            # letters untouched), so the next WOD mentioning the new spelling
-            # failed to match the training_exercises row logged under the old
-            # one and created a second row, splitting history across two ids
-            # (reproduced end-to-end: library id=74, training_exercises id=28
-            # with logged history, this rename accepted, resolve_movement then
-            # returned a NEW id=29 for the "same" movement). The trigger must
-            # be at least as loose as the loosest downstream comparison, so
-            # this is now an exact string comparison -- ANY change trips it,
-            # and the checks below decide whether the DB actually considers it
-            # a different movement.
+            # Why: see docs/adr/0024-library-rename-compares-exact-strings.md
             if name != existing["name"]:
                 if await _name_taken(db, name, exclude_id=entry_id):
                     raise LibraryWriteError(409, N_("{name} already exists"), name=repr(name))
-                # I2: a rename must not orphan training_exercises rows still
-                # holding history under the OLD name — resolve_movement()
-                # matches training_exercises by name, so the next WOD
-                # mentioning the new name would create a SECOND row and
-                # split the movement's Personal Best/volume history in two.
+                # Why: see docs/adr/0024-library-rename-compares-exact-strings.md
                 if await _training_history_exists_for(db, existing["name"]):
                     raise LibraryWriteError(
                         409,

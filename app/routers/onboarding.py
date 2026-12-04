@@ -50,9 +50,7 @@ def _safe_float(value: str) -> float | None:
     return parsed if math.isfinite(parsed) else None
 
 
-# Goal areas by their fixed display_order (seeded by migration 001): 1 Life Planning,
-# 2 Spirituality, 3 Health, 4 Work, 5 Social Life, 6 Growth, 7 Relaxation, 8 Family.
-# Looked up by order, not name, so a renamed or translated area still matches.
+# Why: areas match by migration 001's display_order, not name, so a renamed or translated area still matches.
 GOAL_CATEGORY_MAP = {
     "mind": [2, 6],
     "body": [3],
@@ -87,9 +85,7 @@ async def onboarding_page(request: Request, step: int = 0, job_id: int | None = 
         for row in rows:
             goals[row["area_name"]] = row["content"]
 
-    # Step 3's four fields, each saved as a 10-year goal in one of Goals' areas:
-    # what each field already holds, and the area name it goes to, read from the
-    # table because areas can be renamed.
+    # Why: areas can be renamed, so the area each step 3 field goes to is read from the table.
     end_goals, end_goal_areas = {}, {}
     if step == 3:
         for row in await db.execute_fetchall(
@@ -114,8 +110,7 @@ async def onboarding_page(request: Request, step: int = 0, job_id: int | None = 
             "request": request,
             "step": step,
             "profile": profile,
-            # Saving a step lands on the next one, where the progress bar says so and a
-            # toast would sit on Next. A factory reset or a new account lands before that.
+            # Why: from step 2 the progress bar confirms a save, and a toast would sit on Next.
             "quiet_confirmations": requested_step > 1,
             "goals": goals,
             "end_goals": end_goals,
@@ -358,7 +353,7 @@ async def confirm_onboarding(request: Request, without_ai: str = Form("")):
     db = get_user_db_from_request(request)
     profile = await get_profile(db) or {}
 
-    # A keyword match is free and deterministic, so it stays on the request path.
+    # Why: a keyword match is free and deterministic, so it stays on the request path.
     if apply_feniks_trigger_words(profile):
         from app.services.habits import track
 

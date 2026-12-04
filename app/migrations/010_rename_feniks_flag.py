@@ -9,7 +9,7 @@ import aiosqlite
 
 
 async def up(db: aiosqlite.Connection) -> None:
-    # Carry the old value over (INSERT OR IGNORE keeps an already-present new key), then drop the old.
+    # Why: INSERT OR IGNORE keeps an already-present new key when the old value is carried over.
     await db.execute(
         "INSERT OR IGNORE INTO app_settings (key, value) "
         "SELECT 'feature_no_porn', value FROM app_settings WHERE key = 'feature_feniks'"

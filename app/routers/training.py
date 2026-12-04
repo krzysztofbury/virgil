@@ -48,56 +48,37 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-# Rows one confirm submission may carry. Exceeding it rejects the WHOLE
-# submission (see the entry_count check in confirm_wod), so the confirm template
-# is given this number and stops adding rows at it, rather than letting the user
-# build a form that cannot be saved and losing the lot on submit.
+# Why: one row too many rejects the whole confirm, so the template stops adding rows at this number.
 MAX_CONFIRM_ENTRIES = 200
 
-# Blank rows offered when the parser produced nothing to review.
-#
-# One row was not a manual-entry path. It holds a single set of a single
-# movement, and a WOD is never that: the note that motivated this carried a
-# warm-up, six snatch singles and a three-movement AMRAP. The add-row buttons
-# are Alpine, which loads deferred from a CDN with no vendored fallback, so on
-# the exact screen a parse failure lands on, these server-rendered rows are the
-# only manual entry that survives that script not arriving.
-#
-# Blank rows cost nothing on submit: confirm_wod resolves an empty movement to
-# None and skips the row, the same way it treats the skip option.
+# Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
 SEED_ROWS_ON_PARSE_FAILURE = 5
 
-# Skipped movement names listed in the message. A bounded list keeps one bad
-# parse from building a redirect URL nothing will accept.
+# Why: a bounded list keeps one bad parse from building a redirect URL nothing will accept.
 MAX_SKIPPED_NAMED = 5
 
-# History is split by calendar year. Bounds stop a hand-typed year from asking
-# SQLite and calendar to work with nonsense while retaining imported history.
+# Why: a hand-typed year must not send nonsense to SQLite and calendar, yet imported history stays.
 MIN_HISTORY_YEAR = date.min.year
 MAX_HISTORY_YEAR = date.max.year
 
-# A pending list longer than this means something upstream is wrong, so the page
-# says so instead of growing without limit.
+# Why: a pending list longer than this means something upstream is wrong, so the page says so.
 MAX_PENDING_LISTED = 50
 MAX_DAY_SESSIONS = 20
 MAX_PB_SOURCE_ENTRIES = 10000
 MAX_PB_MOVEMENTS = 50
 MAX_PB_RECORDS_PER_MOVEMENT = 12
-# Training keeps its own names, so a movement meets the library by exact name, then
-# by alias: "Pull-ups" here is "Pull-up" there.
+# Why: training keeps its own names, so "Pull-ups" here meets the library's "Pull-up" by alias.
 _PB_LIBRARY_JOIN = """LEFT JOIN exercise_library lib ON lib.id = COALESCE(
                (SELECT id FROM exercise_library WHERE name = tex.name COLLATE NOCASE),
                (SELECT library_id FROM exercise_aliases WHERE alias = tex.name)
            )"""
-# A loaded Core set, or a bare one on a movement done with the body alone, which
-# needs the effort the movement is measured in: reps, or time.
+# Why: a bare set counts only on a bodyweight movement, by the effort it is measured in (reps or time).
 _PB_COUNTED = """tex.section = 'Core'
              AND (te.weight > 0 OR (lib.default_equipment = 'bodyweight'
                   AND CASE WHEN tex.metric = 'time' THEN te.duration > 0 ELSE te.reps > 0 END))"""
 
 
-# The picker puts recently logged movements on top. A flat library listing makes
-# the user scan 70 rows to find the movement they did last week.
+# Why: a flat library listing makes the user scan 70 rows for the movement they did last week.
 RECENT_MOVEMENT_DAYS = 60
 RECENT_MOVEMENT_LIMIT = 8
 
@@ -172,8 +153,7 @@ def _confirm_rows(parsed: dict, seed_rows: int) -> list[dict]:
     rows: list[dict] = []
     for entry in parsed.get("entries") or []:
         if not isinstance(entry, dict):
-            # Same reasoning as the parser's own guard: a non-object carries no
-            # movement name, so there is nothing to render or resolve.
+            # Why: as in the parser's own guard, a non-object carries no movement name to render or resolve.
             logger.warning("confirm rows skipped a non-object entry: %r", entry)
             continue
         rows.append(
@@ -426,9 +406,7 @@ async def training_page(
 ):
     db = get_user_db_from_request(request)
 
-    # Sessions with a pending parse come first, and independently of the history
-    # window: a backdated capture used to fall off the newest-20 list together
-    # with the one link that leads back to its confirm screen.
+    # Why: a backdated capture fell off the newest-20 list with the only link back to its confirm screen.
     pending_rows = await db.execute_fetchall(
         "SELECT id, date, notes FROM training_sessions WHERE wod_parsed IS NOT NULL ORDER BY date DESC LIMIT ?",
         (MAX_PENDING_LISTED + 1,),
@@ -479,7 +457,7 @@ async def training_page(
     monday = today - timedelta(days=today.weekday())
     monday_str = monday.isoformat()
 
-    # Session count (simple count, no join inflation)
+    # Why: a plain count, since a join with entries would inflate it.
     session_count_row = await db.execute_fetchall(
         "SELECT COUNT(*) as cnt FROM training_sessions WHERE date BETWEEN ? AND ?",
         (monday_str, today.isoformat()),
@@ -521,8 +499,7 @@ async def training_page(
         (pb_since, today.isoformat(), MAX_PB_SOURCE_ENTRIES + 1),
     )
     personal_bests_overflow = len(pb_rows) > MAX_PB_SOURCE_ENTRIES
-    # A load on other equipment than the movement's usual one is a separate
-    # record: a 12 kg dumbbell hang snatch is not a 12 kg barbell one.
+    # Why: a 12 kg dumbbell hang snatch is not a 12 kg barbell one, so other equipment is its own record.
     personal_bests_by_id: dict[tuple, dict] = {}
     for row in pb_rows[:MAX_PB_SOURCE_ENTRIES]:
         other = row["other_equipment"]
@@ -531,7 +508,7 @@ async def training_page(
             {
                 "name": f"{row['name']} ({EQUIPMENT_LABELS.get(other, other)})" if other else row["name"],
                 "metric": row["metric"],
-                # On a bodyweight movement the load is on top of the body: +20 kg.
+                # Why: on a bodyweight movement the load is on top of the body (+20 kg).
                 "added_load": bool(row["added_load"]) and not other,
                 "display_order": row["display_order"],
                 "max_weight": 0,
@@ -556,7 +533,7 @@ async def training_page(
                 pb.pop("records_by_effort").items(), key=lambda item: (item[0] is None, item[0] or 0)
             )
         ]
-        # A bare set beats nothing but another one: only the best of them is a record.
+        # Why: a bare set beats only another bare set, so only the best of them is a record.
         if best_bare := pb.pop("best_bare_effort"):
             records.append({"effort": best_bare, "max_weight": 0})
         if len(records) > MAX_PB_RECORDS_PER_MOVEMENT:
@@ -575,16 +552,14 @@ async def training_page(
             "kpi_reps": kpi_reps,
             "personal_bests": personal_bests,
             **pb_range,
-            # Any loaded Core set at all, in or out of the window: the card and
-            # its picker stay whenever another window could show something.
+            # Why: the card and its picker stay whenever another window could show a loaded Core set.
             "has_loaded_sets": bool(
                 await db.execute_fetchall(
                     f"SELECT 1 FROM training_entries te JOIN training_exercises tex ON te.exercise_id = tex.id "  # noqa: S608
                     f"{_PB_LIBRARY_JOIN} WHERE {_PB_COUNTED} LIMIT 1"
                 )
             ),
-            # One token per rendered page. capture_wod uses it to tell a replay
-            # of THIS page's submission from a genuine second capture.
+            # Why: one token per rendered page lets capture_wod tell a replay from a genuine second capture.
             "capture_token": uuid4().hex,
             "pending_sessions": pending_sessions,
             "pending_overflow": pending_overflow,
@@ -597,8 +572,6 @@ async def training_page(
             "open_day": open_day,
             "open_day_summary": open_day_summary,
             "open_day_sessions": open_day_sessions,
-            # For correcting a set in the day dialog: the movement names the
-            # library knows, and the equipment a set can name.
             "movement_names": [m["name"] for m in await canonical_movements(db)] if open_day else [],
             "equipment_options": [(value, EQUIPMENT_LABELS[value]) for value in EQUIPMENT],
             "day_has_newer": day_has_newer,
@@ -630,9 +603,7 @@ async def _resolve_capture_replay(db, capture_token, session_date, wod_text, dur
         "SELECT id, date, notes FROM training_sessions WHERE capture_token = ?", (capture_token,)
     )
     if not owner:
-        # The unique index refused the row but no session owns the token, so the
-        # cause is something else entirely. Do not write a second session on a
-        # guess.
+        # Why: no session owns the refused token, so the cause is something else; never write a second session.
         logger.warning("capture claim for token %r failed and matched no session", capture_token)
         return None, None
 
@@ -680,10 +651,7 @@ async def capture_wod(request: Request):
 
     duration_int = _parse_int_in_range(form.get("duration_minutes"), 1, int(DURATION_MINUTES_MAX))
 
-    # One capture per click. The token is minted by the form GET /training
-    # rendered, so a double submit, an F5 or a bfcache replay all carry the same
-    # value and the unique index refuses the second row. That refusal is a
-    # decision, not an error: see _resolve_capture_replay.
+    # Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
     capture_token = truncate(form.get("capture_token", "").strip(), 64) or None
     try:
         cursor = await db.execute(
@@ -696,7 +664,7 @@ async def capture_wod(request: Request):
         await db.rollback()
         replay_id, session_id = await _resolve_capture_replay(db, capture_token, session_date, wod_text, duration_int)
         if replay_id is not None:
-            # Same token, same note: the first request already stored the parse.
+            # Why: same token, same note: the first request already stored the parse.
             return success_redirect(
                 request,
                 f"/training/wod/confirm/{replay_id}",
@@ -705,9 +673,7 @@ async def capture_wod(request: Request):
         if session_id is None:
             return error_redirect(request, "/training", _("The training note could not be saved."))
 
-    # The paid parse belongs to the worker. The note is already committed, so a
-    # parse that never runs costs structure, never the record - and the confirm
-    # screen waits for it instead of this request doing so.
+    # Why: the note is already committed, so a worker parse that never runs costs structure, never the record.
     try:
         result = await enqueue_paid_llm_job(
             db,
@@ -716,8 +682,7 @@ async def capture_wod(request: Request):
             idempotency_key=paid_llm_job_key(WOD_PARSE_JOB_KIND, str(session_id)),
         )
     except ActiveWorkloadConflictError:
-        # Only a key owned by another kind lands here now; say so instead of
-        # promising a parse that is not coming.
+        # Why: only a key owned by another kind lands here, so promise no parse that is not coming.
         return error_redirect(
             request,
             "/training",
@@ -766,8 +731,7 @@ async def wod_confirm_page(request: Request, session_id: int, job_id: int | None
     rows = await db.execute_fetchall("SELECT id, date, wod_parsed FROM training_sessions WHERE id = ?", (session_id,))
     if not rows or not rows[0]["wod_parsed"]:
         if rows and await _parse_job_in_flight(db, session_id):
-            # The note is safe and the parse is still owed. Wait here rather
-            # than bouncing the user to a page that cannot explain why.
+            # Why: the parse is still owed, and the page a redirect would land on cannot explain why.
             return templates.TemplateResponse(
                 request,
                 "wod_confirm.html",
@@ -779,13 +743,7 @@ async def wod_confirm_page(request: Request, session_id: int, job_id: int | None
                     "current_job": await _current_job(db, job_id),
                 },
             )
-        # Unknown session, or one not created by the WOD capture flow (no
-        # stored parse result to show) - nothing to confirm here.
-        #
-        # The waiting panel polls this route with hx-select="#wod-confirm-root".
-        # XHR follows a 303 transparently, so htmx would select that id out of
-        # /training, find nothing, and swap the panel away: a blank screen with
-        # no way forward. Tell htmx to navigate instead.
+        # Why: htmx follows a 303 inside its XHR and would swap the polled panel away, so HX-Redirect navigates.
         if request.headers.get("HX-Request") == "true":
             return Response(status_code=200, headers={"HX-Redirect": "/training"})
         return RedirectResponse("/training", status_code=303)
@@ -796,28 +754,15 @@ async def wod_confirm_page(request: Request, session_id: int, job_id: int | None
     try:
         parsed = json.loads(session["wod_parsed"])
     except json.JSONDecodeError, TypeError, ValueError:
-        # A corrupt stored value must not 500 this GET forever (M3, rides
-        # along with I3).
+        # Why: a corrupt stored value must not 500 this GET forever.
         unusable = "corrupt JSON"
     else:
         if not isinstance(parsed, dict):
-            # M3 covered "json.loads raised" but not "json.loads succeeded and
-            # returned something that is not a mapping". `null`, `[]`, `123` and
-            # `"x"` are all valid JSON and every one of them reached
-            # parsed.get(...) below as an AttributeError — a permanent 500 on the
-            # very GET that guard exists to keep reachable.
+            # Why: `null`, `[]` or `123` is valid JSON that would still reach parsed.get() as an AttributeError.
             unusable = f"{type(parsed).__name__}, not an object"
 
     if unusable:
-        # Clear it rather than redirecting and leaving it armed. An unreadable
-        # parse carries no information, so nothing is lost — but leaving it in
-        # place kept the session flagged "Finish" on /training forever, behind a
-        # link that only redirects back here. The user's only escape was deleting
-        # the session, which cascades and takes the raw note with it: exactly what
-        # this screen's own prose tells them not to do.
-        #
-        # A write on a GET, deliberately: it is idempotent, repairs local
-        # corruption, and touches only a value that could never be read.
+        # Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
         logger.warning("wod_parsed for session %s is unusable (%s) — clearing it", session_id, unusable)
         await db.execute("UPDATE training_sessions SET wod_parsed = NULL WHERE id = ?", (session_id,))
         await db.commit()
@@ -827,14 +772,7 @@ async def wod_confirm_page(request: Request, session_id: int, job_id: int | None
         movements = await canonical_movements(db)
         library_error = ""
     except AssertionError as exc:
-        # I5 bounds the CrossFit vocabulary with an assert in canonical_movements().
-        # POST /api/library is MCP-callable, so the library can grow past that
-        # bound between capture (where I3's broadened `except Exception` already
-        # absorbs this) and the user opening this GET — which had no guard at
-        # all. Left unguarded, that reopens exactly the failure class I3 was
-        # written to eliminate: a permanent 500 on a session whose note and
-        # wod_parsed are already safely stored. Degrade instead — empty picker,
-        # error surfaced, same shape as the M3 guard on json.loads above.
+        # Why: POST /api/library can grow the vocabulary past its assert after capture; degrade, never a lasting 500.
         logger.warning("WOD confirm movements list unavailable for session %s: %s", session_id, exc)
         movements = []
         library_error = str(exc)
@@ -887,13 +825,11 @@ async def _render_confirm(
 
     parsed = parsed or {}
     if rows is None:
-        # No vocabulary means no seed rows: a picker whose only option is
-        # "skip" is a manual-entry path that cannot write anything.
+        # Why: a picker whose only option is "skip" cannot write anything, so no vocabulary means no seed rows.
         rows = _confirm_rows(parsed, SEED_ROWS_ON_PARSE_FAILURE if movements else 0)
         parsed_row_count = len(parsed.get("entries") or []) + len(parsed.get("unmatched") or [])
     else:
-        # A re-render always has rows on screen, so the "nothing parsed" prose
-        # below is not the message this screen needs to carry.
+        # Why: a re-render always has rows on screen, so the "nothing parsed" prose does not apply.
         parsed_row_count = len(rows)
 
     return templates.TemplateResponse(
@@ -971,26 +907,7 @@ async def confirm_wod(request: Request):
     if session_id is None:
         return error_redirect(request, "/training", _("That training session id is not valid."))
 
-    # "Discard this parse": the supported way to end up with the note and no
-    # entries. Without an explicit exit, "I reviewed this and want none of it" is
-    # byte-identical to "nothing resolved", and one of the two has to be refused.
-    #
-    # Hoisted above every field check on purpose. It reads no entry_* field and
-    # no entry_count, so validating them first could only ever refuse it — and it
-    # did: the parser applies no upper bound to reps/weight/duration, so an LLM
-    # returning `reps: 5000` for "row 5000m" put a value past REPS_MAX into
-    # wod_parsed, which the GET rendered straight back into the form. Every
-    # submission then bounced off _confirm_int, discard included. The worse the
-    # parse, the more surely the escape hatch was unavailable. `formnovalidate`
-    # on the button does not help — it suppresses the browser's check, not this
-    # one.
-    #
-    # Conditioned the same way the consume below is. "Nothing to lose here" was
-    # wrong for any id other than the one on screen: a stale tab or a bfcache
-    # resubmission carrying an old session_id would discard a parse the user
-    # never looked at, silently and with a success redirect. Reaching another
-    # user's row is already impossible — app/auth.py opens the caller's own
-    # database file — but same-user collateral damage was not.
+    # Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
     if form.get("action") == "discard":
         cursor = await db.execute(
             "UPDATE training_sessions SET wod_parsed = NULL WHERE id = ? AND wod_parsed IS NOT NULL",
@@ -1008,12 +925,7 @@ async def confirm_wod(request: Request):
     entry_count_raw = form.get("entry_count")
     entry_count = _parse_int_in_range(entry_count_raw, 0, MAX_CONFIRM_ENTRIES)
     if entry_count is None:
-        # Two different causes, two different messages. They used to share one:
-        # "too many entries at once — try again", which sent a user whose
-        # entry_count was missing or unparseable looking for a row-count problem
-        # they did not have, and told them to retry an action that could not
-        # succeed. Absent/blank is the interesting case — it means the hidden
-        # field never made it into the submission.
+        # Why: a missing entry_count is a lost hidden field, not a row-count problem, and a retry cannot fix it.
         logger.warning(
             "WOD confirm rejected for session %s: entry_count=%r out of [0, 200]", session_id, entry_count_raw
         )
@@ -1054,12 +966,7 @@ async def confirm_wod(request: Request):
             ),
         )
 
-    # B1: atomically consume the pending parse result. rowcount != 1 means
-    # "unknown session" or "already confirmed" (replay) — either way, redirect
-    # without writing rather than risk a second set of entries.
-    #
-    # The pending value is read first so it can be put back: see the re-arm
-    # below.
+    # Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
     pending_rows = await db.execute_fetchall("SELECT wod_parsed FROM training_sessions WHERE id = ?", (session_id,))
     pending = pending_rows[0]["wod_parsed"] if pending_rows else None
     cursor = await db.execute(
@@ -1075,40 +982,14 @@ async def confirm_wod(request: Request):
     for movement, set_number, reps, weight, duration, note, equipment in parsed_rows:
         exercise_id = await resolve_movement(db, movement)
         if exercise_id is None:
-            # A blank movement is the deliberate skip ("- skip", I4) and needs
-            # no report. A NAMED movement that does not resolve is a different
-            # thing: the user reviewed that row and it vanished anyway, with no
-            # message, because the guard below only fires when NOTHING resolved.
+            # Why: a blank movement is the deliberate skip, but a named one that resolves to nothing needs a report.
             if movement:
                 skipped.append(movement)
             continue
         rows.append((session_id, exercise_id, set_number, reps, weight, duration, note, equipment))
 
     if not rows:
-        # Nothing resolved, so the consume above took the parse from a session
-        # that gained nothing — and the confirm GET 303s away once wod_parsed is
-        # NULL, which strands the session with no form and no route back. Put it
-        # back and say so.
-        #
-        # Two earlier attempts guarded this *before* the consume, on whether any
-        # row named a movement. That predicate is not the one the write uses:
-        # resolve_movement also returns None for a name that resolves to nothing.
-        # A client can post any string, and an archived exercise_library row stops
-        # resolving once no training_exercises row carries that name — the
-        # training_exercises lookup runs first and reactivates archived rows
-        # there, so archiving alone only breaks movements never logged before.
-        # The guard has to be the postcondition itself — `rows` — not a proxy for
-        # it, so this sits after the resolve loop.
-        #
-        # Re-arming keeps B1 idempotent: atomicity comes from the conditional
-        # WHERE above, and a replay reaching this branch also writes nothing.
-        #
-        # rowcount == 1 above proves wod_parsed was non-NULL one statement
-        # earlier, so `pending` must carry it. Asserted rather than assumed: the
-        # read is in autocommit (sqlite3 issues BEGIN only before DML), and if it
-        # ever came back NULL this UPDATE would strand exactly the session this
-        # branch exists to save. The WHERE clause makes it structural — re-arm
-        # only what is still consumed.
+        # Why: see docs/adr/0032-wod-capture-and-confirm-keep-the-note.md
         assert pending is not None, f"session {session_id}: consume succeeded but no pending parse was read"
         await db.execute(
             "UPDATE training_sessions SET wod_parsed = ? WHERE id = ? AND wod_parsed IS NULL",
@@ -1178,7 +1059,7 @@ async def arm_manual_entry(request: Request, session_id: int):
     )
     await db.commit()
     if cursor.rowcount != 1:
-        # Another request armed it between the read and this write.
+        # Why: another request armed it between the read and this write.
         logger.warning("manual entry for session %s lost the arming race", session_id)
         return error_redirect(request, "/training", _("The session changed before manual entry opened."))
     return success_redirect(
@@ -1231,8 +1112,7 @@ async def edit_entry(request: Request, entry_id: int):
                 422, N_("time must be between 0 and {high} minutes"), high=int(DURATION_MINUTES_MAX)
             )
         stored = rows[0]["duration"]
-        # The form shows minutes to two decimals. When that is what came back,
-        # keep the stored seconds: converting 0.62 min back would turn 37 s into 37.2 s.
+        # Why: converting the two-decimal minutes back would turn a stored 37 s into 37.2 s.
         unchanged = stored is not None and minutes is not None and round(stored / 60, 2) == minutes
         entry = {
             "movement": str(form.get("movement") or ""),

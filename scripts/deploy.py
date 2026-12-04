@@ -61,10 +61,7 @@ _MANIFEST_TYPES = ", ".join(
     ]
 )
 
-# Runs on the host in /opt/virgil after the new container is healthy. Images
-# pulled by digest are never dangling, so `docker image prune` keeps them all;
-# this removes every image no container uses except the rollback pin in
-# release.env.previous. An image that cannot be removed is reported, never fatal.
+# Why: images pulled by digest are never dangling, so `docker image prune` would keep them all; images in use and the rollback pin stay.
 _IMAGE_CLEANUP = r"""
 if keep=$(docker ps --all --quiet | xargs -r docker inspect --format '{{.Image}}'); then
   previous=$(sed -n 's/^VIRGIL_IMAGE=//p' release.env.previous 2>/dev/null || true)
@@ -82,8 +79,7 @@ else
 fi
 """
 
-# Runs on the host as root. One release at a time; the new pin replaces the
-# old one only after the image is on disk.
+# Why: the new pin replaces the old one only once the image is on disk, so a failed pull never pins a missing image.
 _RELEASE_SCRIPT = (
     r"""
 set -eu
@@ -103,9 +99,7 @@ docker compose --file compose.yaml --env-file release.env up --detach --remove-o
 )
 
 
-# Runs on the host as root after a release, and only reads. Each line is
-# key=value; release_evidence() prints a value only when it has the expected
-# shape, so nothing else the host says reaches the output.
+# Why: release_evidence() prints a value only in its expected shape, so nothing else the host says reaches the output.
 _EVIDENCE_SCRIPT = r"""
 export LC_ALL=C
 cd /opt/virgil || exit 1
@@ -271,7 +265,7 @@ def wait_for_public_revision(base_url: str, revision: str, attempts: int = 10) -
         raise DeployError("the public URL must be https://")
     for attempt in range(attempts):
         try:
-            # Cloudflare answers 403 to urllib's default User-Agent.
+            # Why: Cloudflare answers 403 to urllib's default User-Agent.
             request = urllib.request.Request(f"{base_url}/login", headers={"User-Agent": _USER_AGENT})
             with urllib.request.urlopen(request, timeout=20) as response:  # nosec B310: https only
                 if serves_revision(response.read().decode(), revision):
@@ -300,9 +294,7 @@ def release(revision: str | None, base_url: str, *, public_check: bool = True) -
             wait_for_public_revision(base_url, revision)
             print(f"{base_url} serves {revision}.")
     finally:
-        # The new pin is live even when the public check fails; the record of
-        # that release needs the host fields too, and a re-run would report
-        # this pin as the previous one.
+        # Why: the pin is live even when the public check fails; its record needs the host fields, and a re-run would call it previous.
         print_release_evidence(image)
 
 
@@ -311,7 +303,7 @@ def print_release_evidence(image: str) -> None:
     try:
         host_output = ssh("sh -s", stdin=_EVIDENCE_SCRIPT.encode()).stdout.decode(errors="replace")
     except DeployError, OSError, subprocess.TimeoutExpired:
-        # The error text can carry the host address; it stays out of the output.
+        # Why: the error text can carry the host address.
         print("The host read for the evidence failed; its fields below are unavailable.", file=sys.stderr)
         host_output = ""
     for line in release_evidence(host_output, image, published_digest):

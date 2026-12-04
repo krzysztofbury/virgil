@@ -198,12 +198,11 @@ def aggregate(scores: list[CaseScore], runs: list[dict]) -> dict:
     expected = sum(s.expected_entries for s in scores)
     returned = sum(s.returned_entries for s in scores)
     paired = sum(s.paired for s in scores)
-    # A timed-out call's worst case counts against the budget, not as a price.
+    # Why: a timed-out call's worst case counts against the budget, not as a price.
     costs = [r["cost_usd"] for r in runs if r.get("cost_usd") is not None and not r.get("cost_estimated")]
     latencies = [r["latency_s"] for r in runs if r.get("latency_s") is not None]
     health = [r.get("json_health") for r in runs]
-    # A case tagged ambiguous has a defensible second reading, so it gets its
-    # own rate instead of moving the headline one.
+    # Why: an ambiguous case has a defensible second reading, so it gets its own rate instead of moving the headline one.
     clear = [s for s in scores if "ambiguous" not in s.tags]
     ambiguous = [s for s in scores if "ambiguous" in s.tags]
     return {

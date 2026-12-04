@@ -8,23 +8,9 @@ action sat off-screen inside a scroll container with no visible affordance.
 import sqlite3
 from datetime import date, timedelta
 
-import pytest
 from conftest import user_db_path
 
 from app.routers.bloodwork import marker_summary
-
-
-@pytest.mark.to_delete(issue=263)
-def test_summary_is_empty_without_results():
-    assert marker_summary({}) == {
-        "date": "",
-        "value": "",
-        "flag": "",
-        "previous": "",
-        "change": "",
-        "direction": "",
-        "trend": "",
-    }
 
 
 def test_summary_takes_the_latest_date_and_the_signed_change():
@@ -93,14 +79,6 @@ def test_the_trend_says_whether_a_move_is_good_news_for_that_marker():
     assert _trend(50, 50, 30, 100) == ""
 
 
-@pytest.mark.to_delete(issue=263)
-def test_summary_has_no_change_for_a_single_result():
-    summary = marker_summary({"2026-06-10": {"value": 5.4, "value_text": "", "flag": ""}})
-    assert summary["value"] == "5.4"
-    assert summary["previous"] == ""
-    assert summary["change"] == ""
-
-
 def test_summary_drops_the_change_for_a_text_result():
     """A text result ("negative", "traces") has no direction to report.
 
@@ -150,3 +128,38 @@ def test_bloodwork_page_renders_a_mobile_list(auth_client):
     template = Path("app/templates/bloodwork.html").read_text(encoding="utf-8")
     assert template.count("<thead>") == 1, "the matrix markup is duplicated instead of shared"
     assert template.count("results_matrix(") == 3, "expected one macro definition and two call sites"
+
+
+def test_a_marker_tested_once_shows_its_value_and_no_change(auth_client):
+    conn = sqlite3.connect(user_db_path())
+    try:
+        once = conn.execute(
+            "INSERT INTO blood_markers (category, name, unit, ref_low, ref_high, display_order) "
+            "VALUES ('ZZ Mobile', 'ZZ Once', 'ng/ml', 30, 400, 901)"
+        ).lastrowid
+        never = conn.execute(
+            "INSERT INTO blood_markers (category, name, unit, ref_low, ref_high, display_order) "
+            "VALUES ('ZZ Mobile', 'ZZ Never', 'ng/ml', 30, 400, 902)"
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO blood_results (marker_id, date, value, flag) VALUES (?, '2026-02-01', 77.5, '')", (once,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    try:
+        response = auth_client.get("/bloodwork/ZZ Mobile")
+    finally:
+        conn = sqlite3.connect(user_db_path())
+        conn.execute("DELETE FROM blood_results WHERE marker_id IN (?, ?)", (once, never))
+        conn.execute("DELETE FROM blood_markers WHERE id IN (?, ?)", (once, never))
+        conn.commit()
+        conn.close()
+    assert response.status_code == 200
+    rows = response.text[response.text.index('class="bw-list on-mobile"') :]
+    once_row = rows[rows.index("ZZ Once") : rows.index("</li>", rows.index("ZZ Once"))]
+    never_row = rows[rows.index("ZZ Never") : rows.index("</li>", rows.index("ZZ Never"))]
+    assert "77.5" in once_row
+    assert "from" not in once_row and "bw-trend" not in once_row, "one result has nothing to compare with"
+    assert '<span class="text-muted">-</span>' in never_row, "a marker without results shows a dash"

@@ -162,7 +162,7 @@ async def create_reset_link(request: Request, user_id: str):
     if user_id == admin["id"]:
         return error_redirect(request, USERS_TAB, _("Change your own password under Settings > Security."))
     if email := await _protected(user_id):
-        # Otherwise any admin could take over the operator's break-glass account.
+        # Why: any admin could otherwise take over the operator's break-glass account.
         return error_redirect(
             request,
             USERS_TAB,
@@ -189,7 +189,7 @@ async def reset_two_factor(request: Request, user_id: str):
     if user_id == admin["id"]:
         return error_redirect(request, USERS_TAB, _("Manage your own two-factor under Settings > Security."))
     if email := await _protected(user_id):
-        # Otherwise any admin could take over the operator's break-glass account.
+        # Why: any admin could otherwise take over the operator's break-glass account.
         return error_redirect(
             request,
             USERS_TAB,

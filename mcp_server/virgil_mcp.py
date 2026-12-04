@@ -46,7 +46,7 @@ CF_ID = os.environ.get("CF_ACCESS_CLIENT_ID", "")
 CF_SECRET = os.environ.get("CF_ACCESS_CLIENT_SECRET", "")
 
 mcp = MCPServer("virgil")
-# The shape app/api_paths.py routes to the features API; the API names the known flags.
+# Why: the shape app/api_paths.py routes to the features API; the API names the known flags.
 _FEATURE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 
 _client: httpx.Client | None = None
@@ -70,7 +70,7 @@ def _headers() -> dict:
     if not API_URL or not API_KEY:
         raise ToolError("Set VIRGIL_API_URL and VIRGIL_API_KEY environment variables")
     headers = {"X-API-Key": API_KEY}
-    if CF_ID and CF_SECRET:  # Cloudflare Access gate in front of the app
+    if CF_ID and CF_SECRET:  # Why: a self-hosted app may sit behind a Cloudflare Access gate
         headers["CF-Access-Client-Id"] = CF_ID
         headers["CF-Access-Client-Secret"] = CF_SECRET
     return headers
@@ -841,7 +841,7 @@ def delete_life_scores(date: str) -> dict:
     return _delete(f"/api/life-scores/{_day(date)}")
 
 
-# --- Finance (the finance scope: a token with it, or VIRGIL_API_FINANCE=true for the server key) ---
+# Why: the finance tools need the finance scope: a token with it, or VIRGIL_API_FINANCE=true for the server key.
 
 
 @mcp.tool()
@@ -972,7 +972,7 @@ def _probe(path: str) -> dict:
     try:
         resp = _http().get(path)
     except httpx.HTTPError as exc:
-        # No answer at all is the case this tool exists for: say what failed.
+        # Why: no answer at all is the case this tool exists for, so it says what failed.
         return {"status_code": None, "error": f"{type(exc).__name__}: {exc}"}
     try:
         body = resp.json()
@@ -1009,7 +1009,7 @@ def set_feature(name: str, enabled: bool) -> dict:
     plus sensitive (freedom) or finance (finance). Turning freedom on does not choose
     habits to track; that stays on the Settings page. Returns {"name", "enabled"}."""
     if not _FEATURE_NAME.fullmatch(name):
-        # Such a name never reaches the API's 404 (it is not an API path there).
+        # Why: such a name never reaches the API's 404, since it is not an API path there.
         raise ToolError(f"Unknown feature {name!r}: known are freedom, finance")
     return _put(f"/api/features/{quote(name, safe='')}", {"enabled": enabled})
 

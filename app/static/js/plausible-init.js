@@ -1,6 +1,4 @@
-// Plausible on Virgil's public pages (#179). Loaded only by the landing page,
-// the privacy policy and the terms. Sends page views of those paths alone,
-// without the query string, the fragment or the referrer.
+// Why: public pages only (#179), and a page view carries no query string, fragment or referrer.
 window.plausible = window.plausible || function () {
     (window.plausible.q = window.plausible.q || []).push(arguments);
 };

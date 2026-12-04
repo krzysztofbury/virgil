@@ -2,8 +2,7 @@
 
 import aiosqlite
 
-# Frozen at the version this migration shipped. app.services.llm_jobs owns the
-# live tuple; a test asserts the two match, so growing it means a new migration.
+# Why: see docs/adr/0021-migrations-freeze-their-data.md
 _KINDS = (
     "andy_generation",
     "experiment_summary",
