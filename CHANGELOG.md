@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The comments in `app/static/` (CSS and JavaScript) are one-line `Why:`
+  reasons or gone (#266): section banners and comments that restated the code
+  are removed, and two contracts move to ADRs, offline mode
+  (`docs/adr/0045-offline-mode-is-read-only.md`) and CSP-safe page wiring
+  through data attributes (`docs/adr/0046-csp-safe-page-wiring.md`). No
+  rendered or behaviour change; the ratchet baseline drops by 447 comments.
 - Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
   project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
   the first release that does not install `fastuuid` on 3.15, which has no 3.15
