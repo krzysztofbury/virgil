@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Virgil - Blood Work") }}{% endblock %}
 
-{# The full date matrix, defined once and called twice: a phone gets it inside a
-   disclosure, a wide screen gets it directly. Two copies of this table would
-   drift apart the first time a column changed. #}
+{# Why: one macro called twice (a phone disclosure, a wide screen), because two copies of the table would drift apart at the first column change. #}
 {% macro results_matrix(markers, test_dates, results, current_category) %}
 <table>
     <thead>
@@ -46,7 +44,6 @@
     <h1>{{ _("Blood Work") }}</h1>
 </div>
 
-<!-- Category Tabs -->
 <div class="tabs">
     <a href="/bloodwork" class="{{ 'active' if current_category == 'all' else '' }}">{{ _("All") }}</a>
     {% for cat in categories %}
@@ -54,7 +51,6 @@
     {% endfor %}
 </div>
 
-<!-- Chart for selected marker -->
 {% if chart_marker %}
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header"><h3>{{ chart_marker.name }} ({{ chart_marker.unit }})</h3></div>
@@ -64,7 +60,7 @@
     </div>
 </div>
 
-{# One marker's results, each correctable or deletable without SQL. #}
+{# Why: each result must be correctable or deletable without SQL. #}
 <details class="card" id="marker-results" style="margin-bottom: 1.5rem;"{% if request.query_params.get('msg') or request.query_params.get('err') %} open{% endif %}>
     <summary>{% trans name=chart_marker.name, count=chart_results|length %}Correct {{ name }} results ({{ count }}){% endtrans %}</summary>
     {% if not chart_results %}<p class="text-muted">{{ _("No results for this marker yet.") }}</p>{% endif %}
@@ -85,8 +81,7 @@
             </label>
             <button type="submit" class="btn btn-secondary btn-sm" aria-label="{% trans date=r.date %}Save the result from {{ date }}{% endtrans %}">{{ _("Save") }}</button>
         </form>
-        {# The text sits in a data attribute, never inside the script: a quote in a
-           marker name would otherwise end the JS string. #}
+        {# Why: the text sits in a data attribute, never inside the script, so a quote in a marker name cannot end the JS string. #}
         <form method="POST" action="/bloodwork/result/{{ r.id }}/delete"
               data-confirm="{% trans name=chart_marker.name, date=r.date %}Delete the {{ name }} result from {{ date }}? This cannot be undone.{% endtrans %}">
             <input type="hidden" name="category" value="{{ current_category }}">
@@ -97,9 +92,7 @@
 </details>
 {% endif %}
 
-<!-- Results: a phone gets the latest value per marker, a wide screen gets the
-     full date matrix. The matrix stays reachable on a phone under "All
-     results" - it is the only view that shows history at a glance. -->
+{# Why: the full matrix stays reachable on a phone under All results, because it is the only view that shows history at a glance. #}
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header"><h3>{{ _("Results") }}</h3></div>
 
@@ -115,8 +108,7 @@
                 <span class="{{ 'flag-h' if m.summary.flag == 'H' else 'flag-l' if m.summary.flag == 'L' else 'flag-normal' }}">{{ m.summary.value }}{% if m.summary.flag %}<sup>{{ m.summary.flag }}</sup>{% endif %}</span>
                 <small class="text-muted">{{ m.summary.date }}</small>
                 {% if m.summary.change %}<small class="text-muted">{% trans previous=m.summary.previous %}from {{ previous }}{% endtrans %}
-                    {# Direction by shape, good or bad news by colour and words: rising
-                       is bad news for LDL above its range and good for vitamin D below it. #}
+                    {# Why: direction by shape, good or bad news by colour and words: rising is bad news for LDL above its range and good for vitamin D below it. #}
                     <span class="bw-trend bw-trend-{{ m.summary.trend or 'neutral' }}">
                         <i data-lucide="{{ 'arrow-up-right' if m.summary.direction == 'up' else 'arrow-down-right' if m.summary.direction == 'down' else 'move-right' }}" aria-hidden="true"></i>{{ m.summary.change }}
                         {%- if m.summary.trend == 'worse' %}<span class="sr-only">{{ _(", moving away from the range") }}</span>{% elif m.summary.trend == 'better' %}<span class="sr-only">{{ _(", moving towards the range") }}</span>{% endif -%}
@@ -140,7 +132,6 @@
     <div class="on-desktop overflow-x">{{ results_matrix(markers, test_dates, results, current_category) }}</div>
 </div>
 
-<!-- Add Result -->
 <details style="margin-bottom: 1rem;">
     <summary>{{ _("Add result") }}</summary>
     <form method="POST" action="/bloodwork/result">
@@ -175,7 +166,6 @@
     </form>
 </details>
 
-<!-- Add Marker -->
 <details>
     <summary>{{ _("Add marker") }}</summary>
     <form method="POST" action="/bloodwork/marker">

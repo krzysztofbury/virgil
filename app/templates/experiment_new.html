@@ -72,7 +72,7 @@
                     </div>
                 </div>
 
-                <!-- Always submit target/period/source_match so row indexes stay aligned -->
+                {# Why: every row submits target, period and source_match, so the row indexes stay aligned. #}
                 <div x-show="m.kind === 'count' || m.kind === 'boolean'" style="display: flex; gap: 0.5rem; align-items: center;">
                     <input type="number" :value="m.target" @input="setField(i, 'target', $event)" name="metric_targets" min="0" placeholder="{{ _("0 = no target") }}"
                            style="width: 8rem; margin: 0; font-size: var(--text-xs);">
@@ -84,8 +84,7 @@
                     </select>
                     <small class="text-muted" x-show="m.kind === 'boolean' && m.period === 'day'">{{ _("= every day") }}</small>
                 </div>
-                <!-- x-show keeps hidden inputs in the DOM so they still POST;
-                     the server zeroes targets/source_match for kinds they don't apply to -->
+                {# Why: x-show keeps hidden inputs in the DOM so they still POST; the server zeroes the fields a kind does not use. #}
                 <div x-show="m.kind === 'duration'">
                     <input type="text" name="source_matches" :value="m.source_match" @input="setField(i, 'source_match', $event)" placeholder="{{ _("walking,hiking,running") }}"
                            style="font-size: var(--text-xs); margin: 0;">

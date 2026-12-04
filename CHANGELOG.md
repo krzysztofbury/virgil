@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Template comments in `app/templates/` are one-line `Why:` comments (#266):
+  section labels that repeated the markup are gone, and the WOD confirm form's
+  no-script contract and the legal pages' self-hosting rules moved to
+  `docs/adr/0040-wod-confirm-form-saves-without-script.md` and
+  `docs/adr/0041-legal-pages-describe-the-hosted-instance.md`. The note asking
+  for a lawyer's read of the terms' liability section is now #289. Nothing
+  rendered changes.
 - The comments in `app/static/` (CSS and JavaScript) are one-line `Why:`
   reasons or gone (#266): section banners and comments that restated the code
   are removed, and two contracts move to ADRs, offline mode

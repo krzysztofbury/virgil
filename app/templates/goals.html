@@ -16,8 +16,7 @@
                 <i data-lucide="star"></i>
             </button>
         </form>
-        {# A textarea so a long goal wraps on a phone instead of being cut off; Enter
-           still saves rather than adding a line. #}
+        {# Why: a textarea so a long goal wraps on a phone instead of being cut off; Enter still saves rather than adding a line. #}
         <textarea class="goal-input autosize" rows="1"
                hx-post="/goals/update-inline"
                hx-trigger="blur changed, enter-save changed"
@@ -84,7 +83,7 @@
                 </div>
             </form>
             {% endif %}
-            {# What happened to this goal and which fields changed; never the old text. #}
+            {# Why: the history says what happened and which fields changed, never the old text. #}
             {% set changes = goal_changes.get(g.id, []) %}
             {% if changes %}
             <div class="goal-changes">
@@ -104,8 +103,7 @@
                 </ol>
             </div>
             {% endif %}
-            {# On a phone the row's trash icon sat next to the star, one slip
-               from deleting; there it lives here instead. #}
+            {# Why: on a phone the row's trash icon sat one slip from the star, so there deleting lives here. #}
             <form method="POST" action="/goals/delete" class="goal-delete-detail on-mobile"
                   data-confirm="{% trans count=trash_days %}Delete this goal? You can restore it under Recently deleted for {{ count }} day. Goals with execution history must be marked abandoned instead.{% pluralize %}Delete this goal? You can restore it under Recently deleted for {{ count }} days. Goals with execution history must be marked abandoned instead.{% endtrans %}">
                 <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
@@ -201,8 +199,7 @@
 </section>
 {% endif %}
 
-{# The horizon tabs filter the area cards only, so they sit right above them,
-   not above the focus panel and the queue, which they never change. #}
+{# Why: the horizon tabs filter the area cards only, so they sit right above them, not above the focus panel and the queue. #}
 <div class="goal-controls">
     <nav class="goal-horizons" aria-label="{{ _("Goal horizon") }}">
         <span>{{ _("Horizon") }}</span>

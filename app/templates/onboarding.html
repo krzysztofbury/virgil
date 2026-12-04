@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
-{# Setup only: the pages behind the navigation are empty until it is done, and
-   every one of them redirects back here. Log out is the way to leave. #}
+{# Why: setup only: every page behind the navigation is empty until it is done and redirects here, so Log out is the way to leave. #}
 {% block top_nav %}
     <nav class="top-nav">
         <span class="nav-logo"><img src="/static/icons/logo.png" alt="Virgil" class="nav-logo-img">Virgil</span>
@@ -17,7 +16,6 @@
 {% block title %}{{ _("Virgil - Onboarding") }}{% endblock %}
 
 {% block content %}
-<!-- Progress Bar -->
 <div style="margin-bottom:2rem;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
         <span style="font-size:0.8rem;color:var(--text-secondary);">{% trans %}Step {{ step }} of 6{% endtrans %}</span>
@@ -30,7 +28,6 @@
 </div>
 
 {% if step == 1 %}
-<!-- ═══ STEP 1: About You ═══ -->
 <div class="card">
     <h2 style="margin-bottom:0.25rem;">{{ _("About You") }}</h2>
     <p class="text-muted" style="margin-bottom:1.5rem;font-size:0.85rem;">
@@ -86,7 +83,6 @@
 </div>
 
 {% elif step == 2 %}
-<!-- ═══ STEP 2: Your Ideal Day ═══ -->
 <div class="card">
     <h2 style="margin-bottom:0.25rem;">{{ _("Your Ideal Day") }}</h2>
     <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
@@ -120,7 +116,6 @@
 </div>
 
 {% elif step == 3 %}
-<!-- ═══ STEP 3: Goals ═══ -->
 <div class="card">
     <h2 style="margin-bottom:0.25rem;">{{ _("Your End Goals") }}</h2>
     <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
@@ -141,7 +136,7 @@
             </label>
             <input type="text" name="goal_{{ cat }}" placeholder="{{ example }}"
                    value="{{ end_goals.get(cat, '') }}">
-            {# Goals has one list of life areas; say which one this lands in. #}
+            {# Why: Goals has one list of life areas, so the step says which one this lands in. #}
             <small class="text-muted">{% trans area=end_goal_areas.get(cat) or _('its area') %}Your 10-year vision. Saved in Goals as a 10-year goal under {{ area }}.{% endtrans %}</small>
         </div>
         {% endfor %}
@@ -157,7 +152,6 @@
 </div>
 
 {% elif step == 4 %}
-<!-- ═══ STEP 4: Habits & Training ═══ -->
 <div class="card">
     <h2 style="margin-bottom:0.25rem;">{{ _("Habits & Training") }}</h2>
     <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
@@ -211,7 +205,6 @@
 </div>
 
 {% elif step == 5 %}
-<!-- ═══ STEP 5: Medical Records (Optional) ═══ -->
 <div class="card">
     <h2 style="margin-bottom:0.25rem;">{{ _("Medical Records") }}</h2>
     <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
@@ -219,7 +212,7 @@
     </p>
 
     {% if not has_llm %}
-    {# Without an LLM nothing here can run, so nothing here is offered. #}
+    {# Why: without an LLM nothing here can run, so nothing here is offered. #}
     <div style="background:rgba(229,169,64,0.1);border:1px solid rgba(229,169,64,0.3);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1rem;">
         <p style="color:var(--yellow);font-size:0.85rem;margin:0;">
             {{ _("Importing medical records needs an LLM. Add your own API key under Settings, or add blood work results by hand in Blood Work later.") }}
@@ -262,14 +255,13 @@
 
 
 {% elif step == 6 %}
-<!-- ═══ STEP 6: Summary ═══ -->
 <div class="card" style="margin-bottom:1rem;">
     <h2 style="margin-bottom:0.25rem;">{{ _("Summary") }}</h2>
     <p class="text-muted" style="margin-bottom:1.5rem;font-size:0.85rem;">
         {{ _("Review what you've shared. Edit any section, then confirm to let Virgil personalize your experience.") }}
     </p>
 
-    {# Every section shows, filled in or not: an empty summary gave nothing to review (#163). #}
+    {# Why: every section shows, filled in or not, because an empty summary gave nothing to review (#163). #}
     {% macro summary_section(title, step, filled, last=false) %}
     <div style="margin-bottom:1.25rem;{% if not last %}padding-bottom:1.25rem;border-bottom:1px solid var(--border);{% endif %}">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">

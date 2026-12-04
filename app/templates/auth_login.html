@@ -32,11 +32,10 @@
         <div class="auth-info" role="status">{{ info }}</div>
         {% endif %}
 
-        {# Email first (#168): the next step depends on the account, and a password
-           manager sees the email as the username on both steps. #}
+        {# Why: email first (#168), because the next step depends on the account and a password manager then sees the email as the username on both steps. #}
         {% set step = step or 'email' %}
         {% if step == 'confirm_link' %}
-        {# Opened in the browser that asked for it, the page sends itself (app.js). #}
+        {# Why: in the browser that asked for the link, app.js submits this form itself (data-auto-submit). #}
         <form method="POST" action="/login/link/confirm"{% if auto_submit %} data-auto-submit{% endif %}>
             <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
             <input type="hidden" name="token" value="{{ token }}">

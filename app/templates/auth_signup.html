@@ -24,7 +24,7 @@
             <h1>Virgil</h1>
         </div>
         {% if invite_only %}
-        {# Waitlist mode (#168): no invite, registration closed; say how to ask. #}
+        {# Why: in waitlist mode (#168) there is no invite and registration is closed, so the page says how to ask. #}
         <p class="auth-subtitle">{{ _("Virgil is invite-only for now.") }}</p>
         <p class="text-muted" style="font-size:var(--text-sm);">{{ _("Every account is approved by hand, so the app stays fast and every request gets read. Write a line about what you'd use it for.") }}</p>
         {% with panel_id = "signup-contact" %}{% include "partials/request_access.html" %}{% endwith %}
@@ -48,10 +48,10 @@
                 <input type="text" name="display_name" autocomplete="name" value="{{ display_name or '' }}">
             </label>
             {% if mail_on %}
-            {# No password needed (#168): sign in with emailed links, or set one. #}
+            {# Why: no password is needed (#168): an account can sign in with emailed links, or set one. #}
             <fieldset class="signup-method">
                 <legend>{{ _("How do you want to sign in?") }}</legend>
-                {# A form sent back with an error keeps the method chosen. #}
+                {# Why: a form sent back with an error must keep the method the person chose. #}
                 <label class="checkbox-label"><input type="radio" name="sign_in_method" value="link"{% if sign_in_method != "password" %} checked{% endif %}> {{ _("With links sent to my email (no password)") }}</label>
                 <label class="checkbox-label"><input type="radio" name="sign_in_method" value="password" id="signup-method-password"{% if sign_in_method == "password" %} checked{% endif %}> {{ _("With a password") }}</label>
             </fieldset>
@@ -66,7 +66,7 @@
                     <input type="password" name="password_confirm" {% if not mail_on %}required {% endif %}autocomplete="new-password">
                 </label>
             </div>
-            {# Required: accepting both includes the explicit consent to health data (#179). #}
+            {# Why: accepting both includes the explicit consent to health data (#179), so both are required. #}
             <label class="checkbox-label signup-consent">
                 <input type="checkbox" name="accept_terms" value="1" required>
                 <span>{% trans terms='<a href="/terms" target="_blank" rel="noopener">'|safe, privacy='<a href="/privacy" target="_blank" rel="noopener">'|safe, end='</a>'|safe %}I accept the {{ terms }}terms{{ end }} and the {{ privacy }}privacy policy{{ end }}, including the processing of the health data I enter.{% endtrans %}</span>

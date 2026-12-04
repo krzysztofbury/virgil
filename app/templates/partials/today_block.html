@@ -1,14 +1,7 @@
-{# Today: the one block that must sit in the first mobile viewport. It answers
-   "what is left today" and lets you change it here: every status cycles in
-   place (pending, done, skipped), the order the daily page uses. The full log
-   keeps what needs typing - task descriptions, energy, notes.
-
-   Rendered by the dashboard and, redrawn after each tap, by
-   POST /daily/{day}/cycle. #}
+{# Why: it must sit in the first mobile viewport; statuses cycle in place in the daily page's order, and typing stays in the full log (also POST /daily/{day}/cycle). #}
 {% macro status_toggle(field, label, status) %}
 {% set state = _('Done') if status == 'done' else _('Skipped') if status == 'skipped' else _('Pending') %}
-{# The id is what lets htmx put keyboard focus back on this button after the
-   block is redrawn; without one focus falls to the top of the page. #}
+{# Why: the id lets htmx put keyboard focus back on this button after the redraw; without one, focus falls to the top of the page. #}
 <button type="button" id="today-{{ field }}"
         class="toggle-btn active-{{ status if status in ('done', 'skipped') else 'pending' }}"
         hx-post="/daily/{{ today }}/cycle" hx-vals='{"field": "{{ field }}"}'
@@ -23,7 +16,7 @@
 
 <div class="section" id="today-block">
     <div class="section-title today-head">
-        {# A.N.D.Y.'s four daily practices, not the life areas Goals and Life Scores use. #}
+        {# Why: A.N.D.Y.'s four are daily practices, not the life areas Goals and Life scores use. #}
         <span>{% trans %}Today's A.N.D.Y. · {{ andy_done }}/{{ andy_total }} done{% endtrans %}</span>
         <a href="/daily/{{ today }}" class="btn btn-sm btn-primary">
             {% if today_log %}{{ _("Edit today's log") }}{% else %}{{ _("Finish today's check-in") }}{% endif %}

@@ -13,8 +13,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="64x64" href="/static/icons/favicon-64x64.png">
     <link rel="apple-touch-icon" sizes="192x192" href="/static/icons/icon-192x192.png">
-    {# Served from here, pinned by file name; app/static/vendor/SOURCES.json records
-       where each came from and its hash. Alpine is the CSP build: no eval. #}
+    {# Why: vendored and pinned by file name (source and hash in app/static/vendor/SOURCES.json); Alpine is the CSP build, since the CSP forbids eval. #}
     <script type="application/json" id="i18n-catalog" nonce="{{ request.state.csp_nonce }}">{{ js_catalog(current_language())|tojson }}</script>
     <script src="/static/vendor/htmx-2.0.8.min.js"></script>
     <script src="/static/js/components.js?v={{ app_version }}"></script>
@@ -24,16 +23,14 @@
     <link rel="stylesheet" href="/static/vendor/flatpickr-4.6.13.min.css">
     <script src="/static/vendor/flatpickr-4.6.13.min.js"></script>
     <meta name="csrf-token" content="{{ request.state.csrf_token }}">
-    {# The CSP forbids eval; telling htmx keeps it from trying (hx-on, js: values
-       and trigger filters are unused for that reason). #}
+    {# Why: the CSP forbids eval, so htmx is told not to try; hx-on, js: values and trigger filters stay unused for that reason. #}
     <meta name="htmx-config" content='{"allowEval": false}'>
     {% block head %}{% endblock %}
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{ request.state.csrf_token }}"}' data-features='{{ request.state.features | tojson }}'>
-    {# First in the tab order: past the eight-link nav straight to the page. #}
+    {# Why: first in the tab order, so a keyboard gets past the eight-link nav straight to the page. #}
     <a href="#main-content" class="skip-link">{{ _("Skip to content") }}</a>
     {% block top_nav %}
-    <!-- Top Navigation -->
     <nav class="top-nav">
         <a href="/" class="nav-logo"><img src="/static/icons/logo.png" alt="Virgil" class="nav-logo-img">Virgil</a>
         <div class="nav-links">
@@ -57,8 +54,7 @@
             {% if request.state.user and request.state.user.role == 'admin' %}
             <a href="/settings?tab=users" title="{{ _("Admin: users") }}" aria-label="{{ _("Admin: users") }}"><i data-lucide="shield" style="width:20px;height:20px;"></i></a>
             {% endif %}
-            {# On a phone both live in the More menu: four bare icons put Log out
-               one slip from Settings. #}
+            {# Why: on a phone both live in the More menu, because four bare icons put Log out one slip from Settings. #}
             <a href="/settings" title="{{ _("Settings") }}" aria-label="{{ _("Settings") }}" class="nav-desktop-only"><i data-lucide="settings" style="width:20px;height:20px;"></i></a>
             <form method="POST" action="/logout" class="nav-desktop-only" style="margin:0;display:inline;">
                 <input type="hidden" name="_csrf_token" value="{{ request.state.csrf_token }}">
@@ -68,19 +64,16 @@
     </nav>
     {% endblock %}
 
-    {# Filled by app.js while the server is unreachable. The region exists from
-       the start so the announcement is read, and :empty hides it. #}
+    {# Why: app.js fills this while the server is unreachable; the region exists from the start so the announcement is read, and :empty hides it. #}
     <div id="offline-banner" class="offline-banner" role="status" aria-live="polite"></div>
 
     {% include "partials/feedback.html" %}
 
-    <!-- Main Content -->
     <main class="container" id="main-content" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
 
     {% block bottom_bar %}
-    <!-- Bottom Tab Bar (mobile) -->
     <div class="bottom-bar" x-data="bottomBar" @click.outside="openMenu = null">
         <a href="/" class="tab-item {{ 'active' if request.url.path == '/' else '' }}">
             <i data-lucide="home"></i>
@@ -90,8 +83,7 @@
             <i data-lucide="calendar-check"></i>
             <span>{{ _("Daily") }}</span>
         </a>
-        {# The bar holds what you act on daily; read-mostly pages (Oura, Blood)
-           live under More. Training is a daily action, so it is not hidden there. #}
+        {# Why: the bar holds what you act on daily; read-mostly pages (Oura, Blood) live under More, and Training is a daily action. #}
         <a href="/training" class="tab-item {{ 'active' if '/training' in request.url.path else '' }}">
             <i data-lucide="dumbbell"></i>
             <span>{{ _("Training") }}</span>
