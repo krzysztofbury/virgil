@@ -7,11 +7,7 @@
     <h1>{{ _("Training") }}</h1>
 </div>
 
-<!-- 1. Capture — the only way in. Free text goes to the parser, which resolves
-     movements against the whole exercise library (managed in Settings →
-     Exercise Library) and hands back an editable confirm screen. The raw note is
-     committed before the parser runs, so a parse failure costs structure, never
-     the record. -->
+{# Why: the raw note is committed before the parser runs, so a parse failure costs structure, never the record. #}
 <div class="card" style="margin-bottom: 1rem;">
     <div class="card-header"><h3>{{ _("Log a workout") }}</h3></div>
     <div class="card-body">
@@ -32,7 +28,6 @@
             </div>
             <textarea name="wod_text" rows="4" maxlength="4000"
                 placeholder="{{ _("e.g. back squat 5x5 70 kg, then 21-15-9 thruster 43 / pull-up, 8:42\nor simply: swim 40 min") }}"></textarea>
-            {# The property that makes a parse failure harmless, said out loud. #}
             <small class="text-muted form-hint">{{ _("The note is saved before it is read, so even a failed read never loses what you wrote.") }}</small>
             <div class="form-actions">
                 <button id="wod-submit" type="submit" class="btn btn-primary" data-pending-label="{{ _("Saving...") }}">{{ _("Log workout") }}</button>
@@ -59,8 +54,7 @@
     </div>
 </div>
 
-{# Hidden only for an account with no record-worthy Core sets at all: an empty window
-   keeps the card, because its picker is the way to the others. #}
+{# Why: hidden only for an account with no record-worthy Core sets; an empty window keeps the card, because its picker is the way to the others. #}
 {% if has_loaded_sets %}
 <div class="card" id="personal-bests" style="margin-bottom: 1rem;">
     <div class="card-header flex-between">
@@ -73,8 +67,7 @@
     <div class="pb-grid">
         {% for pb in personal_bests %}
         <article class="pb-movement" data-pb-exercise="{{ pb.name }}" data-pb-best="{{ pb.max_weight }}">
-            {# The best record is the headline; the list holds the others, so
-               no card says the same weight twice. #}
+            {# Why: the best record is the headline and the list holds the others, so no card says the same weight twice. #}
             {% set best = (pb.records | selectattr('max_weight', 'equalto', pb.max_weight) | list | first) if pb.records else none %}
             {% set effort_text %}{% if best and best.effort %}{% if pb.metric == 'time' %}{{ best.effort | duration }}{% else %}{% trans count=best.effort %}{{ count }} rep{% pluralize %}{{ count }} reps{% endtrans %}{% endif %}{% endif %}{% endset %}
             {% set others = pb.records | reject('equalto', best) | list %}
@@ -241,7 +234,7 @@
                                         <label>{{ _("Set") }} <input type="number" name="set_number" value="{{ e.set_number }}" min="1" max="100"></label>
                                         <label>{{ _("Reps") }} <input type="number" name="reps" value="{{ e.reps if e.reps is not none else '' }}" min="0" max="1000"></label>
                                         <label>{{ _("Weight (kg)") }} <input type="number" name="weight" value="{{ e.weight if e.weight is not none else '' }}" min="0" max="1000" step="0.5"></label>
-                                        {# Minutes, as the page shows time everywhere else; stored in seconds. #}
+                                        {# Why: minutes, as the page shows time everywhere else; stored in seconds. #}
                                         <label>{{ _("Time (min)") }} <input type="number" name="duration_minutes" value="{{ '%g'|format((e.duration / 60)|round(2)) if e.duration is not none else '' }}" min="0" max="1440" step="any"></label>
                                         <label>{{ _("Equipment") }} <select name="equipment">{{ equipment_options_list(equipment_options, e.equipment or '') }}</select></label>
                                         <label class="training-set-wide">{{ _("Note") }} <input type="text" name="note" value="{{ e.notes or '' }}" maxlength="200"></label>

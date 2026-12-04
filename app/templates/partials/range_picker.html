@@ -1,5 +1,4 @@
-{# The shared 4/12/26-week window. Links, not a form: each window is a URL that
-   can be bookmarked, and the page needs no script to switch. #}
+{# Why: links, not a form, so each window is a bookmarkable URL and switching needs no script. #}
 <nav class="tabs range-picker" aria-label="{{ range_label }}">
     {% for link in range_links %}
     <a href="{{ link.href }}"{% if link.active %} class="active" aria-current="true"{% endif %}>{% trans count=link.weeks %}{{ count }} week{% pluralize %}{{ count }} weeks{% endtrans %}</a>

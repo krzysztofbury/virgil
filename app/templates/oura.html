@@ -17,9 +17,7 @@
     </div>
 </div>
 
-<!-- Readiness against its own recent baseline: the one number that says whether
-     today is different. Numbers and one rule-derived word, by decision - no
-     generated advice, no LLM. -->
+{# Why: readiness against its own recent baseline says whether today is different; numbers and one rule-derived word, no generated advice or LLM, by decision. #}
 {% if baseline.today is not none %}
 <div class="card" id="readiness-baseline" style="margin-bottom: 1rem;">
     <div class="card-header">
@@ -38,13 +36,12 @@
 </div>
 {% endif %}
 
-<!-- Today's Vitals, grouped. Six equal cards said nothing about which number
-     belongs to which system. -->
+{# Why: grouped, because six equal cards said nothing about which number belongs to which system. #}
 {% if oura_today %}
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header"><h3>{{ _("Today's Vitals") }}</h3></div>
 
-    {# Each group names itself once; the tiles under it say which number is which. #}
+    {# Why: each group names itself once, so the tiles under it only say which number is which. #}
     <h4 class="vitals-group">{{ _("Sleep") }}</h4>
     <div class="stat-grid">
         <div class="stat-card">
@@ -123,9 +120,7 @@
 </div>
 {% endif %}
 
-<!-- Metric Tabs (monthly) -->
 <div id="metric-content">
-<!-- Monthly Chart -->
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header">
         <h3>{{ _("Monthly Trends") }}</h3>
@@ -166,11 +161,7 @@
                 interaction: { intersect: false, mode: 'index' },
                 scales: {
                     x: { grid: { color: colors.grid }, ticks: { color: colors.text } },
-                    {# Oura's 0-100 scores on a 50-100 axis: fitted to the data, an
-                       80-85 axis made a five-point drift look like a cliff. Other
-                       metrics get 40% of their range as headroom each way, never below
-                       zero: at 10%, monthly HRV of 44-58 ms filled the chart edge to
-                       edge (#163). #}
+                    {# Why: Oura's 0-100 scores get a 50-100 axis (fitted, 80-85 made a five-point drift a cliff); others get 40% headroom, never below zero (10% let HRV fill the chart, #163). #}
                     y: {% if current_metric in ('sleep_score', 'readiness', 'activity') %}{ suggestedMin: 50, suggestedMax: 100,{% else %}{ suggestedMin: padded.min, suggestedMax: padded.max,{% endif %} grid: { color: colors.grid }, ticks: { color: colors.text } }
                 },
                 plugins: { legend: { display: false } }
@@ -181,10 +172,7 @@
 </script>
 </div>
 
-<!-- Compare metrics: four series on one dual-axis chart. It answers a
-     different question from the default trend above, so it goes last and
-     says what it is. Not collapsed: a Chart.js canvas inside a closed
-     details renders at zero size. -->
+{# Why: it answers another question than the trend above, so it goes last; not collapsed, as a Chart.js canvas inside a closed details renders at zero size. #}
 <div class="section-title">{{ _("Compare metrics") }}</div>
 {% if has_daily %}
 <div class="card" id="compare-metrics" style="margin-bottom: 1.5rem;">
@@ -203,7 +191,6 @@
 </div>
 {% endif %}
 
-<!-- History -->
 <details style="margin-bottom: 1.5rem;">
     <summary>{{ _("History") }} <small class="text-muted">{% trans count=range_weeks %}(daily rows: last {{ count }} week){% pluralize %}(daily rows: last {{ count }} weeks){% endtrans %}</small></summary>
     <div class="card" style="margin-top: 0.75rem;">
@@ -366,8 +353,7 @@
         }
     ], {
         chartOptions: {
-            // A spread replaces createLineChart's whole scales object, so every
-            // axis is stated here, in theme colours.
+            // Why: a spread replaces createLineChart's whole scales object, so every axis is stated here, in theme colours.
             scales: {
                 y: { position: 'left', grace: '10%', grid: { color: getChartColors().grid }, ticks: { color: getChartColors().text }, title: { display: true, text: 'HRV / RHR', color: getChartColors().text } },
                 y1: { position: 'right', suggestedMin: 50, suggestedMax: 100, grid: { drawOnChartArea: false }, ticks: { color: getChartColors().text }, title: { display: true, text: {{ _("Score")|tojson }}, color: getChartColors().text } },

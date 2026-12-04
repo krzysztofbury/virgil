@@ -1,8 +1,4 @@
-{# Freedom on the dashboard: every tracked habit, checked off for today where it
-   is shown. Clean saves in one tap and redraws this block in place; a slip opens
-   the habit's day form, since it can need an amount and has its own definition.
-
-   Rendered by the dashboard and, after each tap, by POST /freedom/{slug}/clean-today. #}
+{# Why: a slip opens the day form, since it can need an amount and has its own definition; Clean redraws this block (dashboard, POST /freedom/{slug}/clean-today). #}
 <div class="section" id="freedom-today-block">
     <div class="section-title today-head">
         <span>{{ _("Freedom") }}</span>
@@ -16,7 +12,7 @@
                 <small>{% trans count=o.streak_days, pct=o.week_clean.pct %}{{ count }} day clean · this week {{ pct }}%{% pluralize %}{{ count }} days clean · this week {{ pct }}%{% endtrans %}</small>
             </a>
             {% if o.today %}
-            {# Same id as the Clean button it replaces, so htmx moves keyboard focus here. #}
+            {# Why: the same id as the Clean button it replaces, so htmx moves keyboard focus here. #}
             {% if o.today.slipped %}
             <a href="/freedom?habit={{ o.habit }}#day-card" id="freedom-today-{{ o.habit }}" class="freedom-status slipped">
                 <i data-lucide="x" aria-hidden="true"></i>

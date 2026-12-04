@@ -2,7 +2,6 @@
 {% block title %}{{ _("Virgil - Freedom") }}{% endblock %}
 
 {% macro habit_picker(catalog) %}
-{# Pick from the catalog in one tap, or name your own. #}
 <div class="habit-picker">
     {% if catalog %}
     <div class="habit-chips">
@@ -39,7 +38,7 @@
 {% else %}
 
 {% if overviews|length > 1 %}
-<!-- Today: every habit at a glance, checked off where it is shown -->
+{# Why: each habit is checked off where it is shown, with no second page. #}
 <div class="section">
     <div class="section-title">{{ _("Today") }}</div>
     <div class="card freedom-today">
@@ -91,7 +90,7 @@
     {% if habit.big_why %}<p class="freedom-why">{{ habit.big_why }}</p>{% endif %}
 </div>
 
-<!-- Hero: bricks are the progress unit; the streak is context, not the scoreboard -->
+{# Why: bricks are the progress unit; the streak is context, not the scoreboard. #}
 <div class="streak-hero">
     <div class="streak-number">{{ selected.bricks_total }}</div>
     <div class="streak-label">{{ _("bricks · urges survived") }}</div>
@@ -113,7 +112,6 @@
     </div>
 </div>
 
-<!-- The day: one question, one save -->
 {% set day_state = "'" ~ form_daily.slipped ~ "'" if form_daily else ("'1'" if preselect_slip else 'null') %}
 {% set edged_state = 'true' if form_daily and form_daily.near_miss else 'false' %}
 {% if day_card_collapsed %}
@@ -177,8 +175,7 @@
         <button type="submit" class="btn btn-primary day-save" :disabled="used === null"
                 x-text='used === null ? {{ _("Pick one above")|tojson }} : {{ (_("Save today") if form_date == today else _("Save {date}").format(date=form_date))|tojson }}'>{{ _("Save") }}</button>
     </form>
-    {# Deleting a logged day: here, where the day is opened, not on every
-       timeline row. The day's own relapse record goes with it. #}
+    {# Why: deleting a logged day lives where the day is opened, not on every timeline row; the day's own relapse record goes with it. #}
     {% if form_daily %}
     <form method="POST" action="/freedom/{{ habit.slug }}/day/{{ form_date }}/delete" class="day-delete"
           data-confirm="{% trans name=habit.name, date=form_date %}Delete {{ name }} on {{ date }}?{% endtrans %}{% if form_daily.slipped %} {{ _("Its relapse record goes with it.") }}{% endif %} {{ _("The day becomes unlogged.") }}">
@@ -187,7 +184,7 @@
     {% endif %}
 {% if day_card_collapsed %}</details>{% else %}</div>{% endif %}
 
-<!-- Brick: captured the moment an urge is survived -->
+{# Why: a brick is captured the moment an urge is survived. #}
 <div class="card brick-card" x-data="{ open: false, craving: null }">
     <button type="button" class="brick-card-summary" @click="open = !open" :aria-expanded="open">
         <span><strong>{{ _("Survived an urge?") }}</strong> <span class="text-muted">{{ _("Lay a brick. That's the win that counts.") }}</span></span>
@@ -222,7 +219,6 @@
     </form>
 </div>
 
-<!-- One timeline: days and their bricks together -->
 {% if timeline %}
 <div class="timeline">
     {% for t in timeline %}
@@ -272,10 +268,7 @@
 </div>
 {% endif %}
 
-<!-- Relapse records: a relapse breaks the streak, a reset (an import, or an
-     older correction, made it) is listed and never counted. A slipped day
-     writes its own relapse, which follows the day; any other record (older or
-     imported) gets its date and note corrected here. -->
+{# Why: a relapse breaks the streak and a reset (an import or an older correction) never counts; a slipped day owns its relapse, so only other records are edited here. #}
 {% if relapse_records %}
 <details class="card freedom-records" id="relapse-records"{% if request.query_params.get('records') == 'open' %} open{% endif %}>
     <summary>{% trans count=relapse_records|length, more='+' if relapse_records_more else '' %}Relapse records ({{ count }}{{ more }}){% endtrans %}</summary>
@@ -310,7 +303,7 @@
 </details>
 {% endif %}
 
-<!-- This habit's own rules, edited where they are used -->
+{# Why: a habit's own rules are edited where they are used. #}
 <details class="card freedom-settings">
     <summary>{% trans name=habit.name %}{{ name }} settings{% endtrans %}</summary>
     <form method="POST" action="/freedom/{{ habit.slug }}/settings" class="freedom-settings-form">

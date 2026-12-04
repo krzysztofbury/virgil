@@ -1,12 +1,7 @@
 {% extends "legal/legal_page.html" %}
 {% block title %}Terms of service{% endblock %}
 {% block legal_body %}
-{# Self-hosting: these terms describe the virgil.pl instance (free private
-   beta, invite-only, required two-factor in section 3, the backups and AI
-   providers it uses). Adapt them before
-   publishing for your own instance. The operator's details come from
-   Settings > Server, Operator. This page is a translation of terms_pl.html,
-   which is the primary text: keep both in step. #}
+{# Why: see docs/adr/0041-legal-pages-describe-the-hosted-instance.md #}
 {% set contact %}{% if contact_email %} at <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}{% endset %}
 <h1>Terms of service</h1>
 <p>Effective from {{ effective_date }}</p>
@@ -133,8 +128,6 @@
 </p>
 
 <h2>9. Free service without warranty, and liability</h2>
-{# TO CONFIRM: this whole section should get a lawyer's read before it is
-   relied on, in particular the scope of the exclusion against consumers. #}
 <p>
     Virgil is a free hobby project. We provide it as is, without warranty,
     including no warranty of uninterrupted operation, freedom from errors,
