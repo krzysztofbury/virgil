@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sqlite3
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import aiosqlite
@@ -13,7 +14,7 @@ from app.services.job_handlers import handle_medical_import, handle_onboarding_e
 from app.services.job_worker import AmbiguousJobError, JobContext, VisibleJobError
 from app.services.llm import LLMCallAmbiguousError
 from app.services.llm_jobs import enqueue_paid_llm_job, llm_result_published, paid_llm_job_key
-from tests.conftest import csrf_token, record_provider_calls, user_db_path
+from tests.conftest import csrf_token, drain_jobs, record_provider_calls, user_db_path
 
 _ENRICHMENT = "onboarding_enrichment"
 _MEDICAL = "medical_import"
@@ -307,9 +308,63 @@ def test_the_import_stores_markers_then_deletes_the_staged_bytes(monkeypatch, tm
             await db.close()
 
     result = asyncio.run(scenario())
-    assert result == {"published": True, "markers": 1}
+    assert result == {"published": True, "markers": 1, "skipped_future": 0, "skipped_undated": 0}
     assert _rows("SELECT name FROM blood_markers WHERE name = 'HGB'")
     assert not list((tmp_path / "staging").rglob("*.bin")), "the bytes exist only to be imported"
+
+
+def test_the_import_stores_only_results_dated_today_or_earlier_and_the_card_counts_the_rest(
+    auth_client, monkeypatch, tmp_path
+):
+    """Blood Work refuses a result dated after today (#249); the import is a
+    write path too, and a model can misread a year or invent a date."""
+    from app.services import medical_import
+
+    monkeypatch.setattr(medical_import, "STAGING_DIR", tmp_path / "staging")
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+
+    async def model_reply(_db, text):
+        return [
+            {
+                "marker": "HGB",
+                "unit": "g/dl",
+                "results": [
+                    {"date": today.isoformat(), "value": 15.8, "flag": ""},
+                    {"date": yesterday.strftime("%Y%m%d"), "value": 15.1, "flag": ""},
+                    {"date": (today + timedelta(days=1)).isoformat(), "value": 14.9, "flag": ""},
+                    {"date": "2026-02-30", "value": 14.2, "flag": ""},
+                    {"value": 13.9, "flag": ""},
+                ],
+            }
+        ]
+
+    monkeypatch.setattr(medical_import, "parse_medical_text", model_reply)
+    upload = medical_import.stage_upload("test-user", b"HGB: 15.8 g/dl")
+
+    async def enqueue():
+        db = await _db()
+        try:
+            queued = await enqueue_paid_llm_job(
+                db, _MEDICAL, {"source": "text", "upload": upload}, idempotency_key=paid_llm_job_key(_MEDICAL, upload)
+            )
+            return queued.job_id
+        finally:
+            await db.close()
+
+    job_id = asyncio.run(enqueue())
+    drain_jobs()
+
+    stored = _rows(
+        "SELECT r.date FROM blood_results r JOIN blood_markers m ON m.id = r.marker_id "
+        "WHERE m.name = 'HGB' ORDER BY r.date"
+    )
+    assert stored == [{"date": yesterday.isoformat()}, {"date": today.isoformat()}]
+
+    card = auth_client.get(f"/api/jobs/{job_id}")
+    assert card.status_code == 200
+    assert "Skipped 1 result dated after today." in card.text
+    assert "Skipped 2 results without a valid date." in card.text
 
 
 def test_a_failed_import_keeps_the_bytes_for_an_explicit_retry(monkeypatch, tmp_path):
@@ -387,7 +442,7 @@ def test_pdf_extraction_stays_in_the_ledger_when_marker_parsing_fails(monkeypatc
     result = asyncio.run(once())
 
     assert calls == ["extract", "parse", "parse"], "a retry parses the text it already bought"
-    assert result == {"published": True, "markers": 1}
+    assert result == {"published": True, "markers": 1, "skipped_future": 0, "skipped_undated": 0}
     assert _rows("SELECT idempotency_key FROM llm_publications ORDER BY idempotency_key") == [
         {"idempotency_key": import_key},
         {"idempotency_key": extract_key},

@@ -572,13 +572,21 @@ def _job_status_projection(row: Mapping[str, Any]) -> dict[str, Any]:
     projected = dict(row)
     raw_result = projected.pop("result_json", "{}")
     projected["outcome"] = ""
-    if projected["kind"] == "oura_sync" and projected["status"] == "succeeded":
-        try:
-            result = json.loads(raw_result)
-        except TypeError, ValueError:
-            result = {}
-        if isinstance(result, dict) and result.get("complete") is False:
-            projected["outcome"] = "partial"
+    projected["skipped_future"] = projected["skipped_undated"] = 0
+    if projected["status"] != "succeeded" or projected["kind"] not in {"oura_sync", "medical_import"}:
+        return projected
+    try:
+        result = json.loads(raw_result)
+    except TypeError, ValueError:
+        result = {}
+    if not isinstance(result, dict):
+        return projected
+    if projected["kind"] == "oura_sync" and result.get("complete") is False:
+        projected["outcome"] = "partial"
+    if projected["kind"] == "medical_import":
+        for field in ("skipped_future", "skipped_undated"):
+            count = result.get(field)
+            projected[field] = count if isinstance(count, int) and count > 0 else 0
     return projected
 
 
