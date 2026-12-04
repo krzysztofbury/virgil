@@ -10,6 +10,7 @@ import asyncio
 import importlib
 
 import aiosqlite
+import pytest
 
 from app.library_validation import MAX_TAG_LEN
 
@@ -615,3 +616,21 @@ def test_tags_table_rejects_a_row_that_bypasses_normalize_tag(tmp_path):
 
     rejected = _run(lambda: run())
     assert rejected == [True, True, True, True], "every one of these must be rejected by the CHECK constraint"
+
+
+def test_tag_the_check_rejects_fails_the_migration(tmp_path, monkeypatch):
+    mod = importlib.import_module("app.migrations.019_exercise_tags")
+    monkeypatch.setitem(mod._EXPLICIT_TAGS, "CrossFit", "Cross Fit")
+
+    async def run():
+        db = await _legacy_db(
+            tmp_path,
+            [{"category": "CrossFit", "section": "Core", "name": "Thruster"}],
+        )
+        try:
+            with pytest.raises(aiosqlite.IntegrityError, match="CHECK constraint failed"):
+                await mod.up(db)
+        finally:
+            await db.close()
+
+    _run(lambda: run())

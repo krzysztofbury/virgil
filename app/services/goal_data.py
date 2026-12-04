@@ -12,10 +12,8 @@ GOAL_STATUSES = ("active", "paused", "completed", "abandoned")
 REP_PERIODS = ("day", "week", "month", "quarter", "year")
 REP_STATUSES = ("pending", "completed", "carried", "skipped")
 HORIZONS = ("1yr", "3yr", "10yr")
-# A deleted goal can be restored for this long; then it and its history go.
 GOAL_TRASH_DAYS = 30
-# Changes kept per goal, newest first. Metadata only, so the bound is about
-# relevance, not size.
+# Why: metadata only, so the bound is about relevance, not size.
 GOAL_HISTORY_MAX = 20
 _TRACKED_FIELDS = {
     "area_id": "area",
@@ -39,7 +37,7 @@ class GoalDataError(LocalizedError):
 
     def __init__(self, message: str, status_code: int = 422, **params):
         super().__init__(message, **params)
-        # The English text, for the API; pages use localized().
+        # Why: the English text for the API; pages use localized().
         self.message = str(self)
         self.status_code = status_code
 
@@ -238,7 +236,7 @@ async def goal_history(db, goal_ids) -> dict[int, list[dict]]:
     history: dict[int, list[dict]] = {}
     for row in rows:
         change = dict(row)
-        # Stored in UTC by SQLite; shown in the server's time zone, like every date.
+        # Why: SQLite stores UTC; dates show in the server's time zone, like every date.
         change["when"] = (
             datetime.fromisoformat(change["changed_at"]).replace(tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
         )
@@ -365,14 +363,12 @@ async def delete_goal_record(db, goal_id: int) -> None:
     """
     if not await db.execute_fetchall("SELECT 1 FROM goals WHERE id = ?", (goal_id,)):
         raise GoalDataError(N_("Goal not found"), 404)
-    # Read before the delete clears them. No write lock is held for this: a rep
-    # created meanwhile must still win (the delete below refuses), and a link
-    # made in that instant is at worst not relinked on restore.
+    # Why: no write lock; a rep made meanwhile still wins, and a link made meanwhile is at worst not relinked.
     children = [r["id"] for r in await db.execute_fetchall("SELECT id FROM goals WHERE parent_goal_id = ?", (goal_id,))]
     experiments = [
         r["id"] for r in await db.execute_fetchall("SELECT id FROM experiments WHERE goal_id = ?", (goal_id,))
     ]
-    # The kept copy is exactly the row deleted, whatever an edit did meanwhile.
+    # Why: RETURNING keeps exactly the row deleted, whatever an edit did meanwhile.
     cursor = await db.execute(
         "DELETE FROM goals WHERE id = ? AND NOT EXISTS (SELECT 1 FROM goal_reps WHERE goal_id = ?) RETURNING *",
         (goal_id, goal_id),
@@ -418,7 +414,7 @@ async def list_deleted_goals(db) -> list[dict]:
                 "content": goal["content"],
                 "horizon": goal["horizon"],
                 "deleted_at": row["deleted_at"],
-                # Stored in UTC; the date is the server's, like every other date.
+                # Why: SQLite stores UTC; the date is the server's, like every other date.
                 "restorable_until": (
                     datetime.fromisoformat(row["deleted_at"]).replace(tzinfo=UTC) + timedelta(days=GOAL_TRASH_DAYS)
                 )
@@ -444,17 +440,17 @@ async def restore_goal_record(db, goal_id: int) -> dict:
     if not rows:
         raise GoalDataError(N_("This goal was already restored or can no longer be"), 404)
     goal = json.loads(rows[0]["goal_json"])
-    # Only the columns the table has now: a snapshot can predate a migration.
+    # Why: a snapshot can predate a migration, so keep only the columns the table has now.
     columns = [row["name"] for row in await db.execute_fetchall("PRAGMA table_info(goals)")]
     goal = {column: goal[column] for column in columns if column in goal}
     if not await db.execute_fetchall("SELECT 1 FROM goal_areas WHERE id = ?", (goal.get("area_id"),)):
         raise GoalDataError(N_("The goal's area no longer exists"), 409)
     parent_id = goal.get("parent_goal_id")
-    goal["parent_goal_id"] = None  # set below, once its children are back under it
+    goal["parent_goal_id"] = None  # Why: set below, once its children are back under it.
     if goal.get("source_ref") and await db.execute_fetchall(
         "SELECT 1 FROM goals WHERE source = ? AND source_ref = ?", (goal["source"], goal["source_ref"])
     ):
-        # Its idempotency key was reused while it was deleted; the newer goal keeps it.
+        # Why: its idempotency key was reused while it was deleted; the newer goal keeps it.
         goal["source_ref"] = ""
     try:
         await db.execute(
@@ -467,7 +463,7 @@ async def restore_goal_record(db, goal_id: int) -> dict:
         await db.execute(
             "UPDATE goals SET parent_goal_id = ? WHERE id = ? AND parent_goal_id IS NULL", (goal_id, child_id)
         )
-        # A child still deleted comes back under this goal when it is restored.
+        # Why: a child still deleted comes back under this goal when it is restored.
         await db.execute(
             "UPDATE deleted_goals SET goal_json = json_set(goal_json, '$.parent_goal_id', ?) "
             "WHERE id = ? AND json_extract(goal_json, '$.parent_goal_id') IS NULL",

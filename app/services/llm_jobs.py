@@ -13,9 +13,7 @@ from app.services.jobs import JOB_TERMINAL_HISTORY_MAX, EnqueueResult, enqueue_j
 if TYPE_CHECKING:
     from app.services.job_worker import JobContext
 
-# Migration 029 repeats these kinds as a frozen SQL literal, because a migration
-# must keep meaning when this tuple later grows. test_paid_llm_jobs asserts the
-# two stay in step.
+# Why: migration 029 freezes these kinds as SQL; test_paid_llm_jobs keeps the two in step.
 PAID_LLM_JOB_KINDS = (
     "andy_generation",
     "experiment_summary",
@@ -24,17 +22,13 @@ PAID_LLM_JOB_KINDS = (
     "onboarding_enrichment",
     "wod_parse",
 )
-# Kinds that may have one queued job at a time (the partial unique index from
-# migration 038). A WOD parse is not one of them: every captured note is its
-# own work, keyed by its session, and must wait its turn rather than be dropped.
+# Why: one queued job per kind (migration 038), except a WOD note: its own work, which waits instead of being dropped.
 PAID_LLM_ONE_QUEUED_KINDS = tuple(kind for kind in PAID_LLM_JOB_KINDS if kind != "wod_parse")
 
-# One attempt, never automatic. A provider timeout does not prove the request was
-# refused, so a second attempt could buy the same answer twice.
+# Why: see docs/adr/0001-paid-llm-calls-run-once.md
 PAID_LLM_JOB_MAX_ATTEMPTS = 1
 
-# Keys are built from identifiers and dates only. Nothing a user typed belongs
-# in one: it is stored, logged and compared, and it must stay bounded.
+# Why: keys are stored, logged and compared, so they hold identifiers and dates, never user text.
 _KEY_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 
@@ -133,8 +127,7 @@ async def enqueue_paid_llm_job(
             retry_policy="manual",
         )
     except sqlite3.IntegrityError as exc:
-        # The partial unique index (migration 038, 029 before it) lost a race with a
-        # concurrent enqueue of the same kind.
+        # Why: the partial unique index (migration 038) refused a concurrent enqueue of the same kind.
         raise ActiveWorkloadConflictError(f"Another {normalized_kind} job is already queued") from exc
     if result.created:
         await prune_terminal_jobs(db, normalized_kind, keep=JOB_TERMINAL_HISTORY_MAX - 1)
@@ -160,8 +153,7 @@ async def run_paid_llm_job(
     from app.services.llm import LLMCallAmbiguousError
 
     if await llm_result_published(context.db, kind, idempotency_key):
-        # A previous attempt already committed this exact work. Paying again
-        # would buy a second copy of an answer the user can already see.
+        # Why: this work is already committed; paying again buys a second copy of an answer the user can see.
         return {"published": False, "reason": "already_published"}
 
     if context.db.in_transaction:
@@ -173,9 +165,7 @@ async def run_paid_llm_job(
             "The AI provider may already have charged for this request. Check it before retrying."
         ) from exc
     except ValueError as exc:
-        # The provider boundary and the response parser both raise ValueError
-        # with messages this project authored - a missing key, a rate limit, a
-        # truncated answer. Those name the fix, so they belong on the card.
+        # Why: these ValueErrors carry messages this project wrote that name the fix, so they go on the card.
         raise VisibleJobError(str(exc) or exc.__class__.__name__) from exc
 
     await context.db.execute("BEGIN IMMEDIATE")

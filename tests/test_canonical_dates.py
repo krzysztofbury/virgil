@@ -22,12 +22,6 @@ def test_valid_date_returns_the_canonical_day(spelling):
     assert valid_date(spelling) == "2026-10-17"
 
 
-@pytest.mark.parametrize("spelling", ["", "2026-13-01", "yesterday", None])
-@pytest.mark.to_delete(issue=259)
-def test_valid_date_rejects_what_is_not_a_date(spelling):
-    assert valid_date(spelling) is None
-
-
 def _bloodwork_marker(conn) -> int:
     conn.execute(
         "INSERT INTO blood_markers (category, name, unit, display_order) VALUES ('Test', 'DateMarker', 'u', 0)"
@@ -60,6 +54,30 @@ def test_form_routes_store_one_canonical_row_per_day(auth_client, path, fields, 
         assert dates == ["2026-10-17"]
     finally:
         conn.execute(f"DELETE FROM {table} WHERE date IN {POSTED}")  # noqa: S608
+        conn.execute("DELETE FROM blood_markers WHERE name = 'DateMarker'")
+        conn.commit()
+        conn.close()
+
+
+@pytest.mark.parametrize("not_a_date", ["2026-13-01", "yesterday"])
+@pytest.mark.parametrize(("path", "fields", "table"), ROUTES, ids=[route[0] for route in ROUTES])
+def test_form_routes_refuse_what_is_not_a_date(auth_client, path, fields, table, not_a_date):
+    conn = sqlite3.connect(user_db_path())
+    count = f"SELECT COUNT(*) FROM {table}"  # noqa: S608
+    try:
+        data = fields(conn)
+        conn.commit()
+        before = conn.execute(count).fetchone()[0]
+        token = csrf_token(auth_client, "/daily")
+
+        response = auth_client.post(
+            path, data={**data, "date": not_a_date, "_csrf_token": token}, follow_redirects=False
+        )
+
+        assert response.status_code == 303, response.text
+        assert "err=" in response.headers["location"]
+        assert conn.execute(count).fetchone()[0] == before
+    finally:
         conn.execute("DELETE FROM blood_markers WHERE name = 'DateMarker'")
         conn.commit()
         conn.close()

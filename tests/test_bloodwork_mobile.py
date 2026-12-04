@@ -6,6 +6,7 @@ action sat off-screen inside a scroll container with no visible affordance.
 """
 
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 from conftest import user_db_path
@@ -39,6 +40,21 @@ def test_summary_takes_the_latest_date_and_the_signed_change():
     assert summary["previous"] == "5.0", "a value keeps the precision the marker is reported in"
     assert summary["change"] == "+0.4"
     assert summary["direction"] == "up"
+
+
+def test_summary_ignores_a_result_dated_after_today():
+    """A typo ahead of today must not replace the real latest result (#252)."""
+    yesterday, today, tomorrow = (date.today() + timedelta(days=offset) for offset in (-1, 0, 1))
+    summary = marker_summary(
+        {
+            yesterday.isoformat(): {"value": 5.0, "value_text": "", "flag": ""},
+            today.isoformat(): {"value": 5.4, "value_text": "", "flag": "H"},
+            tomorrow.isoformat(): {"value": 9.9, "value_text": "", "flag": "H"},
+        },
+        {"ref_low": 4.0, "ref_high": 5.2},
+    )
+    assert (summary["date"], summary["value"], summary["previous"]) == (today.isoformat(), "5.4", "5.0")
+    assert (summary["change"], summary["direction"], summary["trend"]) == ("+0.4", "up", "worse")
 
 
 def test_precision_follows_the_reference_range():

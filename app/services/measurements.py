@@ -51,8 +51,7 @@ async def upsert_measurements(db, day: str, changes: dict) -> dict:
         raise MeasurementError(N_("Choose a date of today or earlier."))
     if db.in_transaction:
         raise RuntimeError("Measurement writes require a connection without pending writes")
-    # The read and the write share one transaction, so two concurrent merges into
-    # the same day cannot both read the old row and drop each other's field.
+    # Why: one transaction, so two concurrent merges into a day cannot each drop the other's field.
     await db.execute("BEGIN IMMEDIATE")
     try:
         rows = await db.execute_fetchall("SELECT * FROM body_measurements WHERE date = ?", (day,))

@@ -112,12 +112,16 @@ def _same_word(written: str, listed: str) -> bool:
     return any(written == listed + ending for ending in _SHORT_ENDINGS)
 
 
+_SET_COUNTING_PLURALS = frozenset({"rows"})
+
+
 def _occurrences(term: str, note_words: list[tuple[str, int, int]]) -> list[tuple[int, int]]:
     """Where the note writes `term`, as character spans.
 
     The term's words must appear in order, each as the same word (_same_word),
     or run together ("pullups" for Pull-up). A misspelling ("pul ups") or another
-    word ("bieg" for Run) does not match.
+    word ("bieg" for Run) does not match. A plural that counts sets ("3 rows of
+    10 burpees") matches a one-word term only when the term spells it (#250).
     """
     parts = [word for word, _, _ in _words(term)]
     if not parts:
@@ -125,12 +129,29 @@ def _occurrences(term: str, note_words: list[tuple[str, int, int]]) -> list[tupl
     joined = "".join(parts)
     spans = []
     for i, (word, start, end) in enumerate(note_words):
+        if len(parts) == 1 and word in _SET_COUNTING_PLURALS and word != parts[0]:
+            continue
         if len(parts) > 1 and _same_word(word, joined):
             spans.append((start, end))
         window = note_words[i : i + len(parts)]
         if len(window) == len(parts) and all(_same_word(w, p) for (w, _, _), p in zip(window, parts, strict=True)):
             spans.append((start, window[-1][2]))
     return spans
+
+
+def _longest_written(spans_by_name: dict[str, list[tuple[int, int]]]) -> dict[str, list[tuple[int, int]]]:
+    """Each movement's spans that no longer listed movement covers.
+
+    "bench press" is Bench Press, not also the Overhead Press alias "press";
+    "power clean" is not also Clean (#250).
+    """
+    every = [(start, end) for spans in spans_by_name.values() for start, end in spans]
+
+    def covered(start: int, end: int) -> bool:
+        return any(s <= start and end <= e and e - s > end - start for s, e in every)
+
+    kept = {name: [span for span in spans if not covered(*span)] for name, spans in spans_by_name.items()}
+    return {name: spans for name, spans in kept.items() if spans}
 
 
 # A note lists its parts on lines or between commas and semicolons.
@@ -317,12 +338,18 @@ async def parse_wod(db, text: str) -> ParsedWod:
     # for a movement the note never writes is refused (#187): the smaller models
     # map an unlisted name ("bieg", "pul ups") onto a listed movement, which
     # would hide exactly the gap `unmatched` exists to show.
-    note_words = _words(text)
-    written: dict[str, list[tuple[int, int]]] = {}
-    for m in movements:
-        spans = [span for term in [m["name"], *m["aliases"]] for span in _occurrences(term, note_words)]
-        if spans:
-            written[m["name"]] = spans
+    note_parts = [[(w, s + p.start(), e + p.start()) for w, s, e in _words(p.group())] for p in _PART.finditer(text)]
+    written = _longest_written(
+        {
+            m["name"]: [
+                span
+                for term in [m["name"], *m["aliases"]]
+                for words in note_parts
+                for span in _occurrences(term, words)
+            ]
+            for m in movements
+        }
+    )
     items = raw_entries if isinstance(raw_entries, list) else []
     returned = {
         by_lower.get(str(item.get("movement") or "").strip().lower()) for item in items if isinstance(item, dict)

@@ -5,15 +5,14 @@ from app.services.llm import call_llm, llm_available
 
 SUMMARY_JOB_KIND = "experiment_summary"
 SUMMARY_MAX_CHARS = 8000
-# One tick looks at this many due weeks before giving up, so the scan stays
-# bounded no matter how long an experiment is.
+# Why: bounded, so the scan stays short however long an experiment is.
 SUMMARY_ENQUEUE_SCAN_MAX = 12
 
 logger = logging.getLogger(__name__)
 
 
 async def has_llm(db) -> bool:
-    # Includes the internal env-var fallback, not just DB-configured providers.
+    # Why: includes the internal env-var fallback, not just DB-configured providers.
     return await llm_available(db)
 
 
@@ -51,7 +50,6 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
     )
     entries = [dict(e) for e in entries]
 
-    # Metric definitions give the LLM the target context per kind
     metrics = [
         dict(m)
         for m in await db.execute_fetchall(
@@ -232,11 +230,7 @@ async def enqueue_due_summary(db, experiment_id: int) -> int | None:
         return None
     weeks = await due_summary_weeks(db, experiment_id)
 
-    # Walk the due weeks rather than taking the first. A week that failed for
-    # good keeps its idempotency key, so re-enqueueing it returns the old job
-    # with created=False - and because nothing ever wrote its summary, it stays
-    # due forever. Stopping at weeks[0] made that one week own the queue and
-    # left every week behind it unbuyable for the life of the experiment.
+    # Why: a week failed for good keeps its key and stays due, so stopping at the first would block the rest forever.
     for week_number in weeks[:SUMMARY_ENQUEUE_SCAN_MAX]:
         try:
             result = await enqueue_paid_llm_job(
@@ -246,7 +240,7 @@ async def enqueue_due_summary(db, experiment_id: int) -> int | None:
                 idempotency_key=paid_llm_job_key(SUMMARY_JOB_KIND, str(experiment_id), str(week_number), "scheduled"),
             )
         except ActiveWorkloadConflictError:
-            # Another summary already holds the single queued slot for this kind.
+            # Why: another summary already holds the single queued slot for this kind.
             return None
         if result.created:
             return result.job_id

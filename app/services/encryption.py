@@ -11,7 +11,6 @@ _raw_key: str | None = None
 
 
 def _key_file_path() -> Path:
-    # Key lives alongside the central DB (in /data/ for Docker, ./data/ locally).
     return Path(CENTRAL_DB_PATH).parent / "virgil.key"
 
 
@@ -43,7 +42,7 @@ def get_fernet() -> Fernet:
         return _fernet
 
     key = _load_raw_key()
-    # Use explicit raises — these guard cryptographic material and must survive python -O.
+    # Why: explicit raises guard cryptographic material and must survive python -O.
     if not key:
         raise ValueError("Encryption key is empty")
     if len(key) != 44:
