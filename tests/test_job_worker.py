@@ -419,6 +419,7 @@ def test_worker_rejects_unbounded_or_inconsistent_limits(tmp_path, overrides):
 
 def test_scheduler_tick_bounds_users_isolates_failures_and_closes_connections(monkeypatch):
     async def scenario():
+        import app.central_db as central_db
         import app.services.backup as backup_module
         import app.services.job_worker as worker_module
         import app.services.scheduler as scheduler
@@ -472,8 +473,12 @@ def test_scheduler_tick_bounds_users_isolates_failures_and_closes_connections(mo
         monkeypatch.setattr(worker_module, "run_jobs_for_user", run_jobs)
         monkeypatch.setattr(backup_module, "maybe_backup_central", central_backup)
         monkeypatch.setattr(subscription_module, "reconcile_due_subscriptions", subscription_pass)
+        monkeypatch.setattr(central_db, "_central_db", None)
 
-        await scheduler.scheduler_tick()
+        try:
+            await scheduler.scheduler_tick()
+        finally:
+            await central_db.close_central_db()
         return calls, scheduler.WORKER_ID
 
     calls, worker_id = asyncio.run(scenario())
@@ -506,6 +511,7 @@ def test_scheduler_user_batches_rotate_without_starvation(monkeypatch):
 
 def test_scheduler_runs_users_with_bounded_concurrency(monkeypatch):
     async def scenario():
+        import app.central_db as central_db
         import app.services.backup as backup_module
         import app.services.job_worker as worker_module
         import app.services.scheduler as scheduler
@@ -555,13 +561,17 @@ def test_scheduler_runs_users_with_bounded_concurrency(monkeypatch):
         monkeypatch.setattr(backup_module, "maybe_backup_central", no_op)
         # Why: unpatched, it opens the real central database and leaves a thread running, so this file never exits.
         monkeypatch.setattr(subscriptions_module, "reconcile_due_subscriptions", no_op)
+        monkeypatch.setattr(central_db, "_central_db", None)
 
-        tick = asyncio.create_task(scheduler.scheduler_tick())
-        await asyncio.wait_for(two_started.wait(), timeout=1)
-        assert tick.done() is False
-        assert (started, peak_active) == (2, 2)
-        release.set()
-        await asyncio.wait_for(tick, timeout=1)
+        try:
+            tick = asyncio.create_task(scheduler.scheduler_tick())
+            await asyncio.wait_for(two_started.wait(), timeout=1)
+            assert tick.done() is False
+            assert (started, peak_active) == (2, 2)
+            release.set()
+            await asyncio.wait_for(tick, timeout=1)
+        finally:
+            await central_db.close_central_db()
         return started, peak_active
 
     assert asyncio.run(scenario()) == (3, 2)

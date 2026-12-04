@@ -37,6 +37,7 @@ def _start(tmp_path, monkeypatch, url: str, users: list[dict]):
 
     import app.central_db as central_db
     import app.config as config
+    import app.server_settings as server_settings
     import app.services.scheduler as scheduler
     import app.user_db as user_db
     from app.main import _start_application
@@ -52,7 +53,9 @@ def _start(tmp_path, monkeypatch, url: str, users: list[dict]):
 
     monkeypatch.setattr(central_db, "init_central_db", no_op)
     monkeypatch.setattr(central_db, "promote_admin_emails", no_op)
+    monkeypatch.setattr(server_settings, "load", no_op)
     monkeypatch.setattr(central_db, "get_all_users", all_users)
+    monkeypatch.setattr(central_db, "_central_db", None)
     monkeypatch.setattr(scheduler, "scheduler_loop", no_op)
 
     async def scenario():
@@ -65,7 +68,12 @@ def _start(tmp_path, monkeypatch, url: str, users: list[dict]):
         finally:
             await db.close()
         probe = FastAPI()
-        await (await _start_application(probe))
+        try:
+            task = await _start_application(probe)
+        finally:
+            await central_db.close_central_db()
+        assert not probe.state.central_migration_failure
+        await task
         alert = getattr(probe.state, "startup_alert", None)
         return await alert if alert else None
 

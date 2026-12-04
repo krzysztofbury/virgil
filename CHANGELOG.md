@@ -131,6 +131,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- `tests/test_migration_runner.py`, `tests/test_startup_alert.py` and
+  `tests/test_job_worker.py` pass and exit when run on their own (#301). The
+  start-up tests now stub `server_settings.load`, which failed on an
+  unmigrated registry, and the start-up and scheduler tests close the central
+  connection they open, whose non-daemon worker thread kept the process alive.
 - The medical record import stores a blood result only when its date is a valid
   date of today or earlier, in canonical `YYYY-MM-DD` form, the rule the Blood
   Work forms follow since #249. The import's job card says how many results it
