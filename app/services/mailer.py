@@ -90,8 +90,7 @@ def _send_smtp(message: EmailMessage) -> None:
 async def send_now(mail: Mail) -> None:
     """Send one message with the configured backend. Raises on failure."""
     if current.MAIL_BACKEND == "log":
-        # Development only, chosen by name: the message is logged whole so its
-        # link can be followed. app startup warns when production uses this.
+        # Why: development only (startup warns in production), and logged whole so the link can be followed.
         logger.info("Mail to %s: %s\n%s", mail.to, mail.subject, mail.text)
         return
     if not mail_enabled():
@@ -103,7 +102,7 @@ async def _send_logged(mail: Mail) -> None:
     try:
         await send_now(mail)
     except Exception as exc:  # noqa: BLE001 - a failed send is logged, never raised into a page
-        # The class only: the message and its secret link stay out of the log.
+        # Why: the class only, so the message and its secret link stay out of the log.
         logger.warning("Mail to %s failed: %s", mail.to, type(exc).__name__)
 
 

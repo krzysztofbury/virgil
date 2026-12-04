@@ -53,8 +53,7 @@ class OuraReconnectRequired(Exception):
     """The token endpoint refused the refresh token or the client: only a new OAuth login helps."""
 
 
-# OAuth errors that no retry can fix. Anything else (a timeout, a 5xx, a 429) is
-# transient and must not disconnect the integration.
+# Why: no retry fixes these; a timeout, 5xx or 429 is transient and must not disconnect the integration.
 _RECONNECT_ERRORS = frozenset({"invalid_grant", "invalid_client", "unauthorized_client"})
 
 
@@ -80,10 +79,7 @@ async def refresh_access_token(client_id: str, client_secret: str, refresh_token
         return resp.json()
 
 
-# A refresh token is single-use. The scheduler, a webhook job and the settings page
-# can all find the access token expired at once; one refresh per database at a
-# time, and the others pick up the token it stored. One process serves every
-# request and job, so an in-process lock is enough.
+# Why: a refresh token is single-use and callers race on expiry; one process serves all, so an in-process lock does.
 _refresh_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
@@ -99,8 +95,7 @@ def _needs_refresh(integration: dict, now: datetime) -> bool:
     try:
         exp_dt = datetime.fromisoformat(expires_at)
     except ValueError, TypeError:
-        # Corrupted expiry timestamp: we cannot tell whether the token is still
-        # valid, so use it as-is and let the API answer.
+        # Why: an unreadable expiry cannot say the token expired, so use it and let the API answer.
         logger.warning("Could not parse token_expires_at=%r, using token as-is", expires_at)
         return False
     if exp_dt.tzinfo is None:
@@ -108,8 +103,7 @@ def _needs_refresh(integration: dict, now: datetime) -> bool:
     return now >= exp_dt - timedelta(minutes=5)
 
 
-# Oura publishes a day's sleep and readiness once, in the morning; a sync older
-# than a day can be missing today's.
+# Why: Oura publishes a day's sleep and readiness once, in the morning.
 OURA_STALE_AFTER = timedelta(hours=24)
 
 
@@ -146,7 +140,7 @@ async def ensure_valid_token(db) -> str | None:
         return decrypt(integration["access_token_enc"])
 
     async with _refresh_locks[await db_main_path(db)]:
-        # Another caller may have refreshed while this one waited for the lock.
+        # Why: another caller may have refreshed while this one waited for the lock.
         integration = await _oura_integration(db)
         if not integration or integration["status"] != "connected":
             return None
@@ -171,7 +165,7 @@ async def _refresh(db, integration: dict, now: datetime) -> str | None:
         await db.commit()
         return None
     except Exception:
-        # Still connected: the next sync tries again with the same refresh token.
+        # Why: a transient failure leaves the integration connected for the next sync.
         logger.warning("Oura token refresh failed; will retry on the next sync", exc_info=True)
         return None
     new_refresh = tokens.get("refresh_token", refresh_tok)
@@ -193,9 +187,7 @@ class OuraFetchError(Exception):
     """Raised when an Oura endpoint fails after retries (non-auth failure)."""
 
 
-# Which oura_daily columns each endpoint owns. On a partial sync failure, only
-# columns from endpoints that actually succeeded are updated — otherwise a
-# transient 5xx would overwrite historic values with NULL.
+# Why: a partial failure updates only succeeded endpoints' columns, so a 5xx never overwrites history with NULL.
 ENDPOINT_COLUMNS: dict[str, tuple[str, ...]] = {
     "daily_sleep": ("sleep_score",),
     "daily_readiness": ("readiness_score",),
@@ -229,8 +221,7 @@ class OuraSyncResult:
         return not self.failed_daily_endpoints and self.workouts_synced
 
 
-# Retry-After can be server-controlled and may legally be an HTTP-date — never
-# sleep unbounded on it, and never let its parsing crash the sync.
+# Why: Retry-After is server-controlled and may be an HTTP-date, so its sleep is capped and parsed defensively.
 RETRY_AFTER_SECONDS_MAX = 60
 
 
@@ -243,11 +234,9 @@ def _parse_retry_after(header_value: str | None, fallback: int) -> int:
     return max(1, min(RETRY_AFTER_SECONDS_MAX, seconds))
 
 
-# A page cap, so a provider that keeps answering with a next_token cannot keep
-# a sync running forever.
+# Why: a provider that keeps sending next_token must not keep a sync running forever.
 OURA_PAGES_MAX = 50
-# Heart rate comes as samples every few minutes, and Oura bounds the range one
-# request may cover; a week per request stays well inside it.
+# Why: Oura bounds the range one heart rate request may cover; a week stays well inside it.
 HEARTRATE_WINDOW_DAYS = 7
 
 
@@ -410,10 +399,7 @@ async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) ->
                 daily[d]["stress_low"] = summary[2]
                 daily[d]["stress_rest"] = summary[3]
 
-        # Sleep periods for duration/deep/REM breakdown. Oura picks them by the
-        # date they start, so a night that began the evening before start_date
-        # is only returned when the range starts a day earlier. The extra day
-        # is fetched for that and not stored: its own night is missing.
+        # Why: Oura dates a sleep period by its start, so the evening before start_date is fetched too, and not stored.
         sleep_from = (date.fromisoformat(start_date) - timedelta(days=1)).isoformat()
         sleep_periods = await _fetch_optional(client, "sleep", access_token, sleep_from, end_date, ok_endpoints)
         # Why: Oura returns naps and rest periods as separate sleep periods on the same day; only the longest counts.
@@ -435,7 +421,6 @@ async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) ->
             daily[d]["lowest_hr"] = item.get("lowest_heart_rate")
             daily[d]["avg_hrv"] = item.get("average_hrv")
 
-        # Heartrate for resting HR — use daily average of lowest readings
         hr_data = await _fetch_heartrate(client, access_token, start_date, end_date, ok_endpoints)
         hr_by_day: dict[str, list] = defaultdict(list)
         for item in hr_data:
@@ -445,7 +430,7 @@ async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) ->
                 hr_by_day[d].append(bpm)
         for d, bpms in hr_by_day.items():
             if bpms:
-                # Use the lowest 10% as resting HR estimate
+                # Why: the lowest tenth of a day's samples estimates its resting heart rate.
                 sorted_bpms = sorted(bpms)
                 count = max(1, len(sorted_bpms) // 10)
                 daily[d].setdefault("resting_hr", round(sum(sorted_bpms[:count]) / count, 1))
@@ -497,8 +482,7 @@ async def _auto_populate_experiments(db):
         start = date.fromisoformat(exp["start_date"])
         _, end = experiment_calendar(start, exp["num_weeks"])
 
-        # Get duration metrics with source_match configured — Oura workouts are
-        # minutes, so only duration metrics may auto-import.
+        # Why: Oura workouts carry minutes, so only duration metrics may auto-import.
         type_rows = await db.execute_fetchall(
             "SELECT * FROM experiment_activity_types "
             "WHERE experiment_id = ? AND source_match != '' AND kind = 'duration'",
@@ -537,11 +521,11 @@ async def _auto_populate_experiments(db):
             )
 
 
-# All oura_daily data columns in one fixed order (identifier whitelist).
+# Why: a fixed whitelist, so only these identifiers ever reach the SQL text.
 _ALL_DAILY_COLUMNS: tuple[str, ...] = tuple(col for ep in DAILY_ENDPOINT_ORDER for col in ENDPOINT_COLUMNS[ep])
 
 
-@lru_cache(maxsize=64)  # bounded: at most 2^6 endpoint subsets exist
+@lru_cache(maxsize=64)  # Why: at most 2^6 endpoint subsets exist.
 def _daily_upsert_sql_cached(ok_key: tuple[str, ...]) -> str:
     update_columns = [col for ep in DAILY_ENDPOINT_ORDER if ep in ok_key for col in ENDPOINT_COLUMNS[ep]]
     assert update_columns, f"No known endpoints in {ok_key}"
@@ -581,8 +565,7 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
     if not token:
         raise RuntimeError("No valid Oura token available")
 
-    # Oura leaves the end_date day out, so the range ends tomorrow: ending it
-    # today never fetched today's activity and steps.
+    # Why: Oura leaves the end_date day out, so ending today never fetched today's activity.
     end = date.today() + timedelta(days=1)
     start = end - timedelta(days=days_back + 1)
     try:
@@ -636,8 +619,7 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
             vals = [d[field] for d in _days if d.get(field) is not None]
             return sum(vals) if vals else None
 
-        # Oura API v2 daily_stress currently sends only stress_high and
-        # recovery_high, so stress_low (and stress_normal) stays 0 until it does.
+        # Why: Oura v2 daily_stress sends only stress_high and recovery_high, so stress_low stays 0.
         steps_average = avg("steps")
         monthly_values = {
             "sleep_score": avg("sleep_score"),
@@ -670,8 +652,7 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
             (month, *(monthly_values[column] for column in _ALL_MONTHLY_COLUMNS)),
         )
 
-    # Every external fetch is complete before the first domain write, so job
-    # heartbeats never observe a SQLite transaction held across network I/O.
+    # Why: every fetch ends before the first write, so no transaction is held across network I/O.
     for workout in workouts:
         await db.execute(
             """INSERT INTO oura_workouts (date, activity, duration_minutes, calories,

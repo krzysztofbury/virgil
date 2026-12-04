@@ -20,11 +20,8 @@ from app.formatting import time_ago
 
 logger = logging.getLogger(__name__)
 
-# Anchored to the central DB dir (the mounted /data volume in Docker) so
-# backups survive container rebuilds. The legacy DB_PATH pointed inside
-# the image in prod, silently backing up a nonexistent (empty) database.
+# Why: on the central DB's volume (/data in Docker), so backups survive container rebuilds.
 DATA_VOLUME_BACKUP_DIR = Path(CENTRAL_DB_PATH).parent / "backups"
-# VIRGIL_BACKUP_DIR moves them to a mount of their own.
 BACKUP_DIR = Path(BACKUP_DIR_SETTING) if BACKUP_DIR_SETTING else DATA_VOLUME_BACKUP_DIR
 
 
@@ -43,7 +40,7 @@ def _do_backup(src_path: str, dst_path: str) -> None:
         closing(sqlite3.connect(dst_path)) as dst,
     ):
         src.backup(dst)
-        # Recovery artifacts are standalone files, with no WAL sidecars.
+        # Why: recovery artifacts are standalone files, with no WAL sidecars.
         dst.execute("PRAGMA journal_mode=DELETE")
 
 
@@ -164,8 +161,7 @@ def _prune_backups(
         if oldest is None:
             break
         backups.remove(oldest)
-        # The scheduler and a manual "Back up now" can prune the same stem in
-        # parallel threads — losing the unlink race must not fail the backup.
+        # Why: the scheduler and "Back up now" can prune one stem in parallel; losing the race must not fail the backup.
         oldest.unlink(missing_ok=True)
         logger.info("Pruned old backup: %s", oldest.name)
 
@@ -181,15 +177,13 @@ def delete_user_backups(db_filename: str) -> list[str]:
         raise ValueError(f"Invalid db_filename: {db_filename}")
     stem = Path(db_filename).stem
     removed = []
-    # The data volume too: a copy that could not be moved off it at startup is
-    # still this account's data.
+    # Why: a copy not moved off the data volume at startup is still this account's data.
     roots = dict.fromkeys((BACKUP_DIR, DATA_VOLUME_BACKUP_DIR))
     for root in roots:
         for directory, pattern in (
             (root, f"{stem}-*.db"),
             (root / "pre-migration", f"{stem}-pre-migration-v*.db"),
-            # A copy cut short by a crash leaves its private name behind, and
-            # it holds this account's data as much as a finished one does.
+            # Why: a copy cut short by a crash keeps its private name and still holds this account's data.
             (root, f".{stem}-*.tmp"),
             (root / "pre-migration", f".{stem}-pre-migration-v*.tmp"),
             (root / "pre-import", f"{stem}-pre-import-*.db"),
@@ -273,9 +267,7 @@ def relocate_data_volume_backups() -> int:
     if not source.is_dir():
         return 0
     target.mkdir(parents=True, exist_ok=True)
-    # Two paths can name one directory, as when one host folder is mounted at
-    # both /data/backups and /backups. Then "moving" a file deletes the only
-    # copy, so compare the directories themselves, not their spelling.
+    # Why: one folder mounted at two paths would make "moving" delete the only copy.
     if os.path.samefile(source, target):
         return 0
     if target.resolve().is_relative_to(source.resolve()) or source.resolve().is_relative_to(target.resolve()):
@@ -287,11 +279,10 @@ def relocate_data_volume_backups() -> int:
         if not destination.exists():
             _durable_copy(path, destination)
         elif os.path.samefile(path, destination):
-            # One file under two names (a nested mount): deleting either deletes both.
+            # Why: one file under two names (a nested mount): deleting either deletes both.
             continue
         if not filecmp.cmp(path, destination, shallow=False):
-            # Not a copy of this file, for example one cut short by a power loss
-            # after the link. Both stay for the operator to compare.
+            # Why: not a copy, for example cut short by a power loss after the link; both stay for the operator.
             logger.warning("Kept %s on the data volume: %s holds a different file", path, destination)
             continue
         _fsync_dir(destination.parent)
@@ -342,7 +333,7 @@ async def run_backup(db, *, artifact_timestamp: str | None = None) -> Path:
     return dst
 
 
-# One missed tick is normal (a restart, a slow queue); two in a row are not.
+# Why: one missed tick is normal (a restart, a slow queue); two in a row are not.
 BACKUP_OVERDUE_INTERVALS = 2
 
 
@@ -379,12 +370,12 @@ async def backup_status(db, now: datetime | None = None) -> dict:
     except ValueError:
         interval_hours = 24.0
     if not (isfinite(interval_hours) and 1 <= interval_hours <= 168):
-        # The bounds the Backups card saves; anything else came from elsewhere.
+        # Why: the Backups card saves only these bounds; anything else came from elsewhere.
         interval_hours = 24.0
     active = await db.execute_fetchall(
         "SELECT 1 FROM jobs WHERE kind = 'backup' AND status IN ('queued', 'running') LIMIT 1"
     )
-    # By finish, not creation: a retried older job can finish after a newer one.
+    # Why: by finish, not creation: a retried older job can finish after a newer one.
     finished = await db.execute_fetchall(
         "SELECT id, status, finished_at, last_error FROM jobs "
         "WHERE kind = 'backup' AND finished_at IS NOT NULL ORDER BY finished_at DESC, id DESC LIMIT 1"
@@ -392,8 +383,7 @@ async def backup_status(db, now: datetime | None = None) -> dict:
     last = finished[0] if finished else None
     failed = last is not None and (
         last["status"] == "failed"
-        # Ambiguous means the job may have finished outside the worker's view;
-        # its own file on disk settles that it did.
+        # Why: an ambiguous job may have finished unseen; its own file on disk settles that it did.
         or (last["status"] == "needs_attention" and not (latest and latest[1].endswith(f"-j{last['id']:020d}.db")))
     )
     overdue = latest is not None and now - latest[0] > timedelta(hours=BACKUP_OVERDUE_INTERVALS * interval_hours)
@@ -522,7 +512,7 @@ async def maybe_backup_central() -> Path | None:
             continue
         return None
 
-    # A unique suffix also permits recovery from a corrupt file in this minute.
+    # Why: a unique suffix lets a recovery from a corrupt file run within the same minute.
     dst = BACKUP_DIR / f"{stem}-{_timestamp()}-{uuid.uuid4().hex}.db"
     await asyncio.to_thread(_publish_backup, str(src), dst, lambda _path: None)
     await asyncio.to_thread(_prune_backups, stem, CENTRAL_BACKUP_MAX_COPIES, None, dst)

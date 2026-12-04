@@ -16,7 +16,7 @@ async def experiment_card(db, experiment: dict, today: date) -> dict:
     card["not_started"] = today < start
     card["current_week"] = 0 if card["not_started"] else experiment_week_number(start, card["num_weeks"], today)
     card["end_date"] = end.isoformat()
-    # Logging is open on the experiment's own days only, as the entry route enforces.
+    # Why: logging is open on the experiment's own days only, as the entry route enforces.
     card["loggable"] = card["status"] == "active" and start <= today <= end
 
     totals = await db.execute_fetchall(
@@ -47,7 +47,7 @@ async def experiment_card(db, experiment: dict, today: date) -> dict:
         values = by_metric.get(row["id"], [])
         if row["kind"] in ("duration", "count"):
             logged = sum(values) if values else None
-        else:  # boolean and scale: the latest answer is today's answer
+        else:  # Why: for boolean and scale metrics the latest answer is today's.
             logged = values[-1] if values else None
         metrics.append({**dict(row), "today": logged})
     card["metrics"] = metrics

@@ -2,7 +2,6 @@
 
 import sqlite3
 
-import pytest
 from conftest import user_db_path
 
 KEY = {"X-API-Key": "test-key-123"}
@@ -451,32 +450,6 @@ def test_tag_filter_is_case_insensitive(auth_client):
         assert "Case Filter Target" in {e["name"] for e in body["entries"]}
     finally:
         auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
-
-
-@pytest.mark.to_delete(issue=256)
-def test_tags_by_library_id_sorts_regardless_of_row_order():
-    """_tags_by_library_id's `sorted()` is unreachable through the real API/DB path:
-    exercise_library_tags's composite PRIMARY KEY (library_id, tag) makes SQLite
-    satisfy `WHERE library_id IN (...)` with a covering-index scan over that same
-    (library_id, tag) index (confirmed with EXPLAIN QUERY PLAN), which hands back
-    rows already ordered by tag -- so a real-DB test inserting tags in any order
-    still gets them back sorted with or without this function's own sort. This
-    test stubs the db dependency to hand back genuinely out-of-order rows, so it
-    exercises `sorted()` itself rather than SQLite's incidental ordering."""
-    import asyncio
-
-    from app.routers.api import _tags_by_library_id
-
-    class FakeDb:
-        async def execute_fetchall(self, sql, params):
-            return [
-                {"library_id": 1, "tag": "zeta"},
-                {"library_id": 1, "tag": "alpha"},
-                {"library_id": 1, "tag": "mid"},
-            ]
-
-    result = asyncio.run(_tags_by_library_id(FakeDb(), [1]))
-    assert result == {1: ["alpha", "mid", "zeta"]}
 
 
 def test_patch_with_invalid_tag_applies_no_field(auth_client):

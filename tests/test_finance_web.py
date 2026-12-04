@@ -2,6 +2,7 @@
 through the same service the API uses (#135)."""
 
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 from conftest import csrf_token, user_db_path
@@ -172,3 +173,21 @@ def test_the_cushion_chart_names_its_unit(finance_on):
     page = client.get("/finance").text
     assert "Cushion over time, in months of essential cost" in page
     assert 'title: { display: true, text: "Months" }' in page
+
+
+def test_the_balance_form_refuses_a_day_after_today(finance_on):
+    client = finance_on
+    _post(client, "/finance/accounts", {"name": "ZZ Ahead", "layer_id": _layer_id("Cash cushion"), "kind": "cash"})
+    conn = sqlite3.connect(user_db_path())
+    account_id = conn.execute("SELECT id FROM finance_accounts WHERE name = 'ZZ Ahead'").fetchone()[0]
+    conn.close()
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+    refused = _post(client, "/finance/balances", {"date": tomorrow, f"balance_{account_id}": "100"}, page="/finance")
+
+    assert "today+or+earlier" in refused.headers["location"]
+    conn = sqlite3.connect(user_db_path())
+    assert conn.execute("SELECT COUNT(*) FROM finance_balances WHERE account_id = ?", (account_id,)).fetchone()[0] == 0
+    conn.close()
+    page = client.get("/finance").text
+    assert f'name="date" value="{date.today().isoformat()}" max="{date.today().isoformat()}"' in page

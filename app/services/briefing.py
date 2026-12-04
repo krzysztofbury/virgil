@@ -24,7 +24,7 @@ async def _gather_context(db, today: date) -> str:
     if await get_setting(db, "feature_freedom", "0") == "1":
         for habit in await list_habits(db):
             streak_days, _ = await get_streak(db, habit["id"], today)
-            # Clean days: a near miss breaks the streak as a slip does.
+            # Why: a near miss breaks the streak as a slip does.
             parts.append(f"{habit['name']}: {streak_days} clean days in a row")
 
     row = await db.execute_fetchall("SELECT * FROM daily_logs WHERE date = ?", (yesterday,))

@@ -216,7 +216,11 @@ async def _balances_as_of(db: aiosqlite.Connection, day: str) -> dict[int, dict]
 
 
 async def _last_balance_dates(db: aiosqlite.Connection) -> dict[int, str]:
-    rows = await db.execute_fetchall("SELECT account_id, MAX(date) FROM finance_balances GROUP BY account_id")
+    """Each account's last balance date up to today: a row typed ahead of today never counts as the last."""
+    rows = await db.execute_fetchall(
+        "SELECT account_id, MAX(date) FROM finance_balances WHERE date <= ? GROUP BY account_id",
+        (date.today().isoformat(),),
+    )
     return {row[0]: row[1] for row in rows}
 
 
@@ -403,6 +407,8 @@ async def record_balances(db: aiosqlite.Connection, day: object, entries: list, 
     day = iso_day(day)
     if not isinstance(entries, list) or not entries:
         raise FinanceError(N_("entries must list at least one account"))
+    if day > date.today().isoformat() and any(isinstance(e, dict) and e.get("amount") is not None for e in entries):
+        raise FinanceError(N_("Choose a date of today or earlier."))
     if len(entries) > 200:
         raise FinanceError(N_("entries can list at most 200 accounts"))
     base = await base_currency(db)

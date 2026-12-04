@@ -160,7 +160,7 @@
     <div class="card-header"><h3>{{ _("Record balances") }}</h3></div>
     <p class="text-muted">{{ _("One date for the whole snapshot. Each field starts at the latest balance; change what moved. A blank field is skipped.") }}</p>
     <form method="POST" action="/finance/balances" class="finance-record">
-        <label>{{ _("Date") }} <input type="date" name="date" value="{{ today }}" required></label>
+        <label>{{ _("Date") }} <input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
         <table class="import-report">
             <tbody>
                 {% for account in accounts %}

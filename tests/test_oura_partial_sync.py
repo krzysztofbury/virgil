@@ -11,36 +11,10 @@ from app.services.oura_api import (
     ENDPOINT_COLUMNS,
     OuraAuthError,
     OuraSyncResult,
-    _daily_upsert_sql,
     _fetch_optional,
     _upsert_daily,
     sync_oura_from_api,
 )
-
-
-@pytest.mark.to_delete(issue=260)
-def test_update_clause_limited_to_successful_endpoints():
-    sql = _daily_upsert_sql({"daily_activity"})
-    _, update_clause = sql.split("DO UPDATE SET", 1)
-    assert "activity_score=excluded.activity_score" in update_clause
-    assert "steps=excluded.steps" in update_clause
-    assert "sleep_score" not in update_clause
-    assert "avg_hrv" not in update_clause
-
-
-@pytest.mark.to_delete(issue=260)
-def test_update_clause_covers_all_when_everything_succeeds():
-    sql = _daily_upsert_sql(set(DAILY_ENDPOINT_ORDER))
-    _, update_clause = sql.split("DO UPDATE SET", 1)
-    for endpoint in DAILY_ENDPOINT_ORDER:
-        for col in ENDPOINT_COLUMNS[endpoint]:
-            assert f"{col}=excluded.{col}" in update_clause
-
-
-@pytest.mark.to_delete(issue=260)
-def test_no_successful_endpoints_refused():
-    with pytest.raises(AssertionError):
-        _daily_upsert_sql(set())
 
 
 def test_failed_endpoint_columns_preserved_in_db(tmp_path):
@@ -70,6 +44,63 @@ def test_failed_endpoint_columns_preserved_in_db(tmp_path):
     assert row["sleep_score"] == 80, "Failed endpoint's column was overwritten"
     assert row["activity_score"] == 70
     assert row["steps"] == 5000
+
+
+def test_a_complete_sync_replaces_every_stored_column(tmp_path):
+    columns = [column for endpoint in DAILY_ENDPOINT_ORDER for column in ENDPOINT_COLUMNS[endpoint]]
+    old = {column: 1 for column in columns}
+    new = {column: 2 for column in columns}
+
+    async def scenario():
+        import aiosqlite
+
+        from app.migrations.runner import run_migrations
+
+        db = await aiosqlite.connect(tmp_path / "complete.db")
+        db.row_factory = aiosqlite.Row
+        await run_migrations(db)
+        await _upsert_daily(db, "2026-07-01", old, set(DAILY_ENDPOINT_ORDER))
+        await _upsert_daily(db, "2026-07-01", new, set(DAILY_ENDPOINT_ORDER))
+        await db.commit()
+        row = dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = '2026-07-01'"))[0])
+        await db.close()
+        return row
+
+    row = asyncio.run(scenario())
+    assert {column: row[column] for column in columns} == new
+
+
+def test_a_sync_where_every_endpoint_failed_raises_and_keeps_stored_days(tmp_path, monkeypatch):
+    async def scenario():
+        import aiosqlite
+
+        from app.migrations.runner import run_migrations
+
+        db = await aiosqlite.connect(tmp_path / "total-failure.db")
+        db.row_factory = aiosqlite.Row
+        await run_migrations(db)
+        today = date.today().isoformat()
+        await db.execute("INSERT INTO oura_daily (date, sleep_score, steps) VALUES (?, 80, 1000)", (today,))
+        await db.commit()
+
+        async def fake_token(_db):
+            return "token"
+
+        async def nothing_fetched(_token, _start, _end):
+            return {today: {}}, set()
+
+        monkeypatch.setattr("app.services.oura_api.ensure_valid_token", fake_token)
+        monkeypatch.setattr("app.services.oura_api.fetch_oura_daily", nothing_fetched)
+
+        try:
+            with pytest.raises(RuntimeError, match="All Oura endpoints failed"):
+                await sync_oura_from_api(db, days_back=1)
+            return dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today,)))[0])
+        finally:
+            await db.close()
+
+    row = asyncio.run(scenario())
+    assert (row["sleep_score"], row["steps"]) == (80, 1000)
 
 
 def test_partial_sync_preserves_failed_monthly_columns_and_uses_non_null_step_count(tmp_path, monkeypatch):

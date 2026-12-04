@@ -16,10 +16,7 @@ class LLMCallAmbiguousError(RuntimeError):
 
 REASONING_EFFORT_SETTING = "llm_reasoning_effort"
 DEFAULT_REASONING_EFFORT = "medium"
-# Ordered weakest to strongest, and deliberately only the values both provider
-# families accept as a literal. Gemini also takes 'minimal' and 'disable';
-# OpenAI rejects both with a 400 and lists 'none' in their place. 'xhigh' is the
-# mirror case, so _portable_effort() steps it down for everyone else.
+# Why: weakest first, and only efforts both OpenAI and Gemini accept (OpenAI rejects Gemini's 'minimal' and 'disable').
 REASONING_EFFORTS = ("none", "low", "medium", "high", "xhigh")
 _OPENAI_ONLY_EFFORTS = {"xhigh"}
 
@@ -135,8 +132,7 @@ async def call_llm(
     """
     assert max_tokens >= 1, f"max_tokens must be positive: {max_tokens}"
     assert max_tokens <= 65536, f"max_tokens beyond any provider cap: {max_tokens}"
-    # A stored setting falls back; an argument written in code does not. A typo
-    # there is a bug, and silently answering it with "medium" hides it.
+    # Why: a stored setting falls back, but a typo in code is a bug that "medium" would hide.
     assert reasoning_effort is None or reasoning_effort in REASONING_EFFORTS, (
         f"reasoning_effort must be one of {REASONING_EFFORTS}: {reasoning_effort!r}"
     )
@@ -174,10 +170,7 @@ async def call_llm(
     logger.info("LLM %s finish=%s usage=%s", model, finish, getattr(response, "usage", None))
     if finish in {"length", "max_tokens", "maxtokens"}:
         if json_mode and content:
-            # Truncated-but-present JSON is salvageable — the caller's parser
-            # (parse_andy_response) is the designated repair layer. Raising
-            # here would make that repair dead code for providers that label
-            # truncation correctly.
+            # Why: parse_andy_response repairs truncated JSON; raising here would make that repair dead code.
             logger.warning(
                 "LLM response truncated at %d tokens for %s — returning partial for repair", max_tokens, model
             )
@@ -211,19 +204,7 @@ def _repair_truncated_json(text: str, start: int) -> dict | None:
     indistinguishable from "the model said nothing useful" and must surface as
     a failure rather than as a successful parse of nothing.
     """
-    # raw_decode stops at the first syntax error, so an attempt costs the walk up
-    # to that error - not the whole response. Cheap for a genuine truncation,
-    # where the error is at the very end and the first attempt succeeds. The
-    # expensive shape is a body that is malformed in the MIDDLE and carries
-    # thousands more boundaries after it: every candidate cut past the halfway
-    # point pays the full walk to it, and the total goes quadratic. Measured at
-    # 1.9s on a 32 KB body, against a max_tokens that permits roughly twice that.
-    #
-    # Capping attempts is not a lost repair. Candidates are tried from the
-    # truncation point backwards, so a real cut is salvaged within an attempt or
-    # two; what the unbounded scan eventually finds on a mid-document error is a
-    # cut that silently discards half the response to route around it, which is
-    # worse than the diagnostic ValueError the caller already handles.
+    # Why: a mid-body error makes unbounded attempts quadratic (1.9 s on 32 KB); a real cut repairs in one or two.
     MAX_REPAIR_ATTEMPTS = 64
 
     def closers_for(open_brackets: list[str]) -> str:
@@ -232,7 +213,6 @@ def _repair_truncated_json(text: str, start: int) -> dict | None:
     stack: list[str] = []
     in_string = False
     escape = False
-    # (cut, closers): text[:cut] + closers is a structurally complete document.
     candidates: list[tuple[int, str]] = []
 
     for i in range(start, len(text)):
@@ -253,24 +233,16 @@ def _repair_truncated_json(text: str, start: int) -> dict | None:
             continue
         if ch in "}]":
             if not stack:
-                # The outermost object closed. raw_decode already handles a
-                # complete object plus trailing junk, so there is nothing
-                # further out to salvage.
+                # Why: raw_decode already handles a complete object plus trailing junk.
                 break
             stack.pop()
         elif ch != ",":
             continue
-        # A container just closed, or an element just ended at a comma. Cutting
-        # AT the comma (not past it) is what drops the trailing comma that would
-        # otherwise make the repaired document invalid.
+        # Why: cutting at the comma, not past it, drops the trailing comma that would leave the document invalid.
         if stack:
             candidates.append((i if ch == "," else i + 1, closers_for(stack)))
 
-    # Closing at the very end is the only candidate for a shallow cut
-    # ('{"a": 1') - there is no earlier boundary to fall back to - and for a
-    # deep cut it keeps the final half-written element's fields instead of
-    # discarding them. An unterminated string gets its closing quote back too,
-    # unless the cut landed on a backslash, where the escape would swallow it.
+    # Why: the end is the only cut for a shallow body ('{"a": 1') and keeps a deep cut's last half-written fields.
     if stack:
         tail = text.rstrip()
         if in_string and not escape:
@@ -301,9 +273,7 @@ def parse_andy_response(text: str) -> dict:
     if not text or not text.strip():
         raise ValueError("LLM returned an empty response")
 
-    # raw_decode parses the FIRST complete JSON object starting at the first '{'
-    # and ignores everything after it — tolerating code fences, leading prose, and
-    # trailing junk like a doubled closing brace ('}\n}') that models sometimes emit.
+    # Why: raw_decode ignores what follows the first object, such as a doubled closing brace models emit.
     start = text.find("{")
     if start != -1:
         try:
@@ -317,6 +287,5 @@ def parse_andy_response(text: str) -> dict:
         if repaired is not None:
             return repaired
 
-    # head + tail + length so the failure is self-diagnosing: ending in '}' means
-    # complete-but-unparseable; ending mid-string means truncated.
+    # Why: head and tail show whether the body was complete (ends in '}') or truncated (ends mid-string).
     raise ValueError(f"LLM did not return a JSON object (len={len(text)}): {text[:120]!r}…{text[-80:]!r}")
