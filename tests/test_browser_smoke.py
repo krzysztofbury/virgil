@@ -523,6 +523,28 @@ def test_a_finished_job_clears_itself_unless_held_and_a_failed_one_stays(site):
         context.close()
 
 
+def test_a_finished_job_with_a_notice_shows_it_and_stays_until_dismissed(site):
+    context, page, _problems, base = _signed_in(site, WIDTHS["phone"])
+    card = (
+        '<article id="job-status-9"><div id="job-status-body-9" class="job-status-card job-status-succeeded '
+        'job-status-notice" data-job-id="9" data-job-kind="medical_import" data-job-status="succeeded" '
+        'data-job-notice><div class="job-status-heading"><div><h4>Import</h4><p>Skipped 1 result.</p></div>'
+        '<button type="button" data-job-dismiss>x</button></div></div></article>'
+    )
+    try:
+        page.route("**/api/jobs/active*", lambda route: route.fulfill(content_type="text/html", body=card))
+        page.goto(f"{base}/settings?tab=general&job_id=9")
+        notice = page.locator("#job-status-9 p")
+        notice.wait_for()
+        page.wait_for_timeout(7000)  # Why: past the 6 s a plain success is shown for.
+        assert notice.is_visible(), "a skip notice must stay until it is read"
+        assert "job_id=9" in page.url, "a refresh has to bring the unread notice back"
+        page.locator("#job-status-9 [data-job-dismiss]").click()
+        page.wait_for_url(lambda url: "job_id" not in url, timeout=2000)
+    finally:
+        context.close()
+
+
 def test_the_phone_menu_opens_over_a_waiting_notification(site):
     context, page, _problems, base = _signed_in(site, WIDTHS["phone"])
     try:

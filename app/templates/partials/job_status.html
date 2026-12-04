@@ -1,7 +1,8 @@
 <article id="job-status-{{ job.id }}" role="status" aria-live="polite" aria-atomic="true">
 <div id="job-status-body-{{ job.id }}"
-     class="job-status-card job-status-{{ job.display_status | replace('_', '-') }}"
+     class="job-status-card job-status-{{ job.display_status | replace('_', '-') }}{% if job.notice %} job-status-notice{% endif %}"
      data-job-id="{{ job.id }}"
+     {% if job.notice %}data-job-notice{% endif %}
      data-job-kind="{{ job.kind }}"
      data-job-status="{{ job.status }}"
      {# In the tray the whole section polls as one, so a card must not also poll

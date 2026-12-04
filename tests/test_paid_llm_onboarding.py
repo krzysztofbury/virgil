@@ -366,6 +366,10 @@ def test_the_import_stores_only_results_dated_today_or_earlier_and_the_card_coun
     assert "Skipped 1 result dated after today." in card.text
     assert "Skipped 2 results without a valid date." in card.text
 
+    tray = auth_client.get(f"/api/jobs/active?job_id={job_id}")
+    assert "Skipped 1 result dated after today." in tray.text
+    assert f'hx-get="/api/jobs/active?job_id={job_id}"' in tray.text, "a skip notice stays in the tray until read"
+
 
 def test_a_failed_import_keeps_the_bytes_for_an_explicit_retry(monkeypatch, tmp_path):
     from app.services import medical_import

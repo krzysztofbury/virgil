@@ -103,7 +103,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The medical record import stores a blood result only when its date is a valid
   date of today or earlier, in canonical `YYYY-MM-DD` form, the rule the Blood
   Work forms follow since #249. The import's job card says how many results it
-  skipped as dated after today or without a valid date (#293).
+  skipped as dated after today or without a valid date (#293). The notification
+  tray shows that note too and keeps the card until it is dismissed, the way it
+  keeps a failure, instead of clearing it after six seconds.
 - The WOD note check credits each written phrase to the longest listed
   movement it names, so "bench press" no longer also accepts Overhead Press
   (alias "press"), and "bent-over row", "power clean" and "ring dips" no longer
