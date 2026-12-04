@@ -112,7 +112,7 @@ def test_logout_revokes_every_session_of_the_account(auth_client, client):
 
     copied = auth_client.cookies[SESSION_COOKIE]
     user_id = _central_conn().execute("SELECT id FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
-    # A cookie signed before session epochs existed carries only the account id.
+    # Why: a cookie signed before session epochs existed carries only the account id.
     legacy = _get_signer().sign(user_id).decode()
     assert not _session_is_refused(client, copied)
 
@@ -125,8 +125,7 @@ def test_logout_revokes_every_session_of_the_account(auth_client, client):
 
     assert _session_is_refused(client, copied)
     assert _session_is_refused(client, legacy)
-    # A revoked cookie is not cleared (a late poll must not wipe a fresh one), so
-    # /login has to see it as signed out instead of bouncing it back to /.
+    # Why: a revoked cookie is not cleared, since a late poll must not wipe a fresh one.
     client.cookies.set(SESSION_COOKIE, copied)
     try:
         assert client.get("/login", follow_redirects=False).status_code == 200
@@ -169,8 +168,7 @@ def test_totp_secret_encrypted_at_rest(auth_client):
     try:
         page = auth_client.get("/settings/mfa")
         assert page.status_code == 200
-        # The setup page shows the manual-entry secret in a <code> block.
-        # The QR is a separate same-origin image; the secret is not in its URL.
+        # Why: the QR is a separate same-origin image without the secret, so the secret is read from the <code> block.
         shown = re.search(r"<code[^>]*>([A-Z2-7]{16,})</code>", page.text)
         assert shown, "MFA setup page must show the base32 secret"
         plain_secret = shown.group(1)
@@ -284,7 +282,7 @@ def test_mfa_setup_never_puts_the_totp_secret_in_a_url(auth_client, client):
             data={"totp_code": pyotp.TOTP(secret).now(), "_csrf_token": token},
             follow_redirects=False,
         )
-        # Since #168 the answer is the page with the recovery codes, shown once.
+        # Why: since #168 the answer is the page with the recovery codes, shown once.
         assert enabled.status_code == 200
         assert enabled.text.count("<code>") == 10
         assert _session_is_refused(client, other_browser)
@@ -353,7 +351,7 @@ def test_mfa_verification_locks_the_account_after_repeated_wrong_codes(client):
     try:
         _login(client)
         assert client.get("/", follow_redirects=False).headers["location"] == "/login"
-        # One GET: /mfa/verify shares the per-IP limit of 10 a minute with /login.
+        # Why: one GET only, as /mfa/verify shares the per-IP limit of 10 a minute with /login.
         token = csrf_token(client, "/mfa/verify")
 
         def verify(code: str):

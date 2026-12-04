@@ -39,9 +39,7 @@ def test_pre_migration_snapshot_versioned_and_never_overwritten(tmp_path, monkey
         first = await snapshot_before_migration(db)
         pristine_bytes = first.read_bytes()
 
-        # Simulate the retry-after-failed-migration case: the database mutates,
-        # then a restart snapshots again at the SAME schema version — the
-        # pristine copy must survive untouched.
+        # Why: a retry after a failed migration snapshots again at the same version; the pristine copy must survive.
         await db.execute("INSERT INTO daily_logs (date, energy) VALUES ('2026-01-01', 5)")
         await db.commit()
         second = await snapshot_before_migration(db)

@@ -36,8 +36,7 @@ def _capture(auth_client, text="ZZ crossfit, parser down"):
         "/training/wod",
         data={"date": "2026-08-03", "duration_minutes": "60", "wod_text": text, "_csrf_token": token},
     )
-    # The parse is a durable job now, so the confirm page is only settled once
-    # the worker has run.
+    # Why: the parse is a durable job, so the confirm page settles only once the worker has run.
     drain_jobs()
     return auth_client.get(captured.url)
 
@@ -60,8 +59,7 @@ def test_failed_parse_offers_several_blank_rows(auth_client, monkeypatch):
     assert f'name="entry_{SEED_ROWS_ON_PARSE_FAILURE}_movement"' not in resp.text, "and no more than that"
     assert SEED_ROWS_ON_PARSE_FAILURE > 1, "the whole point of this fix"
 
-    # entry_count must agree with what was rendered, or confirm_wod's
-    # `for i in range(entry_count)` silently drops the rows past it.
+    # Why: confirm_wod reads range(entry_count), so rows past a lower count are silently dropped.
     assert f'name="entry_count" x-ref="entryCount"\n             value="{SEED_ROWS_ON_PARSE_FAILURE}"' in resp.text
 
 
@@ -69,11 +67,9 @@ def test_seed_rows_are_a_real_movement_picker(auth_client, monkeypatch):
     """Each blank row must offer the whole vocabulary, not just a skip option."""
     _fail_parse(monkeypatch)
     resp = _capture(auth_client)
-    # Anchor inside the LAST seed row so this cannot pass on the first row alone.
+    # Why: anchored inside the last seed row, so this cannot pass on the first row alone.
     last = resp.text.split(f'name="entry_{SEED_ROWS_ON_PARSE_FAILURE - 1}_movement"')[1]
-    # The option tag now also carries data-tags and data-recent for the search
-    # box, so it no longer closes straight after the value. The property under
-    # test is unchanged: every movement is pickable in every row.
+    # Why: the option tag carries data-tags and data-recent too, so match only its opening.
     for name in ("Air Squat", "Pull-up", "Row", "Snatch"):
         assert f'<option value="{name}"' in last, f"{name} must be pickable in the last seed row"
     assert "<optgroup" in last, "the last seed row must group by section too"
@@ -158,7 +154,7 @@ def test_unfilled_seed_rows_are_skipped_not_rejected(auth_client, monkeypatch):
         "entry_0_set_number": "1",
         "entry_0_reps": "20",
     }
-    # Every other seed row submitted exactly as rendered: blank movement, set 1.
+    # Why: every other seed row is submitted as rendered: blank movement, set 1.
     for i in range(1, SEED_ROWS_ON_PARSE_FAILURE):
         data[f"entry_{i}_movement"] = ""
         data[f"entry_{i}_set_number"] = "1"

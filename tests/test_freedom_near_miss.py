@@ -19,8 +19,7 @@ from app.main import app
 from app.services.freedom_log import FreedomWriteError, save_day
 from mcp_server import virgil_mcp
 
-# Wednesday. The week so far is Monday the 12th through today, three days.
-# The habit starts on the 1st, so an unbroken streak is 13 days.
+# Why: a Wednesday: the week so far is three days, and an unbroken streak from the 1st is 13 days.
 TODAY = date(2026, 10, 14)
 KEY = {"X-API-Key": "test-key-123"}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}

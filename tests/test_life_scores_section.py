@@ -11,8 +11,7 @@ from conftest import csrf_token, user_db_path
 
 from app.db import LIFE_AREAS
 
-# Recent past days: a day after today never leads the section (#240), and
-# History shows only the chosen window.
+# Why: recent past days, since a future day never leads the section (#240) and History shows only the window.
 LATEST = (date.today() - timedelta(days=7)).isoformat()
 PREVIOUS = (date.today() - timedelta(days=14)).isoformat()
 

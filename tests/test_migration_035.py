@@ -31,7 +31,7 @@ def test_leftovers_are_dropped_and_journal_writing_is_kept(tmp_path):
             await db.execute("INSERT INTO feniks_journal (date, emotions) VALUES ('2026-07-01', 'restless')")
             await db.execute("INSERT INTO feniks_pleasures (date, pleasure_1) VALUES ('2026-07-01', 'a long walk')")
             await db.commit()
-            for _ in range(2):  # a crashed run is simply repeated
+            for _ in range(2):  # Why: a crashed run is simply repeated
                 await migration.up(db)
                 await db.commit()
             tables = {

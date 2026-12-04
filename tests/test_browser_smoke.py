@@ -39,9 +39,7 @@ PAGES = {
     "finance": "/finance",
     "finance setup": "/finance/setup",
 }
-# Every other page with an Alpine component or a page script: under the
-# Content-Security-Policy a refused script or expression shows up only as a
-# console error.
+# Why: under the CSP a refused script or expression shows only as a console error, so these pages are opened too.
 CSP_PAGES = {
     "oura": "/oura",
     "blood": "/bloodwork/all?marker=1",
@@ -87,10 +85,9 @@ def site(tmp_path_factory):
         "VIRGIL_API_KEY": "",
         "VIRGIL_LANDING_PAGE": "true",
         "VIRGIL_CONTACT_EMAIL": "contact@example.com",
-        # Mail is logged, so a test can open the link it carries.
+        # Why: mail is logged, so a test can open the link it carries.
         "VIRGIL_MAIL_BACKEND": "log",
-        # Each browser context arrives as its own client (_new_context): the suite as
-        # a whole makes more requests in a minute than one reader's rate limit allows.
+        # Why: each browser context is its own client, as the suite exceeds one reader's per-minute rate limit.
         "VIRGIL_TRUST_CLOUDFLARE_HEADERS": "true",
         "VIRGIL_TRUSTED_PROXY_IPS": "127.0.0.1",
     }
@@ -174,7 +171,7 @@ def test_main_pages_load_cleanly(site, width):
             assert problems == [], f"{name}: console errors {problems}"
             overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             assert overflow <= 0, f"{name}: {overflow}px wider than the screen at {width}px"
-            # A card that hides its overflow clips a value instead of widening the page.
+            # Why: a card that hides its overflow clips a value instead of widening the page.
             clipped = page.evaluate(
                 """() => [...document.querySelectorAll('.card, .stat-card')]
                     .filter(el => getComputedStyle(el).overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 1)
@@ -228,11 +225,11 @@ def test_a_daily_change_saves_over_htmx_and_a_lost_one_is_reported(site):
         toggle.click()
         error = page.locator("#feedback-error")
         error.get_by_text("Network error. Your changes were not confirmed.").wait_for()
-        page.wait_for_timeout(4500)  # past the success toast's 4 s
+        page.wait_for_timeout(4500)  # Why: past the success toast's 4 s
         assert error.locator(".feedback-message").count() == 1, "an error must wait for the user"
         error.locator("[data-feedback-dismiss]").click()
         assert error.locator(".feedback-message").count() == 0
-        # The browser and htmx each log the aborted request, and nothing else.
+        # Why: the browser and htmx each log the aborted request, and nothing else should log.
         assert {p.split(" ")[0] for p in problems} <= {"Failed", "htmx:sendError", "htmx:afterRequest"}, problems
     finally:
         context.close()
@@ -272,15 +269,14 @@ def test_a_lost_note_survives_a_reload_and_a_server_error_is_named(site):
 def test_the_tray_stays_clear_of_the_page_and_success_clears_itself(site, width):
     context, page, problems, base = _signed_in(site, width)
     try:
-        # Not the load event: the toast's 4 s run from DOMContentLoaded, and a
-        # slow stylesheet or script can outlast them.
+        # Why: the toast's 4 s run from DOMContentLoaded, and a slow stylesheet or script can outlast the load event.
         page.goto(f"{base}/settings?tab=data&msg=Saved+by+the+smoke+test", wait_until="domcontentloaded")
         tray = page.locator("#notification-tray")
         toast = tray.locator(".feedback-message", has_text="Saved by the smoke test")
         toast.wait_for()
         assert tray.evaluate("el => getComputedStyle(el).position") == "fixed"
 
-        # Measured after the slide-in, which moves it by a few pixels.
+        # Why: measured after the slide-in, which moves it by a few pixels.
         toast.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
         box = toast.bounding_box()
         viewport = page.viewport_size
@@ -309,14 +305,13 @@ def test_controls_answer_on_press_and_a_confirmation_never_takes_a_click(site):
         toast.wait_for()
         assert toast.evaluate("el => getComputedStyle(el).pointerEvents") == "none"
 
-        # The first button on this tab is a submit button: releasing the press over it is a
-        # click, which posts the form and navigates the page away mid-test. Release outside it.
+        # Why: releasing the press over the first button, a submit, would post the form and navigate away mid-test.
         page.evaluate("window.submitted = 0; document.addEventListener('submit', () => window.submitted++, true)")
         button = page.locator("main .btn").first
         button.hover()
         page.mouse.down()
         try:
-            # Poll for the end of the 120 ms transition instead of sleeping a fixed time.
+            # Why: poll for the end of the 120 ms transition instead of sleeping a fixed time.
             page.wait_for_function(
                 "el => getComputedStyle(el).transform.startsWith('matrix(0.97')",
                 arg=button.element_handle(),
@@ -363,7 +358,7 @@ def test_the_daily_count_follows_only_the_routines_it_lists(site):
         assert counter.inner_text().endswith("/3")
         routine = page.locator("[data-routines] .toggle-group").first
         state = routine.locator(".toggle-state")
-        # Whatever a run left behind: bring it to Pending, so the next tap is Done.
+        # Why: whatever a run left behind, bring it to Pending so the next tap is Done.
         for _ in range(2):
             if state.inner_text() != "Pending":
                 with page.expect_response(lambda r: r.url.endswith("/daily/save")):
@@ -413,12 +408,12 @@ def test_a_phone_gets_native_touch_behaviour(site):
         button = page.locator(".bottom-bar .tab-item").first
         assert button.evaluate("el => getComputedStyle(el).touchAction") == "manipulation"
         assert button.evaluate("el => getComputedStyle(el).userSelect") == "none"
-        # iOS zooms the page into any field under 16px and does not zoom back out.
+        # Why: iOS zooms the page into any field under 16px and does not zoom back out.
         small = """() => [...document.querySelectorAll('input:not([type=hidden]), select, textarea')]
             .filter(el => parseFloat(getComputedStyle(el).fontSize) < 16)
             .map(el => el.name || el.className)"""
         assert page.evaluate(small) == []
-        # Past the phone breakpoint on touch: a tablet, or a phone held sideways.
+        # Why: past the phone breakpoint on touch, as on a tablet or a phone held sideways.
         page.set_viewport_size({"width": 820, "height": 600})
         page.goto(f"{base}/daily")
         assert page.evaluate(small) == []
@@ -463,7 +458,7 @@ def test_a_tap_keeps_no_hover_style_and_a_mouse_still_gets_one(site):
         summary.tap()
         summary.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
         assert summary.evaluate(_BACKGROUND) == resting, "the tapped control kept its hover style"
-        # Past the phone breakpoint on touch, a tablet: nothing can hover the row.
+        # Why: past the phone breakpoint on touch, as on a tablet, nothing can hover the row.
         page.set_viewport_size({"width": 820, "height": 600})
         delete = page.locator(".goal-item .goal-delete-btn").first
         assert delete.is_visible()
@@ -573,8 +568,7 @@ def test_scripted_pages_run_under_the_content_security_policy(site):
             page.wait_for_load_state("networkidle")
             assert problems == [], f"{name}: console errors {problems}"
 
-        # An Alpine component reacting to input: the CSP build refuses what the
-        # standard build allowed (x-model on a loop item's field, for one).
+        # Why: the CSP build refuses what the standard build allowed, such as x-model on a loop item's field.
         page.goto(f"{base}/experiments/new")
         source = page.locator("input[name=source_matches]")
         assert source.is_visible(), "a minutes metric offers the Oura source field"
@@ -706,7 +700,7 @@ def test_the_landing_page_renders_and_opens_the_request_panel(site, width):
         page.locator(".lp-hero .lp-request > summary").click()
         panel = page.locator(".lp-hero .lp-request-panel")
         assert panel.is_visible() and "contact@example.com" in panel.inner_text()
-        # Above the fold the images are drawn; the lazy ones below must at least be served.
+        # Why: images above the fold are drawn; the lazy ones below must at least be served.
         assert page.evaluate(
             "[...document.querySelectorAll('img:not([loading=lazy])')].every(img => img.complete && img.naturalWidth > 0)"
         )
@@ -804,7 +798,7 @@ def test_fixed_bars_clear_the_notch_and_the_home_indicator(site):
         tray = page.locator(".feedback-error").evaluate(_BOX)
         assert tray["bottom"] <= bar_box["top"], "the notification sits on the bottom bar"
 
-        # Sideways: the notch and the rounded corners are at the left and right.
+        # Why: sideways, the notch and the rounded corners are at the left and right.
         page.set_viewport_size({"width": 844, "height": 390})
         page.evaluate(_INSETS, {"top": 0, "bottom": 21, "left": 47, "right": 47})
         assert page.locator(".nav-logo").evaluate(_BOX)["left"] >= 47
@@ -814,7 +808,7 @@ def test_fixed_bars_clear_the_notch_and_the_home_indicator(site):
         assert tray["right"] <= 844 - 47
         assert tray["bottom"] <= 390 - 21
 
-        # The sign-in card fills a phone's width, so the wrapper's padding is what keeps it clear.
+        # Why: the sign-in card fills a phone's width, so the wrapper's padding is what keeps it clear.
         signed_out = _new_context(browser, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         try:
             page = signed_out.new_page()
@@ -858,7 +852,7 @@ def test_the_training_dialog_stays_inside_the_safe_area(site):
         assert box["top"] >= 0 and box["bottom"] <= 390 - 21
         assert abs((box["left"] - 47) - (844 - 47 - box["right"])) <= 1, "the dialog is off centre in the safe area"
 
-        # The offline banner spans the screen; its text keeps clear of the side insets.
+        # Why: the offline banner spans the screen, so its text must keep clear of the side insets.
         padding = page.locator("#offline-banner").evaluate(
             "el => { const s = getComputedStyle(el); return [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)]; }"
         )

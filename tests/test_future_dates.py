@@ -110,7 +110,7 @@ def test_a_stored_day_after_today_does_not_reset_a_streak(auth_client, db, today
     db.execute("INSERT INTO daily_logs (date, water) VALUES (?, ?)", (_day(0), today_water))
     db.execute("INSERT INTO daily_logs (date, water) VALUES (?, 'pending')", (_day(1),))
     db.commit()
-    # A pending today neither counts nor breaks (the day is not over); a done today counts.
+    # Why: a pending today neither counts nor breaks, since the day is not over; a done today counts.
     assert _water_streak(auth_client.get("/daily").text) == streak
 
 
@@ -194,7 +194,7 @@ def test_the_week_strip_and_year_calendar_stop_at_today(auth_client, db):
     assert f"{_day(0)}: 100%" in html
     for day in ahead:
         assert f"{day}: 100%" not in html, f"the year calendar shows {day}"
-    if today.weekday() < 6:  # tomorrow is still in this week's strip
+    if today.weekday() < 6:  # Why: tomorrow is still in this week's strip
         assert f"{_day(1)}: energy not logged, 0 of 7 habits done" in html
     assert "energy 9" not in html
 

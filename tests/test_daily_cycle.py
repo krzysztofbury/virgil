@@ -43,7 +43,7 @@ def test_a_tap_advances_one_status_and_keeps_the_rest_of_the_day(auth_client):
         seen.append(_row()["andy_body_status"])
     assert seen == ["done", "skipped", "pending"], "the daily page's order"
 
-    # /daily/save would have reset these: the tapping page never posts them.
+    # Why: /daily/save would have reset these, and the tapping page never posts them.
     row = _row()
     assert (row["energy"], row["andy_body_desc"], row["notes"], row["water"]) == (
         7,

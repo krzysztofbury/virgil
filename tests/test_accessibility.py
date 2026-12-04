@@ -39,7 +39,7 @@ def test_every_chart_has_a_text_alternative():
 def test_the_radar_reads_out_each_assessment(auth_client):
     """The radar has no table of its own, so its label carries the numbers."""
     conn = sqlite3.connect(user_db_path())
-    # Today is the newest day the dashboard reads, so this is the radar's first dataset.
+    # Why: today is the newest day the dashboard reads, so this is the radar's first dataset.
     day = date.today().isoformat()
     try:
         conn.execute(

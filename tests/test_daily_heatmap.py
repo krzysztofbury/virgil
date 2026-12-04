@@ -12,14 +12,14 @@ from app.migrations.runner import run_migrations
 from app.services.daily_log import STATUS_FIELDS, completion_weeks
 from tests.conftest import user_db_path
 
-LAST = date(2026, 10, 21)  # a Wednesday
+LAST = date(2026, 10, 21)  # Why: a Wednesday
 ALL_DONE = dict.fromkeys(STATUS_FIELDS, "done")
 LOGS = {
-    "2026-08-02": ALL_DONE,  # the Sunday before the first week: outside the range
+    "2026-08-02": ALL_DONE,  # Why: the Sunday before the first week, outside the range
     "2026-08-04": {"water": "done", "andy_body_status": "done"},
     "2026-10-19": ALL_DONE,
-    "2026-10-20": {},  # logged, nothing done
-    "2026-10-22": ALL_DONE,  # after the last day: outside the range
+    "2026-10-20": {},  # Why: logged, nothing done
+    "2026-10-22": ALL_DONE,  # Why: after the last day, outside the range
 }
 
 

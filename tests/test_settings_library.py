@@ -308,7 +308,7 @@ def test_training_schedule_round_trips(auth_client):
         follow_redirects=False,
     )
     assert resp.status_code == 303
-    # Normalised on write, so the planner never reads a half-parsed list.
+    # Why: normalised on write, so the planner never reads a half-parsed list.
     assert _setting("training_days") == "mon,wed,fri"
     assert _setting("training_swim_per_week") == "2"
     page = auth_client.get("/settings?tab=configuration").text
@@ -354,11 +354,11 @@ def _save_schedule(client, days: str, swim: str):
     ("days", "swim"),
     [
         ("qqq,zzz", "1"),
-        ("mon", "99"),  # rejected, not clamped to 7: never store a number nobody typed
-        ("mon", "abc"),  # used to store 0 and drop swimming on a typo
+        ("mon", "99"),  # Why: rejected, not clamped to 7: never store a number nobody typed
+        ("mon", "abc"),  # Why: used to store 0 and drop swimming on a typo
         ("mon", "-1"),
-        ("mon", "\u00b2"),  # isdigit() is True, int() raises: was a 500
-        ("mon", "1" * 5000),  # trips CPython's int-conversion limit: was a 500
+        ("mon", "\u00b2"),  # Why: isdigit() is True, int() raises: was a 500
+        ("mon", "1" * 5000),  # Why: trips CPython's int-conversion limit: was a 500
         ("tue,thu", "abc"),
     ],
     ids=["garbage-days", "swim-99", "swim-abc", "swim-negative", "swim-superscript", "swim-huge", "half-valid"],

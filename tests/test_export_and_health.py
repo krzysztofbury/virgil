@@ -10,8 +10,7 @@ def test_json_export_includes_all_user_tables(auth_client):
     resp = auth_client.get("/settings/export/json")
     assert resp.status_code == 200
     data = resp.json()
-    # Regression: these were missing, so exports couldn't recreate onboarding
-    # context or experiments with week-level targets/summaries.
+    # Why: without these tables an export could not recreate onboarding or week-level experiment targets.
     for table in (
         "user_profiles",
         "experiment_weeks",
@@ -68,7 +67,7 @@ def test_healthz_degraded_on_migration_failure(client):
         resp = client.get("/healthz")
         assert resp.status_code == 503
         assert resp.json()["status"] == "degraded"
-        # Docker and autoheal watch liveness: restarting cannot fix a failed migration.
+        # Why: Docker and autoheal watch liveness, and restarting cannot fix a failed migration.
         assert client.get("/livez").status_code == 200
     finally:
         app.state.migration_failures = original

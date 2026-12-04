@@ -248,7 +248,7 @@ def test_a_pending_two_factor_sign_in_from_before_a_reset_cannot_finish(auth_cli
         )
         token = csrf_token(client, "/mfa/verify")
         _reset(auth_client, user_id)
-        # After the reset the secret is empty, and pyotp still makes a code for it.
+        # Why: after the reset the secret is empty, and pyotp still makes a code for it.
         response = client.post(
             "/mfa/verify",
             data={"totp_code": pyotp.TOTP("").now(), "_csrf_token": token},

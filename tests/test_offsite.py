@@ -176,7 +176,7 @@ def test_a_failure_alerts_once_and_retries_hourly(instance):
 
     asyncio.run(offsite.offsite_tick(DAY + timedelta(minutes=59)))
     asyncio.run(offsite.offsite_tick(DAY + timedelta(minutes=61)))
-    assert len(alerts) == 1  # still failing, but already told within the day
+    assert len(alerts) == 1  # Why: still failing, but already told within the day
 
     bucket.failure = None
     asyncio.run(offsite.offsite_tick(DAY + timedelta(minutes=121)))
@@ -188,7 +188,7 @@ def test_deleting_an_account_deletes_its_copies_and_makes_a_whole_run(instance):
     bucket, data, tmp = instance["bucket"], instance["data"], instance["tmp"]
     asyncio.run(offsite.offsite_tick(DAY))
 
-    # What account deletion does: drop the registry row and the files.
+    # Why: this is what account deletion does: drop the registry row and the files.
     with sqlite3.connect(data / "virgil-central.db") as db:
         db.execute("DELETE FROM users WHERE db_filename = ?", (TWO,))
     (data / "users" / TWO).unlink()
@@ -201,7 +201,7 @@ def test_deleting_an_account_deletes_its_copies_and_makes_a_whole_run(instance):
     assert [k for k in bucket.objects if ONE in k]
     assert offsite.offsite_status(later)["pending_deletions"] == 0
 
-    # The older run is now short a file, so a whole run is made straight away.
+    # Why: the older run is now short a file, so a whole run is made straight away.
     newest = bucket.runs()[-1]
     assert len(bucket.runs()) == 2
     restored = tmp / "restored"

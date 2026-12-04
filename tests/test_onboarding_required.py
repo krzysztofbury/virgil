@@ -12,7 +12,7 @@ def _set_onboarded(value: str) -> None:
 
 
 def test_onboarding_cannot_be_skipped_but_can_finish_without_ai(auth_client, monkeypatch):
-    # With a key, a normal confirm would queue the paid extras; without_ai must not.
+    # Why: with a key, a normal confirm would queue the paid extras; without_ai must not.
     monkeypatch.setattr("app.config.INTERNAL_LLM_KEY", "test-key")
     _set_onboarded("0")
     try:

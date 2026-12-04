@@ -39,7 +39,7 @@ class FakeOura:
             return self._heartrate(params)
         if endpoint == "daily_activity" and "start_date" in params:
             start, end = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
-            days = [start + timedelta(days=n) for n in range((end - start).days)]  # end_date excluded
+            days = [start + timedelta(days=n) for n in range((end - start).days)]  # Why: end_date is excluded
             data = [{"day": d.isoformat(), "score": 80, "steps": 9000 + n} for n, d in enumerate(days)]
             return httpx.Response(200, json={"data": data, "next_token": None})
         if endpoint == "sleep":
@@ -47,9 +47,7 @@ class FakeOura:
         return httpx.Response(200, json={"data": [], "next_token": None})
 
     def _sleep(self, params):
-        # Each day: a 7.5 hour night from 22:00 the evening before, and a half
-        # hour nap at 14:00. Oura returns the periods that start inside the range;
-        # tonight's has not started yet, so the last day is today.
+        # Why: Oura returns periods that start in the range, so tonight's 22:00 night is absent and the last day is today.
         start, end = date.fromisoformat(params["start_date"]), date.fromisoformat(params["end_date"])
         periods = []
         for n in range(-1, (self.today - start).days + 1):
@@ -74,16 +72,14 @@ class FakeOura:
 
     def _heartrate(self, params):
         if "start_datetime" not in params:
-            # What Oura does with start_date/end_date here: ignores them.
+            # Why: Oura ignores start_date/end_date on this endpoint.
             return httpx.Response(200, json={"data": [], "next_token": None})
         start = datetime.fromisoformat(params["start_datetime"])
         end = datetime.fromisoformat(params["end_datetime"])
-        # The stand-in bound is a week of calendar days: a local week that holds
-        # a daylight-saving change is 167 or 169 hours, and still one week.
+        # Why: a week of calendar days, since a local week holding a DST change is 167 or 169 hours.
         if (end.date() - start.date()).days > 7:
             return httpx.Response(400, json={"detail": "range too long"})
-        # Two samples a night, at 23:30 and 23:45 UTC: 01:30 and 01:45 the next
-        # day in Warsaw.
+        # Why: 23:30 and 23:45 UTC are 01:30 and 01:45 the next day in Warsaw.
         samples = []
         day = start.date()
         while day < end.date():
@@ -147,11 +143,11 @@ def test_resting_hr_comes_from_heartrate_samples_on_their_local_day(tmp_path, mo
     heartrate = [params for endpoint, params in fake.calls if endpoint == "heartrate"]
     assert heartrate and all("start_datetime" in p and "start_date" not in p for p in heartrate)
     assert any("next_token" in p for p in heartrate), "pages beyond the first must be fetched"
-    # 21 days in weeks of at most seven: no request was refused.
+    # Why: 21 days in weeks of at most seven, so no request was refused.
     windows = {(p["start_datetime"], p["end_datetime"]) for p in heartrate}
     assert len(windows) == 3
 
-    # Samples stamped 23:30 UTC on day N belong to day N+1 in Warsaw.
+    # Why: samples stamped 23:30 UTC on day N belong to day N+1 in Warsaw.
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     assert rows[yesterday]["resting_hr"] == 48
     first_day = (date.today() - timedelta(days=20)).isoformat()

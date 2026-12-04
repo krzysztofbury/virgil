@@ -16,7 +16,7 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
-# The tunnel container's address on the compose bridge network.
+# Why: the tunnel container's address on the compose bridge network.
 PROXY_PEER = "172.18.0.5"
 
 
@@ -138,9 +138,7 @@ def test_llm_path_rate_limited_while_general_path_stays_open(auth_client):
         conn.commit()
         conn.close()
 
-    # The success status (200 direct render, or 303 Post/Redirect/Get) is not
-    # this test's concern - only that the rate limiter lets the first 10 through
-    # and blocks the 11th.
+    # Why: only the limiter's cut matters here, whether a success is a 200 render or a 303 redirect.
     assert all(s < 400 for s in statuses[:10]), f"first 10 calls must be under the limit, got {statuses[:10]}"
     assert statuses[10] == 429, f"the 11th POST /training/wod must be rate-limited, got {statuses[10]}"
 

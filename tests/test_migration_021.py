@@ -14,8 +14,7 @@ import aiosqlite
 
 from app.services.wod_parser import canonical_movements
 
-# A module name cannot start with a digit, so the migration is only reachable
-# through importlib - the same way every other migration test loads its subject.
+# Why: a module name cannot start with a digit, so the migration is reached through importlib.
 m021 = importlib.import_module("app.migrations.021_air_squat")
 
 _POST_019_SCHEMA = """
@@ -34,7 +33,7 @@ _POST_019_SCHEMA = """
     )
 """
 
-# The pre-019 shape migration 016 itself writes against, `category` and all.
+# Why: the pre-019 shape migration 016 itself writes against, `category` and all.
 _PRE_019_SCHEMA = """
     CREATE TABLE exercise_library (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,7 +56,7 @@ async def _db(tmp_path, schema, name="lib.db"):
     db = await aiosqlite.connect(tmp_path / name)
     db.row_factory = aiosqlite.Row
     await db.execute(schema)
-    # Current read paths also consult aliases (migration 033).
+    # Why: current read paths also consult aliases (migration 033).
     await db.execute(
         "CREATE TABLE exercise_aliases (alias TEXT PRIMARY KEY COLLATE NOCASE, library_id INTEGER NOT NULL)"
     )

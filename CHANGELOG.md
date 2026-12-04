@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`docs/adr/0045-offline-mode-is-read-only.md`) and CSP-safe page wiring
   through data attributes (`docs/adr/0046-csp-safe-page-wiring.md`). No
   rendered or behaviour change; the ratchet baseline drops by 447 comments.
+- The comments in `tests/` are one-line `Why:` reasons or gone (#266): the
+  reasons behind expected values, fixtures and upstream or browser facts stay
+  as `Why:` lines, and the comments that excused cross-test cleanup, stale since
+  each test got its own database state (#264), are removed. The sentinel that
+  guards `tests/conftest.py` against a second import is now #302. Only comments
+  change; the ratchet baseline drops by 445 comments.
 - The Decision Record comments in the core modules (`app/*.py`, the user and
   central migrations, `app/services/`, `mcp_server/`, `scripts/` and
   `evals/`) are one-line `# Why:` comments, and the ones that span modules or

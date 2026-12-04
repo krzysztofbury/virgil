@@ -51,6 +51,6 @@ def test_export_carries_duration_and_notes(auth_client):
     _seed_session()
     text = _run_section(EXPORT_DATE)
     assert "| Exercise | Set | Reps | Weight | Duration | Notes |" in text
-    # format_duration_seconds renders minutes plus seconds, never a clock string.
+    # Why: format_duration_seconds renders minutes plus seconds, never a clock string.
     assert "8 min 42 s" in text
     assert "8:42 RX" in text

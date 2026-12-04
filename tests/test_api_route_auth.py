@@ -16,7 +16,7 @@ from app.routers.api import router
 
 KEY = {"X-API-Key": "test-key-123"}
 
-# Values that name nothing in the shared database: nothing can be read or changed.
+# Why: values that name no row, so nothing can be read or changed.
 _SAMPLES = {"day": "1999-01-01", "habit": "porn", "feature": "freedom"}
 
 
@@ -38,7 +38,7 @@ def test_every_route_answers_401_without_the_key(client, method, path):
     assert response.status_code == 401
 
 
-# Freedom data is intimate. Without VIRGIL_API_SENSITIVE the key alone must not reach it.
+# Why: Freedom data is intimate, so without VIRGIL_API_SENSITIVE the key alone must not reach it.
 SENSITIVE = {
     ("GET", "/api/freedom"),
     ("GET", "/api/freedom/{habit}/history"),
@@ -48,11 +48,10 @@ SENSITIVE = {
     ("PATCH", "/api/freedom/bricks/{brick_id}"),
     ("DELETE", "/api/freedom/bricks/{brick_id}"),
     ("PATCH", "/api/freedom/{habit}"),
-    # Switching the Freedom module reveals it is in use; the body below is not a
-    # valid flag body, so a 403 also shows the scope is checked first.
+    # Why: switching Freedom reveals its use; this body is invalid, so a 403 shows the scope is checked first.
     ("PUT", "/api/features/{feature}"),
 }
-# A valid body, so the refusal comes from the scope and not from validation.
+# Why: a valid body, so the refusal comes from the scope and not from validation.
 _BODIES = {"PUT": {"slipped": False}, "POST": {"date": "1999-01-01", "hook": "x"}, "PATCH": {"hook": "x"}}
 _SETTINGS_BODY = {"target_days": 30}
 
@@ -75,7 +74,7 @@ def test_freedom_routes_refuse_the_key_without_the_sensitive_scope(auth_client, 
     assert written == 0
 
 
-# Balances and the cushion: a scope of their own, so finances over MCP do not expose Freedom.
+# Why: finance has a scope of its own, so finances over MCP do not expose Freedom.
 FINANCE = {(method, path) for method, path in ROUTES if path.startswith("/api/finance")}
 
 
@@ -133,8 +132,7 @@ def test_no_session_route_falls_inside_an_api_key_pattern():
     assert leaks == []
 
 
-# Personal tokens carry their own scopes. The server key's checks above read the env flags;
-# these read the token, and every refusal names the scope that is missing.
+# Why: personal tokens carry their own scopes, so these checks read the token, not the env flags.
 @pytest.fixture
 def token_for(auth_client):
     import asyncio

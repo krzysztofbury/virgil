@@ -24,7 +24,7 @@ def _create_ad_hoc_exercise_with_entry(auth_client) -> int:
     """
     conn = sqlite3.connect(user_db_path())
     try:
-        # Use a name that cannot collide with any other exercise on the page
+        # Why: a name no other exercise on the page shares, so its KPI and PB rows are this test's alone.
         cursor = conn.execute(
             """INSERT INTO training_exercises
                (name, section, target_sets, target_reps, metric, ad_hoc)
@@ -39,7 +39,7 @@ def _create_ad_hoc_exercise_with_entry(auth_client) -> int:
         )
         session_id = cursor.lastrowid
 
-        # Log: 5 reps × 70 kg (350 kg volume contribution)
+        # Why: 5 reps x 70 kg adds 350 kg to the volume.
         conn.execute(
             "INSERT INTO training_entries (session_id, exercise_id, set_number, reps, weight) VALUES (?, ?, ?, ?, ?)",
             (session_id, ex_id, 1, 5, 70.0),
@@ -81,7 +81,6 @@ def test_ad_hoc_counted_in_core_volume(auth_client):
         resp = auth_client.get("/training")
         assert resp.status_code == 200
         new_volume = stat_value_for_label(resp.text, "Volume (Core)")
-        # We logged 5 reps × 70 kg = 350 kg
         assert new_volume == baseline + 350, (
             f"expected Volume (Core) KPI to grow by 350 kg; baseline={baseline}, new={new_volume}"
         )
@@ -101,7 +100,6 @@ def test_ad_hoc_counted_in_personal_bests(auth_client):
         resp = auth_client.get("/training")
         assert resp.status_code == 200
         max_weight = stat_value_for_label(resp.text, "ZZTestAdHocMovement")
-        # We logged 70 kg
         assert max_weight == 70.0, f"expected PB of 70 kg, got {max_weight}"
     finally:
         _cleanup_ad_hoc_exercise(ex_id)

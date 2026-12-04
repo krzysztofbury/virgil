@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-# Wednesday: the week so far is Monday 12th to today, three days.
+# Why: a Wednesday, so the week so far is Monday 12th to today, three days.
 TODAY = date(2026, 10, 14)
 
 
@@ -75,6 +75,6 @@ def test_the_weekly_clean_rate_subtracts_only_this_weeks_relapses_of_the_habit(t
 
     sugar, coffee = asyncio.run(weeks())
 
-    # The slip on the 8th was last week; Tuesday's costs one of three days.
+    # Why: the slip on the 8th was last week; Tuesday's costs one of three days.
     assert sugar == (2, 3, 67)
     assert coffee == (3, 3, 100)

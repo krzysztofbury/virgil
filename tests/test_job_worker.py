@@ -559,8 +559,7 @@ def test_scheduler_runs_users_with_bounded_concurrency(monkeypatch):
         monkeypatch.setattr(scheduler, "_check_and_run", no_op)
         monkeypatch.setattr(worker_module, "run_jobs_for_user", run_jobs)
         monkeypatch.setattr(backup_module, "maybe_backup_central", no_op)
-        # Unpatched, it opens the real central database and leaves its thread
-        # running, so this file alone never exits after its tests pass.
+        # Why: unpatched, it opens the real central database and leaves a thread running, so this file never exits.
         monkeypatch.setattr(subscriptions_module, "reconcile_due_subscriptions", no_op)
         monkeypatch.setattr(central_db, "_central_db", None)
 

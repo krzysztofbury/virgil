@@ -34,8 +34,7 @@ def test_a_missing_user_database_is_not_recreated(auth_client, client):
     central.execute("UPDATE users SET db_filename = ? WHERE email = ?", (missing, TEST_EMAIL))
     central.commit()
     try:
-        # Gone for good, not swapped by a reset: say so instead of bouncing to /,
-        # which opens the same missing file and would redirect to itself forever.
+        # Why: a bounce to / opens the same missing file and would redirect to itself forever.
         for path in ("/daily", "/"):
             response = auth_client.get(path, follow_redirects=False)
             assert response.status_code == 503

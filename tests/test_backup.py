@@ -120,7 +120,7 @@ def test_backups_left_on_the_data_volume_move_to_the_backup_mount(tmp_path, monk
     _make_source_db(data / "user-2026-10-01T0000.db")
     os.utime(data / "user-2026-10-01T0000.db", (1_700_000_000, 1_700_000_000))
     (data / "pre-migration" / "user-pre-migration-v036.db").write_bytes(b"pristine")
-    # A move that stopped after its copy but before deleting the source.
+    # Why: a move that stopped after its copy but before deleting the source.
     (data / "user-2026-10-02T0000.db").write_bytes(b"moved")
     mount.mkdir()
     (mount / "user-2026-10-02T0000.db").write_bytes(b"moved")
@@ -135,7 +135,7 @@ def test_backups_left_on_the_data_volume_move_to_the_backup_mount(tmp_path, monk
     ]
     with sqlite3.connect(mount / "user-2026-10-01T0000.db") as moved:
         assert moved.execute("SELECT name FROM things ORDER BY id").fetchall() == [("a",), ("b",), ("c",)]
-    # Settings reads a backup's age from this.
+    # Why: Settings reads a backup's age from its mtime.
     assert (mount / "user-2026-10-01T0000.db").stat().st_mtime == 1_700_000_000
     assert (mount / "pre-migration" / "user-pre-migration-v036.db").read_bytes() == b"pristine"
     assert backup_module.relocate_data_volume_backups() == 0
@@ -161,7 +161,7 @@ def test_one_directory_under_two_names_loses_nothing(tmp_path, monkeypatch):
     (data / "pre-migration").mkdir(parents=True)
     (data / "user-2026-10-01T0000.db").write_bytes(b"only copy")
     (data / "pre-migration" / "user-pre-migration-v036.db").write_bytes(b"only snapshot")
-    # A symlink resolves away; the second spelling here is what a bind mount gives.
+    # Why: a symlink resolves away; the second spelling here is what a bind mount gives.
     mount.symlink_to(data, target_is_directory=True)
     monkeypatch.setattr(backup_module.Path, "resolve", lambda self, strict=False: self.absolute())
 
@@ -244,7 +244,7 @@ def test_a_backup_mount_that_cannot_hold_backups_is_named_at_startup(tmp_path, m
             pytest.skip("root writes through any mode")
         mount.chmod(0o555)
     else:
-        # What an exFAT or FAT disk answers.
+        # Why: this is what an exFAT or FAT disk answers.
         def refuse(*_args):
             raise OSError(1, "Operation not permitted")
 

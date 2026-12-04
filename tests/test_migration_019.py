@@ -18,10 +18,7 @@ from app.library_validation import MAX_TAG_LEN
 async def _legacy_db(tmp_path, rows):
     db = await aiosqlite.connect(tmp_path / "legacy.db")
     db.row_factory = aiosqlite.Row
-    # B1 (2026-07-31 review): production opens every user DB with
-    # `PRAGMA foreign_keys=ON` (app/user_db.py:26,41) before migrations ever
-    # run — this fixture didn't, so it was exercising the migration under
-    # laxer constraint checking than it actually runs with in production.
+    # Why: production opens every user database with foreign_keys=ON before migrations run (app/user_db.py).
     await db.execute("PRAGMA foreign_keys=ON")
     await db.execute(
         """CREATE TABLE exercise_library (
@@ -252,9 +249,7 @@ def test_category_that_still_overflows_after_transliteration_is_dropped_not_rais
 
 def test_duplicate_names_merge_keeping_the_explicitly_seeded_metric(tmp_path):
     async def run():
-        # 'Row' is in CROSSFIT_MOVEMENTS as Cardio/time. The legacy row has the
-        # metric migration 011 would have DERIVED, and a lower display_order --
-        # so "lowest display_order wins" would silently mis-type it.
+        # Why: the legacy Row has 011's derived metric and a lower display_order, so lowest-order-wins would mis-type it.
         db = await _legacy_db(
             tmp_path,
             [
@@ -539,9 +534,7 @@ def test_survives_crash_right_after_create_table_new(tmp_path):
                 raise AssertionError("expected the simulated crash to fire")
         finally:
             db.execute = real_execute
-            # A real crash never gets to close() cleanly either, but nothing
-            # beyond the CREATE was committed regardless of how the
-            # connection goes away -- closing here is equivalent.
+            # Why: nothing past the CREATE was committed, so closing here is equivalent to a crash.
             await db.close()
 
     async def restart_from_scratch():
@@ -600,12 +593,9 @@ def test_tags_table_rejects_a_row_that_bypasses_normalize_tag(tmp_path):
                     rejected.append(False)
                 except aiosqlite.IntegrityError:
                     rejected.append(True)
-                    await db.rollback()  # the failed INSERT's implicit transaction must not poison later ones
+                    await db.rollback()  # Why: the failed INSERT's implicit transaction must not poison later ones
 
-            # A normalized tag must still be accepted -- the CHECK bounds
-            # shape, it doesn't ban tags outright. ("crossfit" is already
-            # attached to this row by the migration itself, so use a
-            # different valid tag to avoid colliding with the PRIMARY KEY.)
+            # Why: the CHECK bounds shape and does not ban tags; crossfit is already attached, so use another valid tag.
             await db.execute(
                 "INSERT INTO exercise_library_tags (library_id, tag) VALUES (?, ?)", (lib_id, "bodyweight")
             )

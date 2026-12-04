@@ -13,10 +13,7 @@ from pathlib import Path
 CSS = Path("app/static/css/app.css")
 TEMPLATES = Path("app/templates")
 
-# A FIXED inline column count is the defeat-the-media-query mechanism. An inline
-# `repeat(auto-fill, minmax(...))` is responsive by construction (settings.html
-# uses one for a checkbox list and it collapses correctly at 320px), so banning
-# every inline grid would force churn on markup that has no defect.
+# Why: only a fixed inline column count defeats the media query; an inline repeat(auto-fill, minmax()) stays responsive.
 INLINE_FIXED_COLUMNS = re.compile(r"style=\"[^\"]*grid-template-columns:\s*repeat\(\s*\d+", re.IGNORECASE)
 
 

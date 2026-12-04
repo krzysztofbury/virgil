@@ -100,7 +100,7 @@ def test_setting_up_and_recording_a_month_from_the_pages(finance_on):
     page = client.get("/finance").text
     assert "24,000.00" in page
     assert "Record balances" in page
-    # 24 000 / 4 000 = 6 months -> 30; rent 25% -> 15; policies 18 of 30 applicable -> 21.
+    # Why: 24 000 / 4 000 = 6 months -> 30; rent 25% -> 15; policies 18 of 30 applicable -> 21.
     assert "66<small>/100</small>" in page
 
 

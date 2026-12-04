@@ -52,7 +52,7 @@ def test_list_returns_crossfit_vocabulary(auth_client):
     assert {m["name"].lower() for m in CROSSFIT_MOVEMENTS} <= reachable, (
         "every CrossFit movement must still be listed, by name or as an alias of the movement it merged into"
     )
-    # Exactly once each: a lost dedupe would list a seeded name twice.
+    # Why: a lost dedupe would list a seeded name twice.
     listed = [entry["name"].lower() for entry in body["entries"]]
     assert not set(listed) & merged, "a movement merged by migration 033 must not be listed on its own"
     assert sorted(listed) == sorted(expected_names)
@@ -110,9 +110,7 @@ def test_duplicate_name_unicode_case_insensitive_is_409(auth_client):
 
 
 def test_create_strips_name_and_rejects_blank(auth_client):
-    # A trailing space would otherwise create a second, visually-identical
-    # CrossFit movement — both the picker and the WOD parser's closed
-    # vocabulary would treat "Thruster " as distinct from "Thruster".
+    # Why: a trailing space would make "Thruster " a second movement to the picker and the WOD parser.
     resp = auth_client.post(
         "/api/library",
         headers=KEY,
@@ -255,11 +253,7 @@ def test_patch_rejects_unknown_field(auth_client):
         json={"section": "Core", "name": "Unknown Patch Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    # `category` used to appear in every GET /api/library response, so an
-    # MCP client that echoed a row straight back into a PATCH body would
-    # send it - migration 019 removed the column, but the field name is
-    # still a plausible stale value a client might send, and it must
-    # still fail loudly, not silently no-op (extra="forbid" -> 422).
+    # Why: clients may still echo `category`, dropped by migration 019; it must fail with 422, not be ignored.
     resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"category": "Hack"})
     assert resp.status_code == 422
     assert _get("Unknown Patch Target")["notes"] == "", "a rejected PATCH must not partially apply"
@@ -464,9 +458,7 @@ def test_patch_update_does_not_write_before_tags_validate(auth_client):
                 raised = True
                 assert exc.status_code == 422
             assert raised, "the bad tag must still be rejected"
-            # Same connection, no commit/rollback issued yet by us -- an
-            # uncommitted UPDATE would already be visible here if the handler
-            # had run it before raising.
+            # Why: on the same uncommitted connection, an UPDATE run before the raise would already show here.
             row = await db.execute_fetchall("SELECT notes FROM exercise_library WHERE id = ?", (entry_id,))
             return row[0]["notes"]
         finally:

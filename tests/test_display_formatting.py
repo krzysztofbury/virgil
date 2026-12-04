@@ -10,9 +10,9 @@ from app.formatting import format_ref_range
     [
         (30.0, 100.0, "30-100"),
         (4.0, 5.6, "4-5.6"),
-        (None, 100.0, "< 100"),  # rendered "-100.0" before: a negative bound
+        (None, 100.0, "< 100"),  # Why: rendered "-100.0" before, a negative bound
         (30.0, None, "> 30"),
-        (0.0, 5.0, "0-5"),  # zero is a bound, not a missing one
+        (0.0, 5.0, "0-5"),  # Why: zero is a bound, not a missing one
         (None, None, ""),
     ],
 )
