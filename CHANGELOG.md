@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Python 3.15.2 in the image, CI and `.python-version` (was 3.14.10), and the
+  project requires 3.15; Ruff targets py315 (#203). litellm moves to 1.109.0,
+  the first release that does not install `fastuuid` on 3.15, which has no 3.15
+  wheel and cannot build in the slim image. `pyyaml` 6.0.3 has no 3.15 wheel
+  either and installs from its source as pure Python. Dependabot proposes
+  Python minor versions for the image again.
 - `AGENTS.md`: a pull request whose merge finishes its issue apart from the
   routine release says `Closes #N`, and the release record goes on the closed
   issue. `Refs #N` stays for host, Settings > Server and external-evidence steps.
