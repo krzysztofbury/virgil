@@ -1,5 +1,4 @@
-// {{SW_VERSION}} is injected by the /service-worker.js endpoint from the build
-// version (VIRGIL_GIT_SHA) — every deploy busts the static cache automatically.
+// Why: the /service-worker.js endpoint injects the build version (VIRGIL_GIT_SHA), so every deploy busts the static cache.
 var CACHE_NAME = 'virgil-{{SW_VERSION}}';
 
 var PRECACHE_URLS = [
@@ -23,7 +22,6 @@ var PRECACHE_URLS = [
     '/offline'
 ];
 
-// Install: precache static assets
 self.addEventListener('install', function(event) {
     event.waitUntil(
         caches.open(CACHE_NAME).then(function(cache) {
@@ -34,7 +32,6 @@ self.addEventListener('install', function(event) {
     );
 });
 
-// Activate: purge old caches
 self.addEventListener('activate', function(event) {
     event.waitUntil(
         caches.keys().then(function(names) {
@@ -48,17 +45,14 @@ self.addEventListener('activate', function(event) {
     );
 });
 
-// Fetch strategies
 self.addEventListener('fetch', function(event) {
     var url = new URL(event.request.url);
 
-    // Only handle http/https requests — skip chrome-extension://, etc.
+    // Why: requests of other schemes, such as chrome-extension://, reach the worker too.
     if (!url.protocol.startsWith('http')) return;
 
-    // POST requests: network-only passthrough
     if (event.request.method !== 'GET') return;
 
-    // /static/ — cache-first
     if (url.pathname.startsWith('/static/')) {
         event.respondWith(
             caches.match(event.request).then(function(cached) {
@@ -74,13 +68,10 @@ self.addEventListener('fetch', function(event) {
         return;
     }
 
-    // Every asset is served from here; anything from elsewhere goes to the network.
+    // Why: every asset is served from this origin; anything from elsewhere goes to the network.
     if (url.origin !== self.location.origin) return;
 
-    // Pages — network-only with offline fallback. Authenticated HTML is NEVER
-    // cached: Cache Storage outlives the session cookie, so cached dashboards,
-    // medical data and journals would stay readable offline after logout or on
-    // a shared device. Only the public precached /offline page is served.
+    // Why: see docs/adr/0045-offline-mode-is-read-only.md
     if (event.request.headers.get('Accept') && event.request.headers.get('Accept').includes('text/html')) {
         event.respondWith(
             fetch(event.request).catch(function() {

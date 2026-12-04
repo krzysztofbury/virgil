@@ -1,14 +1,13 @@
-/* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html {
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
-  /* Controls give their own feedback on press; this flash would fight it. */
+  /* Why: controls give their own feedback on press; this flash would fight it. */
   -webkit-tap-highlight-color: transparent;
 }
-/* No wait for a possible double tap on anything that is tapped. */
+/* Why: no wait for a possible double tap on anything that is tapped. */
 a, button, summary, label, [role="button"] { touch-action: manipulation; }
-/* A control's label is not content: a long press must not select it. */
+/* Why: a control's label is not content, so a long press must not select it. */
 button, summary, .btn, .tab-item, .tabs a {
   -webkit-user-select: none;
   user-select: none;
@@ -25,26 +24,23 @@ input, button, textarea, select { font: inherit; color: inherit; border: none; b
 button { cursor: pointer; }
 table { border-collapse: separate; border-spacing: 0; width: 100%; }
 
-/* ── Design Tokens ── */
 :root {
-  /* Core Palette - Midnight Observatory */
   --bg-primary: #06080d;
   --bg-secondary: #0b0e16;
   --bg-card: rgba(16, 20, 32, 0.65);
   --bg-input: rgba(255, 255, 255, 0.03);
   --bg-surface: rgba(255, 255, 255, 0.05);
 
-  /* Text Colors */
   --text-primary: #e8ecf4;
-  --text-secondary: #a1abbd; /* small helper text read as too faint at #8b95a8 */
-  --text-tertiary: #8b95a8; /* 6.3:1 on a card; #6f7a8e fell to 4.4:1 there (#163) */
+  --text-secondary: #a1abbd; /* Why: small helper text read as too faint at #8b95a8 */
+  --text-tertiary: #8b95a8; /* Why: 6.3:1 on a card; #6f7a8e fell to 4.4:1 there (#163) */
 
-  /* Accents — Warm teal, distinctive from generic indigo */
+  /* Why: accents are a warm teal, distinct from the generic indigo. */
   --accent: #2cb67d;
   --accent-glow: rgba(44, 182, 125, 0.35);
   --accent-hover: #3fc68d;
 
-  /* Semantic Colors — shifted from Tailwind defaults */
+  /* Why: semantic colours are shifted from the Tailwind defaults. */
   --green: #2cb67d;
   --green-glow: rgba(44, 182, 125, 0.25);
   --yellow: #e5a940;
@@ -56,37 +52,30 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --job-warning: var(--yellow);
   --job-muted: var(--text-secondary);
 
-  /* Borders & Effects */
   --border: rgba(255, 255, 255, 0.08);
   --border-light: rgba(255, 255, 255, 0.12);
   --glass-border: 1px solid rgba(255, 255, 255, 0.05);
   --backdrop-blur: blur(16px);
 
-  /* Radius */
   --radius-sm: 8px;
   --radius-md: 16px;
   --radius-lg: 24px;
   --radius-full: 9999px;
 
-  /* Typography */
   --font: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-display: 'DM Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
 
-  /* Spacing */
   --nav-height: 70px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --offline-banner-height: 2.25rem;
   --bottom-bar-height: 64px;
-  /* The screen's unsafe edges (notch, home indicator, rounded corners). They
-     are 0 until the viewport meta has viewport-fit=cover; every fixed bar adds
-     them through these names, so a test can set them off the device. */
+  /* Why: env() insets are 0 until the viewport meta has viewport-fit=cover; fixed bars read these names so a test can set them. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
-  /* Theme-aware surfaces */
   --bg-nav: rgba(6, 8, 13, 0.75);
   --bg-nav-scrolled: rgba(6, 8, 13, 0.92);
   --bg-bottom-bar: rgba(11, 14, 22, 0.95);
@@ -94,7 +83,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --shadow-dropdown: 0 -5px 20px rgba(0,0,0,0.5);
   --calendar-idle: rgba(255, 255, 255, 0.08);
   --calendar-past: rgba(255, 255, 255, 0.12);
-  --training-level-1: #123d31; /* steps far enough apart to tell at a glance */
+  --training-level-1: #123d31; /* Why: steps far enough apart to tell at a glance */
   --training-level-2: #1f7a5a;
   --training-level-3: var(--accent);
   --dialog-backdrop: rgba(2, 4, 8, 0.78);
@@ -105,8 +94,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --bg-gradient-accent-1: rgba(44, 182, 125, 0.06);
   --bg-gradient-accent-2: rgba(160, 124, 228, 0.05);
 
-  /* Overlay scale: tints a surface against the page. White in dark, ink in
-     light, so a component built on it reads in both themes. */
+  /* Why: white in dark and ink in light, so a component tinted on this scale reads in both themes. */
   --overlay-1: rgba(255, 255, 255, 0.02);
   --overlay-2: rgba(255, 255, 255, 0.04);
   --overlay-3: rgba(255, 255, 255, 0.06);
@@ -114,7 +102,6 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --overlay-5: rgba(255, 255, 255, 0.12);
 }
 
-/* ── Light Theme ── */
 [data-theme="light"] {
   --bg-primary: #f5f7fa;
   --bg-secondary: #ffffff;
@@ -124,7 +111,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
 
   --text-primary: #1a2332;
   --text-secondary: #5c6b7e;
-  --text-tertiary: #56637a; /* 6:1 on a card, 5.6:1 on --bg-primary */
+  --text-tertiary: #56637a; /* Why: 6:1 on a card, 5.6:1 on --bg-primary */
 
   --accent: #1f9e6b;
   --accent-glow: rgba(31, 158, 107, 0.2);
@@ -163,11 +150,10 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --overlay-5: rgba(26, 35, 50, 0.12);
 }
 
-/* ── Base ── */
 html { background: var(--bg-primary); }
 body {
   font-family: var(--font);
-  font-size: 15px; /* Slightly larger base size */
+  font-size: 15px;
   line-height: 1.6;
   color: var(--text-primary);
   background-color: var(--bg-primary);
@@ -181,7 +167,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ── Typography ── */
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   color: var(--text-primary);
@@ -194,10 +179,9 @@ h4 { font-size: 1rem; font-weight: 600; line-height: 1.4; }
 small { font-size: 0.8125rem; color: var(--text-secondary); }
 strong { font-weight: 600; color: var(--text-primary); }
 
-/* ── Layout ── */
 .container {
   width: 100%;
-  max-width: 1024px; /* Wider for dashboard view */
+  max-width: 1024px; /* Why: wider for the dashboard view */
   margin: 0 auto;
   padding: 0 max(1.5rem, var(--safe-right)) 0 max(1.5rem, var(--safe-left));
 }
@@ -213,13 +197,12 @@ main.container {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Navigation ── */
 .top-nav {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  /* --nav-height is the bar's content; the status bar's inset sits above it. */
+  /* Why: --nav-height is the bar's content; the status bar's inset sits above it. */
   height: calc(var(--nav-height) + var(--safe-top));
   background: var(--bg-nav);
   backdrop-filter: var(--backdrop-blur);
@@ -258,8 +241,8 @@ main.container {
   display: flex;
   gap: 0.5rem;
   flex: 1;
-  min-width: 0;              /* allow shrinking without pushing nav-end */
-  overflow-x: auto;          /* links scroll on narrow widths instead of squeezing icons */
+  min-width: 0; /* Why: shrinks without pushing nav-end */
+  overflow-x: auto; /* Why: links scroll on narrow widths instead of squeezing icons */
   scrollbar-width: none;
 }
 .nav-links::-webkit-scrollbar { display: none; }
@@ -271,7 +254,7 @@ main.container {
   color: var(--text-secondary);
   transition: color 0.2s, background-color 0.2s, box-shadow 0.2s;
   position: relative;
-  flex-shrink: 0;            /* links keep size, container scrolls */
+  flex-shrink: 0; /* Why: links keep their size; the container scrolls */
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -290,13 +273,13 @@ main.container {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  flex-shrink: 0;            /* icons never get squeezed by nav-links */
+  flex-shrink: 0; /* Why: icons are never squeezed by nav-links */
   margin-left: 0.5rem;
 }
 .nav-end svg {
   width: 20px;
   height: 20px;
-  min-width: 20px;           /* SVG in flexbox can shrink below its width — pin it */
+  min-width: 20px; /* Why: an SVG in flexbox can shrink below its width */
   min-height: 20px;
   flex-shrink: 0;
 }
@@ -330,7 +313,6 @@ main.container {
   }
 }
 
-/* ── Mobile Bottom Bar ── */
 .bottom-bar {
   display: none;
 }
@@ -342,7 +324,7 @@ main.container {
     bottom: 0;
     left: 0;
     right: 0;
-    /* The tab row keeps its height; the home indicator's inset is added below it. */
+    /* Why: the tab row keeps its height; the home indicator's inset is added below it. */
     height: calc(var(--bottom-bar-height) + var(--safe-bottom));
     background: var(--bg-bottom-bar);
     backdrop-filter: blur(20px);
@@ -367,13 +349,11 @@ main.container {
   .tab-item-wrap { flex: 1; display: flex; position: relative; }
   .tab-item:active { transform: scale(0.95); }
   .tab-item-wrap > .tab-item { width: 100%; background: none; border: 0; cursor: pointer; }
-  /* The menu opens from the last tab: anchor it to the right edge so it cannot
-     run off the screen. */
+  /* Why: the menu opens from the last tab, so anchored to the right edge it cannot run off the screen. */
   .tab-item-wrap > .tab-dropdown { left: auto; right: 0.5rem; transform: scale(0.95); transform-origin: bottom right; }
   .tab-item-wrap > .tab-dropdown.show { transform: scale(1); }
   .tab-item i { width: 20px; height: 20px; }
 
-  /* Dropup Menu */
   .tab-dropdown {
     position: absolute;
     bottom: calc(100% + 10px);
@@ -385,7 +365,7 @@ main.container {
     padding: 0.5rem;
     min-width: 160px;
     opacity: 0;
-    /* Hidden, not just transparent: a closed menu's links must not take focus. */
+    /* Why: hidden, not just transparent: a closed menu's links must not take focus. */
     visibility: hidden;
     pointer-events: none;
     transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -416,7 +396,6 @@ main.container {
   }
 }
 
-/* ── Cards (Glassmorphism) ── */
 .card {
   background: var(--bg-card);
   backdrop-filter: blur(12px);
@@ -431,7 +410,6 @@ main.container {
   overflow: hidden;
 }
 
-/* Subtle gradient overlay */
 .card::after {
   content: "";
   position: absolute;
@@ -440,7 +418,6 @@ main.container {
   pointer-events: none;
 }
 
-/* Only lift cards that are explicitly interactive (links, clickable) */
 @media (hover: hover) and (pointer: fine) {
   a.card:hover {
     transform: translateY(-2px);
@@ -459,7 +436,6 @@ main.container {
 }
 .card-header h3 { margin: 0; font-size: 1.1rem; color: var(--text-primary); }
 
-/* ── Stats & Data ── */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -471,16 +447,14 @@ main.container {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 1.25rem;
-  /* A grid item defaults to min-width:auto, so a long value widens its own track
-     past the card, and .card hides overflow - the value is cut, not wrapped. */
+  /* Why: a grid item defaults to min-width:auto, so a long value widens its track past the card and .card cuts it off. */
   min-width: 0;
   text-align: center;
   transition: background-color 0.2s, border-color 0.2s;
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Top, not centre: a tile with an extra line (a delta, "yesterday") would
-     otherwise lift its value above the values of its neighbours. */
+  /* Why: top, not centre, or a tile with an extra line (a delta, "yesterday") lifts its value above its neighbours'. */
   justify-content: flex-start;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -505,7 +479,6 @@ main.container {
   font-weight: 600;
 }
 
-/* ── Interactive Elements ── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -518,7 +491,7 @@ main.container {
   transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 120ms var(--ease-out);
   cursor: pointer;
 }
-/* Answers on press, not on release. */
+/* Why: answers on press, not on release. */
 .btn:active:not(:disabled), .toggle-btn:active { transform: scale(0.97); }
 .btn-primary {
   background: var(--accent);
@@ -548,7 +521,6 @@ main.container {
   font-size: 0.75rem;
 }
 
-/* ── Forms ── */
 input, select, textarea {
   width: 100%;
   background: var(--bg-input);
@@ -588,10 +560,9 @@ label {
   color: var(--text-secondary);
 }
 
-/* A hint under a field is its own line; the submit sits on the next row,
-   never inline with prose that then wraps around it. */
+/* Why: a hint is its own line and the submit sits on the next row, never inline with prose that wraps around it. */
 .form-hint { display: block; margin-top: 0.5rem; line-height: 1.45; }
-/* Helper text stays readable: no muted hint below 13px (#163). */
+/* Why: helper text stays readable: no muted hint below 13px (#163). */
 small.text-muted, .form-hint, .onboarding-skip { font-size: 0.8125rem; }
 .andy-hint { margin: -0.25rem 0 0.75rem; font-size: 0.8125rem; }
 .form-actions { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
@@ -599,7 +570,6 @@ small.text-muted, .form-hint, .onboarding-skip { font-size: 0.8125rem; }
   .form-actions .btn { width: 100%; }
 }
 
-/* ── Progress ── */
 .progress-bar {
   width: 100%;
   height: 8px;
@@ -615,7 +585,6 @@ small.text-muted, .form-hint, .onboarding-skip { font-size: 0.8125rem; }
   box-shadow: 0 0 8px var(--accent-glow);
 }
 
-/* ── Lists & A.N.D.Y. ── */
 .andy-item {
   display: flex;
   align-items: center;
@@ -644,7 +613,6 @@ small.text-muted, .form-hint, .onboarding-skip { font-size: 0.8125rem; }
   flex-shrink: 0;
 }
 
-/* ── A.N.D.Y. Grid Layout ── */
 .andy-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -668,8 +636,7 @@ small.text-muted, .form-hint, .onboarding-skip { font-size: 0.8125rem; }
   margin: 0;
   font-size: 0.85rem;
 }
-/* Under the done card's Edit disclosure; `margin: 0` above outranks the shared
-   details spacing rule. */
+/* Why: under the done card's Edit disclosure, `margin: 0` above outranks the shared details spacing rule. */
 details > .andy-desc { margin-top: 0.5rem; }
 @media (max-width: 480px) {
   .andy-grid {
@@ -677,7 +644,6 @@ details > .andy-desc { margin-top: 0.5rem; }
   }
 }
 
-/* ── Week Grid ── */
 .week-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -706,7 +672,6 @@ a.day-cell, .day-cell {
   transform: scale(1.02);
 }
 
-/* ── Tables ── */
 table { width: 100%; border-spacing: 0 0.5rem; }
 th {
   text-align: left;
@@ -729,7 +694,7 @@ td {
 td:first-child { border-left: 1px solid var(--border); border-top-left-radius: var(--radius-sm); border-bottom-left-radius: var(--radius-sm); }
 td:last-child { border-right: 1px solid var(--border); border-top-right-radius: var(--radius-sm); border-bottom-right-radius: var(--radius-sm); }
 
-/* Restore check: a short count table that stays a table on a phone. */
+/* Why: the restore check's count table is short, so it stays a table on a phone. */
 .import-report { border-spacing: 0; }
 .import-report th, .import-report td { padding: 0.45rem 0.75rem; }
 .import-report th:not(:first-child), .import-report td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -738,7 +703,6 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .import-report td:first-child, .import-report td:last-child { border-left: 0; border-right: 0; border-radius: 0; }
 .import-report td.is-changed { color: var(--text-primary); font-weight: 600; }
 
-/* ── Finance ── */
 .finance-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .finance-header .btn i { width: 16px; height: 16px; }
 .finance-stats { margin-bottom: 1rem; }
@@ -768,7 +732,6 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
   .finance-layers { grid-template-columns: 1fr; }
 }
 
-/* ── Utilities ── */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -778,10 +741,7 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .text-muted { color: var(--text-secondary); }
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
 
-/* ── Notification Tray ── */
-/* Fixed at the foot of the screen, out of the document flow: feedback must never
-   reflow the page it reports on, or sit on its heading and tabs. Empty live
-   regions collapse so the tray adds no gap. */
+/* Why: fixed and out of flow, so feedback never reflows the page or covers its heading; empty live regions add no gap. */
 .notification-tray {
   position: fixed;
   bottom: calc(1rem + var(--safe-bottom));
@@ -793,18 +753,17 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
   max-height: 45vh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* An empty tray covers the page corner; only real notifications take clicks. */
+  /* Why: an empty tray covers the page corner; only real notifications take clicks. */
   pointer-events: none;
 }
 .notification-tray > section { display: grid; gap: 0.5rem; pointer-events: none; }
 .notification-tray > section:empty { display: none; }
-/* The poller is markup, not a notification: it must add no box and no gap. */
+/* Why: the poller is markup, not a notification: it must add no box and no gap. */
 .tray-poller { display: none; }
 .notification-tray > section > div:empty { display: none; }
 .notification-tray .feedback-message,
 .notification-tray .job-status-card { pointer-events: auto; }
-/* A confirmation has no controls, and may sit over a page's own button for its
-   few seconds: the click belongs to the button. */
+/* Why: a confirmation has no controls and may sit over a page's button for a few seconds; the click belongs to the button. */
 .notification-tray .feedback-success,
 .notification-tray .feedback-pending { pointer-events: none; }
 @media (max-width: 768px) {
@@ -813,7 +772,7 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
     right: calc(0.75rem + var(--safe-right));
     width: auto;
     bottom: calc(0.75rem + var(--safe-bottom));
-    /* The bottom bar's menu opens where the tray sits, and must stay on top of it. */
+    /* Why: the bottom bar's menu opens where the tray sits, and must stay on top of it. */
     z-index: 900;
   }
   body:has(.bottom-bar) .notification-tray {
@@ -821,13 +780,11 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
   }
 }
 
-/* ── Oura freshness ── */
 .oura-freshness { color: var(--text-secondary); }
 .oura-freshness.is-stale { color: var(--yellow); font-weight: 600; }
-/* The dark theme's yellow is unreadable on white. */
+/* Why: the dark theme's yellow is unreadable on white. */
 [data-theme="light"] .oura-freshness.is-stale { color: #92400e; }
 
-/* ── Freedom record corrections ── */
 .freedom-records { margin-bottom: 1rem; }
 .freedom-record-list { display: grid; margin-top: 0.5rem; }
 .freedom-record-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--border); }
@@ -837,18 +794,16 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .freedom-record-form input, .freedom-record-form select { margin: 0; }
 .freedom-record-edit { flex-basis: 100%; }
 .day-delete { margin: 0.75rem 0 0; }
-/* A quiet text action, for a link or a form button that should not read as a primary control. */
+/* Why: for a link or a form button that should not read as a primary control. */
 .btn-link { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent); font-size: 0.8rem; font-weight: 500; text-decoration: underline; cursor: pointer; }
 
-/* ── Training set corrections ── */
 .training-set-actions { display: flex; align-items: flex-start; justify-content: flex-end; gap: 0.5rem; }
 .training-set-edit > summary { font-size: 0.8rem; }
 .training-set-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; min-width: 16rem; margin-top: 0.4rem; }
 .training-set-form label { display: grid; gap: 0.15rem; margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 .training-set-form input, .training-set-form select { margin: 0; min-width: 0; width: 100%; }
 .training-set-form .training-set-wide, .training-set-form button { grid-column: 1 / -1; }
-/* On a phone each set is a card with labelled values: seven columns scrolled
-   sideways in the dialog and cut the correction form off. */
+/* Why: on a phone seven columns scrolled sideways in the dialog and cut the correction form off. */
 @media (max-width: 640px) {
   .training-sets-table thead { display: none; }
   .training-sets-table, .training-sets-table tbody, .training-sets-table tr { display: block; width: 100%; }
@@ -860,7 +815,6 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
   .training-set-form { min-width: 0; }
 }
 
-/* ── Blood result corrections ── */
 .bw-edit-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid var(--border); }
 .bw-edit-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; flex: 1; }
 .bw-edit-form label { display: grid; gap: 0.2rem; font-size: 0.75rem; color: var(--text-secondary); margin: 0; }
@@ -868,15 +822,13 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .bw-edit-form input[name="value"] { width: 7rem; }
 .bw-edit-row form { margin: 0; }
 @media (max-width: 640px) {
-  /* Date and flag need the full width to show; value and text share a row. */
+  /* Why: date and flag need the full width to show; value and text share a row. */
   .bw-edit-form { display: grid; grid-template-columns: 1fr 1fr; }
   .bw-edit-form .bw-edit-wide { grid-column: 1 / -1; }
   .bw-edit-form input, .bw-edit-form select, .bw-edit-form input[name="value"] { width: 100%; }
 }
 
-/* ── Offline Banner ── */
-/* Fixed under the nav at one line's height; the page moves down by the same
-   amount so the banner covers nothing at its top. */
+/* Why: the page moves down by the banner's one-line height, so the banner covers nothing at its top. */
 .offline-banner {
   position: fixed;
   top: calc(var(--nav-height) + var(--safe-top));
@@ -903,10 +855,8 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 body.is-offline main.container { padding-top: calc(var(--nav-height) + var(--safe-top) + var(--offline-banner-height) + 2rem); }
 body.is-offline [data-offline-disabled] { opacity: 0.45; cursor: not-allowed; }
 
-/* ── Mutation Feedback ── */
 .mutation-feedback { display: grid; gap: 0.5rem; }
-/* A confirmation and a job card are one kind of thing: an opaque ground over live
-   page content, and a coloured edge for what happened. */
+/* Why: a confirmation and a job card are one kind of thing: an opaque ground over live content, a coloured edge for the outcome. */
 .feedback-message {
   padding: 0.6rem 0.85rem;
   border: 1px solid var(--border-light);
@@ -962,20 +912,13 @@ body.is-offline [data-offline-disabled] { opacity: 0.45; cursor: not-allowed; }
 form[aria-busy="true"] { cursor: progress; }
 [aria-disabled="true"] { opacity: 0.65; cursor: wait; }
 
-/* ═══════════════════════════════════════════
-   Missing Component Styles
-   ═══════════════════════════════════════════ */
-
-/* ── Grid Layout Helper ── */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
 }
 
-/* ── Section Spacing ── */
 .section { margin-bottom: 2rem; }
-/* ── Life scores: the latest assessment, then the trend, the form and the history ── */
 .life-latest { margin-bottom: 1rem; }
 .life-latest-head {
   display: flex;
@@ -1037,11 +980,9 @@ form[aria-busy="true"] { cursor: progress; }
 @media (min-width: 900px) {
   .life-latest-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: center; }
 }
-/* Names a group of sections, one level above .section-title. */
-/* A button in a section title is still a button, not a label. */
+/* Why: a button in a section title is still a button, not a label. */
 .section-title .btn { text-transform: none; letter-spacing: normal; }
-/* The Insights group: the same small-caps label as every section, set apart
-   by the rule above it rather than a bigger heading. */
+/* Why: the Insights group keeps the small-caps section label, set apart by the rule above it rather than a bigger heading. */
 .section-group-title {
   margin: 2.5rem 0 1rem;
   padding-top: 1.5rem;
@@ -1057,11 +998,9 @@ form[aria-busy="true"] { cursor: progress; }
   margin-bottom: 0.75rem;
 }
 
-/* A section title with a control on its right, such as the range picker. */
 .section-title-row { gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 .section-title-row .section-title { margin-bottom: 0; }
 
-/* ── Page Header ── */
 .page-header { margin-bottom: 1.5rem; }
 .page-header h1 { margin-bottom: 0.25rem; }
 .page-header .page-subtitle {
@@ -1069,7 +1008,6 @@ form[aria-busy="true"] { cursor: progress; }
   font-size: 0.875rem;
 }
 
-/* ── Tabs ── */
 .tabs {
   display: flex;
   gap: 0.25rem;
@@ -1096,11 +1034,9 @@ form[aria-busy="true"] { cursor: progress; }
   box-shadow: 0 0 12px var(--accent-glow);
 }
 
-/* The shared 4/12/26-week picker: compact tabs that sit in a card header. */
 .range-picker { margin: 0; gap: 0.15rem; flex-wrap: nowrap; }
 .range-picker a { padding: 0.3rem 0.7rem; font-size: 0.8rem; white-space: nowrap; }
 
-/* ── Three-State Toggle ── */
 .toggle-group {
   display: flex;
   gap: 0.25rem;
@@ -1139,7 +1075,6 @@ form[aria-busy="true"] { cursor: progress; }
   color: var(--text-tertiary);
 }
 
-/* ── Date Navigator ── */
 .date-nav {
   display: flex;
   align-items: center;
@@ -1166,7 +1101,6 @@ form[aria-busy="true"] { cursor: progress; }
   }
 }
 
-/* ── Extra Button Variants ── */
 .btn-outline {
   background: transparent;
   color: var(--text-secondary);
@@ -1192,7 +1126,6 @@ form[aria-busy="true"] { cursor: progress; }
   border-radius: 50%;
 }
 
-/* ── Energy Display ── */
 .energy-display {
   font-size: 1.75rem;
   font-weight: 800;
@@ -1201,7 +1134,6 @@ form[aria-busy="true"] { cursor: progress; }
   color: var(--text-primary);
 }
 
-/* ── Metric Select ── */
 .metric-select {
   width: auto;
   min-width: 160px;
@@ -1219,7 +1151,6 @@ form[aria-busy="true"] { cursor: progress; }
 @media (hover: hover) and (pointer: fine) { .metric-select:hover { border-color: var(--accent); } }
 .metric-select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px rgba(44, 182, 125, 0.2); }
 
-/* ── Energy Slider ── */
 input[type="range"]#energy-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -1272,7 +1203,6 @@ input[type="range"]#energy-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
-/* ── Streak Hero ── */
 .streak-hero {
   text-align: center;
   padding: 2.5rem 1.5rem;
@@ -1315,7 +1245,6 @@ input[type="range"]#energy-slider::-moz-range-thumb {
 .streak-target-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text-secondary); opacity: 0.55; }
 .streak-progress-note { display: block; margin-top: 0.35rem; }
 
-/* ── Freedom ── */
 .module-toggle { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0.5rem 0; cursor: pointer; }
 .module-toggle input { margin-top: 0.3rem; flex-shrink: 0; }
 .module-toggle strong { display: block; font-size: 1rem; }
@@ -1327,7 +1256,6 @@ input[type="range"]#energy-slider::-moz-range-thumb {
 .module-custom { margin: 0; max-width: 24rem; }
 .module-actions { justify-content: flex-start; }
 @media (max-width: 560px) { .module-habits { margin-left: 0; } }
-/* Exercise library: search and section filter share a row, wrapping on phones. */
 .library-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
 .library-controls input, .library-controls select { flex: 1 1 12rem; width: auto; margin: 0; }
 .freedom-today { padding: 0.5rem; display: grid; gap: 0.25rem; }
@@ -1340,10 +1268,10 @@ input[type="range"]#energy-slider::-moz-range-thumb {
   border-radius: var(--radius-sm);
 }
 .freedom-today-row + .freedom-today-row { border-top: 1px solid var(--border); }
-/* The selected row's own background already separates it from its neighbours. */
+/* Why: the selected row's own background already separates it from its neighbours. */
 .freedom-today-row.is-selected + .freedom-today-row,
 .freedom-today-row + .freedom-today-row.is-selected { border-top-color: transparent; }
-/* The habit shown below: an accent edge, not only a faint background. */
+/* Why: the habit shown below gets an accent edge, not only a faint background. */
 .freedom-today-row.is-selected { background: var(--overlay-2); box-shadow: inset 3px 0 0 var(--accent); }
 .day-card-details > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.6rem; cursor: pointer; font-weight: 600; }
 .day-card-details[open] > summary { margin-bottom: 0.75rem; }
@@ -1406,18 +1334,15 @@ input[type="range"]#energy-slider::-moz-range-thumb {
   .freedom-today-actions .btn { width: 100%; }
 }
 
-/* ── Chart Container ── */
 .chart-container {
   position: relative;
   max-width: 100%;
 }
 
-/* ── Blood Flags ── */
 .flag-h { color: var(--red); font-weight: 700; }
 .flag-l { color: var(--blue); font-weight: 700; }
 .flag-normal { color: var(--green); }
 
-/* ── Details / Summary ── */
 details { margin-bottom: 1rem; }
 details summary {
   cursor: pointer;
@@ -1453,7 +1378,6 @@ details[open] summary::before { transform: rotate(90deg); }
 }
 details > :not(summary) { margin-top: 1rem; }
 
-/* ── Week Grid Sub-elements ── */
 .day-name {
   font-size: 0.75rem;
   color: var(--text-tertiary);
@@ -1477,7 +1401,6 @@ details > :not(summary) { margin-top: 1rem; }
   color: var(--text-secondary);
 }
 
-/* ── Dashboard: Today and Focus ── */
 .today-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .section-link {
   color: var(--accent);
@@ -1513,8 +1436,7 @@ details > :not(summary) { margin-top: 1rem; }
 .focus-text { font-weight: 600; line-height: 1.4; }
 .focus-meta { font-size: 0.75rem; color: var(--text-secondary); }
 @media (max-width: 768px) {
-  /* Three equal columns, label under its toggle: a row of three never wraps
-     one routine onto a line of its own. */
+  /* Why: three equal columns, label under its toggle, never wrap one routine onto a line of its own. */
   .today-routines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem 0.5rem; }
   .today-routines-label { grid-column: 1 / -1; }
   .today-routine { flex-direction: column; gap: 0.35rem; font-size: 0.8125rem; }
@@ -1529,7 +1451,6 @@ details > :not(summary) { margin-top: 1rem; }
 .andy-card { position: relative; }
 .andy-btn-idle { display: inline-flex; align-items: center; gap: 0.35rem; }
 
-/* ── Spinner ── */
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner {
   display: inline-block;
@@ -1541,9 +1462,6 @@ details > :not(summary) { margin-top: 1rem; }
   animation: spin 0.7s linear infinite;
 }
 
-/* ═══════════════════════════════════════════
-   Goals
-   ═══════════════════════════════════════════ */
 .goal-page-header { margin-bottom: 1.5rem; }
 .goal-page-header h1 { margin: 0.2rem 0 0.35rem; }
 .goal-page-header p { color: var(--text-secondary); max-width: 42rem; }
@@ -1636,7 +1554,7 @@ details > :not(summary) { margin-top: 1rem; }
 .goal-icon-form { margin: 0; }
 .goal-input { min-width: 0; margin: 0; padding: 0.42rem 0.5rem; height: auto; min-height: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; font-size: 0.9rem; font-weight: 500; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; }
 @media (hover: hover) and (pointer: fine) { .goal-input:hover { background: var(--bg-surface); } }
-/* A 1px border alone is too faint a focus ring for keyboard use: double it. */
+/* Why: a 1px border alone is too faint a focus ring for keyboard use. */
 .goal-input:focus { border-color: var(--accent); background: var(--overlay-3); outline: none; box-shadow: 0 0 0 1px var(--accent); }
 .goal-focus-btn, .goal-delete-btn { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid transparent; border-radius: 8px; color: var(--text-tertiary); transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease; }
 .goal-focus-btn svg, .goal-delete-btn svg { width: 1rem; height: 1rem; }
@@ -1644,8 +1562,7 @@ details > :not(summary) { margin-top: 1rem; }
 .goal-focus-btn.is-active { color: var(--accent); }
 .goal-focus-btn.is-active svg { fill: currentColor; }
 .goal-focus-btn:disabled { cursor: not-allowed; opacity: 0.35; }
-/* Hidden until the row is hovered only where hovering exists: on a touch screen
-   wider than a phone (the phone layout drops this form) the button stays shown. */
+/* Why: hidden until hover only where hover exists; a touch screen wider than a phone keeps the button shown. */
 @media (hover: hover) and (pointer: fine) {
   .goal-delete-btn { opacity: 0; }
   .goal-item:hover .goal-delete-btn { opacity: 1; }
@@ -1733,7 +1650,6 @@ details > :not(summary) { margin-top: 1rem; }
   .goal-empty-areas p { white-space: normal; }
 }
 
-/* ── Durable Job Status ── */
 .job-activity-card { margin-top: 1.5rem; }
 .job-activity-intro { margin-top: 0.2rem; font-size: 0.8rem; }
 .job-status-list { display: grid; gap: 0.75rem; }
@@ -1794,18 +1710,16 @@ details > :not(summary) { margin-top: 1rem; }
   .job-status-heading { flex-direction: column; gap: 0.5rem; }
   .job-status-badge { align-self: flex-start; }
 }
-/* In the tray a job is a notification, not a report: the counters and
-   timestamps stay in Settings > Automation, which is the history view. */
+/* Why: in the tray a job is a notification; counters and timestamps stay in Settings > Automation, the history view. */
 .notification-tray .job-status-card {
-  /* An opaque ground, not --bg-card: a floating card over live page content
-     has to be readable, and --bg-card is deliberately translucent. */
+  /* Why: --bg-card is deliberately translucent, and a card floating over live page content has to be readable. */
   background: var(--bg-secondary);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 10px 25px rgba(0,0,0,0.28);
 }
 .notification-tray .job-status-meta { display: none; }
-/* One line while all is well: the name and the state. A failure keeps its words. */
+/* Why: one line while all is well; a failure keeps its words. */
 .notification-tray .job-status-card { padding: 0.5rem 0.5rem 0.5rem 0.85rem; }
 .notification-tray .job-status-heading { flex-direction: row; align-items: center; gap: 0.5rem; }
 .notification-tray .job-status-badge { align-self: center; }
@@ -1813,11 +1727,9 @@ details > :not(summary) { margin-top: 1rem; }
 .notification-tray .job-status-queued .job-status-heading p,
 .notification-tray .job-status-running .job-status-heading p,
 .notification-tray .job-status-succeeded .job-status-heading p { display: none; }
-/* flex:0 0 auto, or the badge's nowrap plus the fixed-width dismiss button
-   overflow the card instead of squeezing the title beside them. */
+/* Why: without flex:0 0 auto the badge's nowrap and the fixed dismiss button overflow the card instead of squeezing the title. */
 .job-status-heading-end { flex: 0 0 auto; display: flex; align-items: center; gap: 0.25rem; }
 
-/* ── Onboarding AI extras ── */
 .enrichment-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .enrichment-step {
   display: grid;
@@ -1831,7 +1743,6 @@ details > :not(summary) { margin-top: 1rem; }
 .enrichment-done .enrichment-mark { color: var(--green); }
 .enrichment-not_needed { opacity: 0.6; }
 
-/* ── LLM thinking level ── */
 .thinking-level {
   display: flex;
   flex-direction: column;
@@ -1876,12 +1787,9 @@ details > :not(summary) { margin-top: 1rem; }
   line-height: 1;
 }
 @media (hover: hover) and (pointer: fine) { .job-status-dismiss:hover { background: var(--bg-surface); color: var(--text-primary); } }
-/* The Settings history list is not dismissible - it is the record. */
+/* Why: the Settings history list is the record, so it is not dismissible. */
 .job-status-list .job-status-dismiss { display: none; }
 
-/* ═══════════════════════════════════════════
-   Experiments
-   ═══════════════════════════════════════════ */
 .exp-status-badge {
   font-size: 0.75rem;
   padding: 0.2rem 0.6rem;
@@ -1966,7 +1874,6 @@ details > :not(summary) { margin-top: 1rem; }
 .exp-empty { text-align: center; padding: 3rem 1.5rem; }
 .exp-empty-icon { font-size: 2rem; opacity: 0.3; margin-bottom: 0.5rem; }
 
-/* Experiment detail page */
 .exp-header { margin-bottom: 1.25rem; }
 .exp-header h1 { margin-bottom: 0.25rem; }
 .exp-subtitle { color: var(--text-secondary); margin: 0; font-size: 0.875rem; }
@@ -2022,7 +1929,6 @@ details > :not(summary) { margin-top: 1rem; }
 .exp-legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
 .exp-legend-today { background: transparent; border: 2px solid var(--accent); }
 
-/* Experiment week grid */
 .exp-grid { display: flex; flex-direction: column; gap: 2px; }
 .exp-grid-header {
   display: grid;
@@ -2057,7 +1963,7 @@ details > :not(summary) { margin-top: 1rem; }
   border-color: var(--accent);
   background: rgba(44, 182, 125, 0.05);
 }
-/* Upcoming, not disabled: dimmed, but still readable. */
+/* Why: upcoming, not disabled: dimmed, but still readable. */
 .exp-week-future { opacity: 0.6; }
 
 .exp-week-info {
@@ -2154,8 +2060,7 @@ details > :not(summary) { margin-top: 1rem; }
 .exp-entry-edit-form { display: grid; gap: 0.4rem; min-width: 12rem; margin-top: 0.4rem; }
 .exp-entry-edit-form label { display: grid; gap: 0.15rem; margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 .exp-entry-edit-form input { margin: 0; }
-/* On a phone each entry is a card: the five columns ran off the screen and took
-   the edit and delete controls with them. */
+/* Why: on a phone the five columns ran off the screen and took the edit and delete controls with them. */
 @media (max-width: 640px) {
   .exp-entries-table thead { display: none; }
   .exp-entries-table, .exp-entries-table tbody, .exp-entries-table tr, .exp-entries-table td { display: block; width: 100%; }
@@ -2193,7 +2098,6 @@ details > :not(summary) { margin-top: 1rem; }
   margin-top: 0.5rem;
 }
 
-/* ── Year Calendar (dot-matrix) ── */
 .year-cal-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2233,7 +2137,6 @@ details > :not(summary) { margin-top: 1rem; }
   outline-offset: 2px;
 }
 
-/* Year calendar tooltip */
 .year-cal-tooltip {
   position: absolute;
   z-index: 200;
@@ -2272,7 +2175,6 @@ details > :not(summary) { margin-top: 1rem; }
   background: var(--orange);
 }
 
-/* Training history calendar */
 .training-cal-grid { grid-template-columns: repeat(4, 1fr); }
 .training-history-head > div:first-child { min-width: 0; }
 .training-history-head small { display: block; margin-top: 0.2rem; }
@@ -2318,7 +2220,6 @@ details > :not(summary) { margin-top: 1rem; }
 .training-cal-swatch { width: 0.65rem; height: 0.65rem; border-radius: 50%; }
 .training-date-jump { display: none; }
 
-/* Personal bests grouped by movement and effort. */
 .pb-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -2340,7 +2241,7 @@ details > :not(summary) { margin-top: 1rem; }
   margin-bottom: 0.7rem;
 }
 .pb-movement h4 {
-  /* Below this the load moves under the name, rather than squeezing it to a letter. */
+  /* Why: below this the load moves under the name, rather than squeezing it to a letter. */
   flex: 1 1 6rem;
   min-width: 0;
   font-size: 0.78rem;
@@ -2370,9 +2271,7 @@ details > :not(summary) { margin-top: 1rem; }
 .pb-record strong { font-family: var(--font-mono); color: var(--text-primary); }
 .pb-record span { color: var(--text-secondary); }
 
-/* Full training-day details live in the top layer, outside card clipping.
-   The top layer spans the whole screen under viewport-fit=cover, so the sizes
-   subtract the insets and a modal is centred inside the safe area. */
+/* Why: the top layer escapes card clipping but spans the screen under viewport-fit=cover, so sizes subtract the insets. */
 .training-dialog {
   --dialog-room: calc(100dvh - var(--safe-top) - var(--safe-bottom));
   width: min(900px, calc(100vw - 2rem - var(--safe-left) - var(--safe-right)));
@@ -2448,7 +2347,6 @@ details > :not(summary) { margin-top: 1rem; }
   .training-dialog-body { max-height: calc(var(--dialog-room) - 6rem); padding: 0.75rem; }
   .training-dialog-head { padding: 0.75rem; }
 }
-/* ── Heatmap ── */
 .heatmap-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -2479,7 +2377,7 @@ details > :not(summary) { margin-top: 1rem; }
   letter-spacing: 0.03em;
 }
 
-/* 12 weeks: a table so the grid has a text equivalent, sized to fit a phone. */
+/* Why: a table, so the 12-week grid has a text equivalent. */
 .heatmap-weeks-wrap { margin-top: 1rem; }
 .heatmap-weeks {
   width: 100%;
@@ -2490,7 +2388,7 @@ details > :not(summary) { margin-top: 1rem; }
   font-size: 0.65rem;
   color: var(--text-secondary);
 }
-/* None of the data-table look: no padding, borders, banding or row hover. */
+/* Why: a table for its text equivalent, not a data table, so none of the data-table look applies. */
 .heatmap-weeks tr { background: none; }
 @media (hover: hover) and (pointer: fine) { .heatmap-weeks tbody tr:hover { background: none; } }
 .heatmap-weeks th,
@@ -2513,10 +2411,7 @@ details > :not(summary) { margin-top: 1rem; }
 }
 .heatmap-weeks td.heatmap-day--future { background: transparent; outline: 1px dashed rgba(127, 127, 127, 0.25); outline-offset: -1px; }
 
-/* ── Flatpickr Dark Theme ── */
-/* The vendored flatpickr stylesheet styles :hover without a media query, so
-   these .virgil-datepicker :hover overrides stay ungated too: gated, a tap on a
-   phone would show flatpickr's light-theme hover instead of this theme's. */
+/* Why: vendored flatpickr styles :hover ungated, so these overrides stay ungated or a phone tap shows its light-theme hover. */
 .flatpickr-calendar.virgil-datepicker {
   background: var(--bg-datepicker);
   backdrop-filter: blur(20px);
@@ -2634,7 +2529,6 @@ details > :not(summary) { margin-top: 1rem; }
   color: var(--text-tertiary);
   opacity: 0.45;
 }
-/* Override the input styling to look like a button */
 input[type="date"].flatpickr-input,
 input.flatpickr-input[readonly] {
   cursor: pointer;
@@ -2650,16 +2544,12 @@ input.flatpickr-input[readonly] {
   }
 }
 
-/* ── Extra Utilities ── */
 .overflow-x { overflow-x: auto; }
 
-/* Two views of the same data, one per width. Switched by the stylesheet alone:
-   the page must be correct before any JavaScript runs. */
+/* Why: switched by the stylesheet alone: the page must be correct before any JavaScript runs. */
 .on-mobile { display: none; }
 
-/* Blood Work's phone list: marker, latest value with its status and direction,
-   and the chart link. Styled outside the media query because .on-mobile is what
-   switches it on. */
+/* Why: styled outside the media query because .on-mobile is what switches the Blood Work phone list on. */
 .bw-list { list-style: none; margin: 0; padding: 0; }
 .bw-row {
   display: grid;
@@ -2680,7 +2570,6 @@ input.flatpickr-input[readonly] {
 .bw-trend-better { color: var(--green); }
 .bw-trend-neutral { color: var(--text-secondary); }
 
-/* Oura: the baseline verdict word, and the vitals group headings. */
 .baseline-status { font-weight: 700; margin: 0; }
 .baseline-above { color: var(--green); }
 .baseline-below { color: var(--flag-h); }
@@ -2693,8 +2582,6 @@ input.flatpickr-input[readonly] {
   color: var(--text-secondary);
 }
 
-/* Daily: the state word beside each toggle, a finished task as content, and
-   anchors on the energy scale. */
 .toggle-state { font-size: 0.75rem; color: var(--text-secondary); margin-left: 0.4rem; }
 .andy-desc-done { margin: 0.25rem 0; color: var(--text-primary); }
 .energy-anchors {
@@ -2705,18 +2592,10 @@ input.flatpickr-input[readonly] {
   margin-bottom: 0.75rem;
 }
 
-/* Alpine: hide until initialised. Used by onboarding.html and freedom.html -
-   this rule lived inside the Rest Timer block and is NOT part of it. */
 [x-cloak] { display: none !important; }
 
-/* ═══════════════════════════════════════════
-   Settings Tabs
-   ═══════════════════════════════════════════ */
 .integration-card .card-header h3 { margin: 0; }
 
-/* ═══════════════════════════════════════════
-   Keyboard Shortcut Overlay
-   ═══════════════════════════════════════════ */
 .shortcut-overlay {
   position: fixed;
   inset: 0;
@@ -2730,7 +2609,7 @@ input.flatpickr-input[readonly] {
 }
 @media (hover: none) { .shortcut-overlay { display: none; } }
 .shortcut-card {
-  /* Solid: a see-through panel let the page's text run through the shortcuts. */
+  /* Why: solid: a see-through panel let the page's text run through the shortcuts. */
   background: var(--bg-dropdown);
   backdrop-filter: blur(16px);
   border: var(--glass-border);
@@ -2782,23 +2661,16 @@ kbd {
   align-items: center;
 }
 
-/* ═══════════════════════════════════════════
-   Responsive
-   ═══════════════════════════════════════════ */
 @media (max-width: 768px) {
   .grid { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
 
-  /* Two-up at 320px leaves a 128px column. The desktop padding plus a 1.75rem
-     mono value overflow that, and .card hides overflow, so the value was cut
-     rather than wrapped. Training forced three columns inline on top of it. */
+  /* Why: two-up at 320px leaves a 128px column, too narrow for the desktop padding and a 1.75rem mono value, which .card cut off. */
   .stat-card { padding: 0.875rem 0.5rem; }
   .stat-value { font-size: 1.375rem; }
   .stat-label { font-size: 0.75rem; letter-spacing: 0.04em; }
 
-  /* The title keeps its row with a control (Edit, a metric select) and its
-     helper copy wraps below it. A column layout centred the title whenever a
-     header also set align-items, and pushed every control under its title. */
+  /* Why: a column layout centred the title whenever a header set align-items, and pushed every control under its title. */
   .card-header {
     flex-wrap: wrap;
     gap: 0.35rem 0.75rem;
@@ -2806,22 +2678,18 @@ kbd {
   .card-header > h3 { flex: 1 1 auto; min-width: 0; }
   .card-header > small { flex-basis: 100%; line-height: 1.4; }
 
-  /* An odd last tile spans the row instead of leaving a hole beside it. */
+  /* Why: an odd last tile spans the row instead of leaving a hole beside it. */
   .stat-grid > .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-  /* Below 16px iOS Safari zooms the page on focus and leaves it zoomed. */
-  /* !important: component classes (.andy-desc, .metric-select) set their own
-     smaller size with more specificity, and any of them would trigger it. */
+  /* Why: below 16px iOS Safari zooms on focus and stays zoomed; !important beats smaller component sizes (.andy-desc, .metric-select). */
   input, select, textarea { font-size: 16px !important; }
 
-  /* Touch targets: 44px is the smallest a thumb hits reliably. */
+  /* Why: 44px is the smallest touch target a thumb hits reliably. */
   .nav-end a, .nav-end button, .btn-icon, .toggle-btn { min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
   .btn, .tabs a, .level-chip, .metric-select { min-height: 44px; }
-  /* The design review measured these under 44px on a phone: the goal star,
-     an entry's delete, section toggles, the Settings checkboxes and small
-     pills. Bigger hit areas by padding, not bigger text. */
+  /* Why: the design review measured these under 44px on a phone; padding, not bigger text, makes the hit area. */
   .btn-sm, .habit-chip { min-height: 44px; }
-  /* Text links and labels that act as controls get a full touch row (#163). */
+  /* Why: text links and labels that act as controls get a full touch row (#163). */
   .section-link, .exp-card-title, .timeline-date, .onboarding-skip { display: inline-flex; align-items: center; min-height: 44px; }
   .module-habit { min-height: 44px; }
   .goal-focus-btn, .goal-delete-btn, .exp-delete-btn { min-width: 44px; min-height: 44px; }
@@ -2831,8 +2699,7 @@ kbd {
   .nav-logo { min-height: 44px; }
   .bw-chart { min-width: 44px; min-height: 44px; justify-content: center; }
 
-  /* Filter and section tabs stay one row and scroll sideways, rather than
-     wrapping into a ragged second line. */
+  /* Why: one row that scrolls sideways, rather than a ragged second line. */
   .tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -2841,12 +2708,10 @@ kbd {
     padding-inline: 1.5rem;
   }
   .tabs::-webkit-scrollbar { display: none; }
-  /* Settings has six tabs, and the last ones hid past the edge (#163): on a
-     phone they sit in a grid, every one in view. */
-  /* As many columns as the longest label fits: Polish "Bezpieczeństwo" must not split. */
+  /* Why: Settings' last tabs hid past the edge (#163), so a grid keeps all in view; columns fit "Bezpieczeństwo" unsplit. */
   .tabs.settings-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.9rem, 1fr)); overflow: visible; margin-inline: 0; padding-inline: 0; mask-image: none; }
   .settings-tabs a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.4rem 0.25rem; text-align: center; }
-  /* Tabs hidden past an edge fade out there, so the row reads as scrollable. */
+  /* Why: tabs hidden past an edge fade out there, so the row reads as scrollable. */
   .tabs.has-more-right { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
   .tabs.has-more-left { mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
   .tabs.has-more-left.has-more-right { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
@@ -2854,8 +2719,7 @@ kbd {
 
   .goal-main .goal-icon-form:has(.goal-delete-btn) { display: none; }
 
-  /* WOD confirm and Oura history as cards: their tables showed two or three of
-     eight columns, the fields to fill in among the hidden ones. */
+  /* Why: WOD confirm and Oura history tables showed two or three of eight columns on a phone, hiding the fields to fill in. */
   .wod-table, .history-table { min-width: 0; }
   .wod-table thead, .history-table thead { display: none; }
   .wod-table tbody, .history-table tbody { display: block; }
@@ -2886,12 +2750,12 @@ kbd {
   .history-table .history-when { font-weight: 600; }
   .history-table tbody td[data-label] { text-align: left; }
   .goal-delete-detail { margin-top: 0.75rem; }
-  /* A metric's Delete on its own line at the row's end, not between fields. */
+  /* Why: a metric's Delete on its own line at the row's end, not between fields. */
   .exp-edit-metric-row { flex-direction: column; align-items: stretch !important; }
   .exp-edit-metric-delete { align-self: flex-end; }
   .day-chip span { min-height: 44px; }
   .tabs a { flex-shrink: 0; display: inline-flex; align-items: center; }
-  /* Three short tabs inside a card header: no bleed to the screen edge. */
+  /* Why: three short tabs inside a card header need no bleed to the screen edge. */
   .tabs.range-picker { margin-inline: 0; padding-inline: 0; }
   .goal-horizons .tabs { padding-inline: 0; overflow: visible; }
   .goal-horizons .tabs a { justify-content: center; }
@@ -2937,11 +2801,6 @@ kbd {
   }
 }
 
-/* ═══════════════════════════════════════════
-   Polish & Accessibility
-   ═══════════════════════════════════════════ */
-
-/* ── Skip link: off screen until a keyboard focuses it ── */
 .skip-link {
   position: fixed;
   top: calc(0.5rem + var(--safe-top));
@@ -2952,33 +2811,29 @@ kbd {
   background: var(--accent);
   color: #fff;
   font-weight: 700;
-  /* Its height and its offset above the screen edge, inset included. */
   transform: translateY(calc(-100% - 1rem - var(--safe-top)));
 }
 .skip-link:focus { transform: none; }
 main.container:focus { outline: none; }
 
-/* ── Reduced motion: no animation or transition anywhere ── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* A spinner that stops reads as stuck: it keeps turning, slowly. */
+  /* Why: a spinner that stops reads as stuck, so it keeps turning, slowly. */
   .spinner { animation-duration: 1.5s !important; animation-iteration-count: infinite !important; }
 }
 
-/* ── Focus Visible (keyboard navigation) ── */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: none; /* Already has custom focus ring via box-shadow */
+  outline: none; /* Why: these fields already have a custom focus ring via box-shadow */
 }
 
-/* ── Custom Scrollbar ── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -2987,10 +2842,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 @media (hover: hover) and (pointer: fine) { ::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); } }
 
-/* Firefox */
 * { scrollbar-width: thin; scrollbar-color: var(--border-light) transparent; }
 
-/* ── Mono font for data-heavy elements ── */
 .energy-display,
 .streak-number,
 .exp-stat-value,
@@ -2998,7 +2851,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   font-family: var(--font-mono);
 }
 
-/* --- General experiments: quick-log bar + per-metric day markers --- */
 .exp-quicklog {
   display: flex;
   flex-wrap: wrap;
@@ -3010,7 +2862,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border-radius: 8px;
 }
 .exp-quicklog-item { display: flex; gap: 0.3rem; align-items: center; margin: 0; }
-/* On a dashboard card the bar is the card's last line: no page-style gap below it. */
+/* Why: on a dashboard card the bar is the card's last line: no page-style gap below it. */
 .exp-quicklog--card { margin: 0.75rem 0 0; }
 .exp-quicklog-note { width: 9rem; padding: 0.25rem 0.4rem; margin: 0; font-size: var(--text-xs); }
 .exp-quicklog-scale { width: 3.5rem; padding: 0.25rem 0.4rem; margin: 0; font-size: var(--text-xs); }
@@ -3037,7 +2889,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .exp-metric-line.met { color: var(--green); }
 .exp-metric-table td { padding: 0.3rem 0.4rem; vertical-align: middle; }
 
-/* ── No Porn: single-flow day log ── */
 .week-dots {
   display: flex;
   justify-content: center;
@@ -3175,7 +3026,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .day-save { align-self: flex-end; min-width: 10rem; }
 .day-save:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 
-/* Toggle switch (styled checkbox) */
 .switch-label {
   display: inline-flex;
   align-items: center;
@@ -3213,7 +3063,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   background: #ef4444;
 }
 
-/* Brick capture */
 .brick-card form { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 1rem; }
 .brick-card form label { display: flex; flex-direction: column; gap: 0.35rem; color: var(--text-secondary); font-size: 0.9rem; }
 .brick-card form input[type="text"], .brick-card form textarea {
@@ -3268,7 +3117,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   color: var(--accent);
 }
 
-/* Unified timeline */
 .timeline { display: flex; flex-direction: column; gap: 0.9rem; margin: 1.5rem 0; }
 .timeline-day {
   display: grid;
@@ -3318,27 +3166,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .day-save { align-self: stretch; }
 }
 
-/* WOD confirm: per-row movement search above the native select. */
 .movement-search {
     width: 100%;
     margin-bottom: 0.25rem;
 }
 
-/* The movement name and the equipment picker's longest label ("masa ciała")
-   must stay readable; the table scrolls sideways on narrow screens instead of
-   truncating them. */
+/* Why: the movement name and the longest equipment label ("masa ciała") must stay readable, so the table scrolls instead. */
 .movement-select {
     min-width: 9.5rem;
 }
 .equipment-select {
     min-width: 7.75rem;
 }
-/* Wide enough for what is typed: a 15 showed as "1" and 43 kg as "4", the
-   inputs' own padding taking most of their width. */
+/* Why: the inputs' own padding took most of their width, so a 15 showed as "1" and 43 kg as "4". */
 .wod-table input {
     padding-inline: 0.6rem;
 }
-/* Eight columns in the content width, + add set included. */
+/* Why: eight columns, + add set included, fit the content width. */
 .wod-table th, .wod-table td {
     padding-inline: 0.3rem;
 }
@@ -3362,7 +3206,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .wod-unrecognised svg { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: 0.1rem; }
 
-/* A file picker in the theme: the browser's own button is white on dark. */
+/* Why: the browser's own file picker button is white on dark. */
 .file-input { padding: 0.5rem; }
 .file-input::file-selector-button {
     margin-right: 0.75rem;
@@ -3380,19 +3224,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .oura-setup a { color: var(--accent); }
 .oura-setup code { overflow-wrap: anywhere; }
 
-/* An empty card's next step: a link, not more grey text. */
+/* Why: an empty card's next step is a link, not more grey text. */
 .empty-next a { color: var(--accent); font-weight: 600; }
 
-/* Hints that only apply with a mouse. */
 @media (hover: none) { .hover-hint { display: none; } }
 
-/* Oura history: numbers line up by their digits. */
 .history-table td[data-label], .history-table th + th { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* Personal Bests: the best as the headline, the other records under it. */
 .pb-best-effort { font-size: 0.8125rem; color: var(--text-secondary); }
 
-/* Training days as seven toggles instead of a typed "mon,wed,fri". */
 .day-chips { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .day-chips legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.875rem; }
 .day-chip { position: relative; margin: 0; cursor: pointer; }
@@ -3406,20 +3246,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .day-chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .day-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* data-validate: a field's own message under it, a count beside the submit. */
 .field-error { display: block; margin-top: 0.25rem; color: var(--red); font-size: 0.8125rem; }
 [aria-invalid="true"] { border-color: var(--red) !important; }
 .form-save-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.75rem; margin: 1rem 0; }
 .form-errors { color: var(--red); font-size: var(--text-sm, 0.875rem); font-weight: 600; margin-right: auto; }
 .form-errors:empty { display: none; }
 
-/* Inline form error, beside the toast: a toast disappears, this does not. */
+/* Why: a toast disappears; this inline form error does not. */
 .form-error {
     color: var(--flag-h);
     margin-bottom: 0.5rem;
 }
 
-/* Admin invites */
 .invite-link { border: 1px solid var(--accent); border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem; }
 .invite-link p { margin: 0 0 0.5rem; font-size: 0.85rem; }
 .invite-link input { width: 100%; font-family: var(--font-mono, monospace); font-size: 0.8rem; }
@@ -3433,7 +3271,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .token-scopes legend { font-size: var(--text-sm); color: var(--text-muted); margin-bottom: 0.25rem; }
 .token-snippet { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; background: var(--bg-elevated, rgba(255,255,255,0.04)); padding: 0.6rem 0.75rem; border-radius: 6px; margin: 0 0 0.75rem; }
 
-/* English or Polish (#152). */
 .language-switch { display: flex; justify-content: center; gap: 0.5rem; margin-top: 1rem; }
 .language-switch button {
     background: none; border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted);
@@ -3441,7 +3278,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .language-switch button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
-/* ── Landing page (#168): the public front page at / for signed-out visitors ── */
 .lp { max-width: 1040px; margin: 0 auto; padding: 0 1.5rem 3rem; }
 .lp-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
 .lp-brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
@@ -3491,9 +3327,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .lp-ai { margin-right: 4%; }
 }
 
-/* ── Settings ──
-   Every card opens on what is true now (a status badge, a status line), then
-   the controls. The look is the app's own: cards, chips, job status badges. */
+/* Why: every Settings card opens on what is true now (a status badge or line), then the controls. */
 .settings-card { margin-bottom: 1rem; }
 .settings-lead { color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; max-width: 62ch; margin: 0 0 0.75rem; }
 .settings-status { color: var(--text-primary); font-size: 0.9rem; line-height: 1.5; margin: 0 0 0.75rem; }
@@ -3537,9 +3371,8 @@ details.settings-subsection { margin-top: 1.25rem; }
 .settings-danger { border-color: rgba(229, 84, 75, 0.3); }
 .settings-danger .card-header h3, .settings-danger summary { color: var(--red); }
 
-/* Exercise library: one quiet line per exercise; editing waits behind Edit. */
 .library-add { margin: 0 0 1rem; }
-/* Sections read as a list, not a row of pills: the summary is the whole row. */
+/* Why: sections read as a list, not a row of pills: the summary is the whole row. */
 .library-section { margin: 0; border-top: 1px solid var(--border); }
 .library-section:last-of-type { border-bottom: 1px solid var(--border); }
 details.library-section > summary { display: flex; width: 100%; border: none; border-radius: 0; padding: 0.75rem 0.25rem; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
@@ -3571,8 +3404,6 @@ details.library-hidden { margin: 0 0 0.75rem; }
 details.library-hidden > summary { border: none; padding: 0.35rem 0.25rem; font-size: 0.85rem; }
 .library-hidden .library-row { opacity: 0.7; }
 
-/* Settings > Server (#179): one row per setting, label left, field and Save
-   right; on a phone the field takes the full width under its label. */
 .server-setting { align-items: flex-end; }
 .server-setting-form { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.5rem 1rem; flex: 1 1 32rem; min-width: 0; margin: 0; }
 .server-setting-form > label { display: flex; flex-direction: column; gap: 0.15rem; margin: 0; flex: 1 1 14rem; min-width: 0; }
@@ -3580,7 +3411,6 @@ details.library-hidden > summary { border: none; padding: 0.35rem 0.25rem; font-
 .server-setting-input input, .server-setting-input select { margin: 0; flex: 1 1 auto; min-width: 0; }
 .server-setting-reset { margin: 0; }
 
-/* The privacy policy and the terms: the landing page's frame, a reading column. */
 .legal a.lp-brand { color: var(--text-primary); text-decoration: none; }
 .legal-body { max-width: 72ch; margin: 0 auto; padding: 1.5rem 1.75rem; line-height: 1.65; }
 .legal-body h1 { margin-top: 0; }
@@ -3592,10 +3422,10 @@ details.library-hidden > summary { border: none; padding: 0.35rem 0.25rem; font-
 @media (max-width: 640px) {
   .legal-body { padding: 1.1rem 1rem; }
 }
-/* A link to one setting lands below the sticky top bar. */
+/* Why: a link to one setting lands below the sticky top bar. */
 .server-setting, #server-ai, #life-scores { scroll-margin-top: calc(5rem + var(--safe-top)); }
 
-/* Touch past the phone breakpoint: a tablet, or a phone held sideways. */
+/* Why: touch past the phone breakpoint: a tablet, or a phone held sideways. */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px !important; }
 }
