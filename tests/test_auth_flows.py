@@ -48,13 +48,10 @@ def test_auth_middleware_rejects_signed_noncanonical_user_id(client, monkeypatch
 
     malformed_user_id = "12345678-1234-1234-1234-123456789abc\n"
     client.cookies.set(SESSION_COOKIE, create_session(malformed_user_id, 0))
-    try:
-        response = client.get("/", follow_redirects=False)
-        assert response.status_code == 303
-        assert response.headers["location"] == "/login"
-        assert lookup_called is False
-    finally:
-        client.cookies.delete(SESSION_COOKIE)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+    assert lookup_called is False
 
 
 def test_a_session_for_a_deleted_account_is_dropped_not_looped(client):
@@ -63,14 +60,11 @@ def test_a_session_for_a_deleted_account_is_dropped_not_looped(client):
     from app.auth import SESSION_COOKIE, create_session
 
     client.cookies.set(SESSION_COOKIE, create_session("12345678-1234-4234-8234-123456789abc", 0))
-    try:
-        response = client.get("/", follow_redirects=False)
-        assert response.status_code == 303
-        assert response.headers["location"] == "/login"
-        assert f"{SESSION_COOKIE}=;" in response.headers["set-cookie"]
-        assert "Max-Age=0" in response.headers["set-cookie"]
-    finally:
-        client.cookies.delete(SESSION_COOKIE)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+    assert f"{SESSION_COOKIE}=;" in response.headers["set-cookie"]
+    assert "Max-Age=0" in response.headers["set-cookie"]
 
 
 def test_oura_callback_rejects_missing_or_mismatched_state(auth_client):
@@ -164,8 +158,6 @@ def test_disabling_an_account_revokes_sessions_that_reenabling_does_not_restore(
 
         assert _session_is_refused(client, cookie)
     finally:
-        central.execute("DELETE FROM users WHERE id = ?", (user_id,))
-        central.commit()
         central.close()
 
 
@@ -187,8 +179,6 @@ def test_totp_secret_encrypted_at_rest(auth_client):
         assert stored != plain_secret, "TOTP secret stored in plaintext"
         assert decrypt(stored) == plain_secret
     finally:
-        central.execute("UPDATE users SET totp_secret = '', totp_enabled = 0 WHERE email = ?", (TEST_EMAIL,))
-        central.commit()
         central.close()
 
 
@@ -317,8 +307,6 @@ def test_mfa_setup_never_puts_the_totp_secret_in_a_url(auth_client, client):
         assert _session_is_refused(client, other_browser)
         assert auth_client.get("/settings").status_code == 200
     finally:
-        central.execute("UPDATE users SET totp_secret = '', totp_enabled = 0 WHERE email = ?", (TEST_EMAIL,))
-        central.commit()
         central.close()
 
 
@@ -328,16 +316,13 @@ def test_an_unfinished_mfa_login_can_start_over_instead_of_looping(client, monke
     from app.auth import SESSION_COOKIE, create_mfa_pending_session
 
     client.cookies.set(SESSION_COOKIE, create_mfa_pending_session("12345678-1234-1234-1234-123456789abc"))
-    try:
-        assert client.get("/login", follow_redirects=False).status_code == 200
-        assert client.get("/", follow_redirects=False).headers["location"] == "/login"
-        assert client.get("/mfa/verify", follow_redirects=False).status_code == 200
+    assert client.get("/login", follow_redirects=False).status_code == 200
+    assert client.get("/", follow_redirects=False).headers["location"] == "/login"
+    assert client.get("/mfa/verify", follow_redirects=False).status_code == 200
 
-        monkeypatch.setattr("app.auth.MFA_PENDING_MAX_AGE_SECONDS", -1)
-        expired = client.get("/mfa/verify", follow_redirects=False)
-        assert expired.status_code == 303 and expired.headers["location"].startswith("/login")
-    finally:
-        client.cookies.delete(SESSION_COOKIE)
+    monkeypatch.setattr("app.auth.MFA_PENDING_MAX_AGE_SECONDS", -1)
+    expired = client.get("/mfa/verify", follow_redirects=False)
+    assert expired.status_code == 303 and expired.headers["location"].startswith("/login")
 
 
 def _wrong_code(secret: str) -> str:
@@ -364,7 +349,6 @@ def test_mfa_verification_locks_the_account_after_repeated_wrong_codes(client):
     central = _central_conn()
     central.execute("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE email = ?", (encrypt(secret), TEST_EMAIL))
     central.commit()
-    client.cookies.clear()
 
     try:
         _login(client)
@@ -395,13 +379,6 @@ def test_mfa_verification_locks_the_account_after_repeated_wrong_codes(client):
             "SELECT mfa_failed_attempts, mfa_locked_until FROM users WHERE email = ?", (TEST_EMAIL,)
         ).fetchone() == (0, "")
     finally:
-        client.cookies.clear()
-        central.execute(
-            "UPDATE users SET totp_secret = '', totp_enabled = 0, mfa_failed_attempts = 0, mfa_locked_until = '' "
-            "WHERE email = ?",
-            (TEST_EMAIL,),
-        )
-        central.commit()
         central.close()
 
 
@@ -429,8 +406,6 @@ def test_parallel_mfa_guesses_stay_within_the_limit(client):
         locked_until = central.execute("SELECT mfa_locked_until FROM users WHERE id = ?", (user_id,)).fetchone()[0]
         assert locked_until > now.strftime("%Y-%m-%dT%H:%M:%SZ")
     finally:
-        central.execute("UPDATE users SET mfa_failed_attempts = 0, mfa_locked_until = '' WHERE id = ?", (user_id,))
-        central.commit()
         central.close()
 
 
@@ -455,21 +430,15 @@ def test_login_refuses_without_issuing_a_session(client, email, password, error)
         (str(uuid.uuid4()), "inactive@example.com", hash_password("inactive-password-123")),
     )
     central.commit()
-    client.cookies.clear()
-    try:
-        token = csrf_token(client, "/login")
-        response = client.post(
-            "/login", data={"username": email, "password": password, "_csrf_token": token}, follow_redirects=False
-        )
-        assert response.status_code == 200
-        assert error in response.text
-        assert SESSION_COOKIE not in response.cookies
-        assert client.get("/", follow_redirects=False).headers["location"] == "/login"
-    finally:
-        client.cookies.clear()
-        central.execute("DELETE FROM users WHERE email = 'inactive@example.com'")
-        central.commit()
-        central.close()
+    central.close()
+    token = csrf_token(client, "/login")
+    response = client.post(
+        "/login", data={"username": email, "password": password, "_csrf_token": token}, follow_redirects=False
+    )
+    assert response.status_code == 200
+    assert error in response.text
+    assert SESSION_COOKIE not in response.cookies
+    assert client.get("/", follow_redirects=False).headers["location"] == "/login"
 
 
 def _feedback(response) -> dict:
@@ -494,7 +463,7 @@ def _change_password(client, current: str, new: str, confirm: str | None = None)
 
 
 def test_a_password_change_signs_out_other_devices_and_keeps_this_one(auth_client, client):
-    from app.auth import SESSION_COOKIE, hash_password
+    from app.auth import SESSION_COOKIE
 
     new_password = "a-new-password-456"  # pragma: allowlist secret - synthetic fixture
     central = _central_conn()
@@ -528,14 +497,8 @@ def test_a_password_change_signs_out_other_devices_and_keeps_this_one(auth_clien
                 follow_redirects=False,
             )
             assert (response.status_code == 303) is signed_in, password
-        client.cookies.clear()
     finally:
-        central.execute(
-            "UPDATE users SET password_hash = ? WHERE email = ?", (hash_password(TEST_PASSWORD), TEST_EMAIL)
-        )
-        central.commit()
         central.close()
-        _login(auth_client)
 
 
 def test_sign_ins_and_account_changes_are_logged_and_old_events_pruned(auth_client, client):
@@ -545,14 +508,13 @@ def test_sign_ins_and_account_changes_are_logged_and_old_events_pruned(auth_clie
 
     central = _central_conn()
     user_id = central.execute("SELECT id FROM users WHERE email = ?", (TEST_EMAIL,)).fetchone()[0]
-    central.execute("DELETE FROM auth_events")
+    since = central.execute("SELECT COALESCE(MAX(id), 0) FROM auth_events").fetchone()[0]
     central.execute(
         "INSERT INTO auth_events (created_at, user_id, event) VALUES (datetime('now', '-181 days'), ?, 'login_ok')",
         (user_id,),
     )
     central.commit()
     try:
-        client.cookies.clear()
         for password in ("not-the-password", TEST_PASSWORD):
             token = csrf_token(client, "/login")
             client.post(
@@ -573,7 +535,9 @@ def test_sign_ins_and_account_changes_are_logged_and_old_events_pruned(auth_clie
         client.cookies.clear()
 
         rows = central.execute(
-            "SELECT event, user_id, ip, detail FROM auth_events WHERE created_at > datetime('now', '-1 day') ORDER BY id"
+            "SELECT event, user_id, ip, detail FROM auth_events WHERE id > ? AND created_at > datetime('now', '-1 day') "
+            "ORDER BY id",
+            (since,),
         ).fetchall()
         assert [(event, uid, detail) for event, uid, _ip, detail in rows] == [
             ("login_fail", user_id, "wrong password"),
@@ -586,10 +550,8 @@ def test_sign_ins_and_account_changes_are_logged_and_old_events_pruned(auth_clie
         assert "Security events" in page.text and "login fail" in page.text
 
         assert asyncio.run(prune_auth_events()) == 1
-        assert central.execute("SELECT COUNT(*) FROM auth_events").fetchone()[0] == 3
+        assert central.execute("SELECT COUNT(*) FROM auth_events WHERE id > ?", (since,)).fetchone()[0] == 3
     finally:
-        central.execute("DELETE FROM auth_events")
-        central.commit()
         central.close()
 
 

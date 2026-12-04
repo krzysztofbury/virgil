@@ -16,25 +16,9 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import pytest
 from conftest import csrf_token, drain_jobs, user_db_path
 
 from app.routers.training import MAX_CONFIRM_ENTRIES, SEED_ROWS_ON_PARSE_FAILURE
-
-
-@pytest.fixture(autouse=True)
-def _drop_probe_sessions():
-    yield
-    conn = sqlite3.connect(user_db_path())
-    try:
-        conn.execute(
-            "DELETE FROM training_entries WHERE session_id IN "
-            "(SELECT id FROM training_sessions WHERE notes LIKE 'ZZ %')"
-        )
-        conn.execute("DELETE FROM training_sessions WHERE notes LIKE 'ZZ %'")
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _fail_parse(monkeypatch):

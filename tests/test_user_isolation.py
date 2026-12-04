@@ -10,11 +10,10 @@ import os
 import sqlite3
 from datetime import date
 
-from conftest import csrf_token, user_db_path
+from conftest import csrf_token
 from fastapi.testclient import TestClient
 
-# A day no other test logs. Freedom days use today: a habit tracked today
-# refuses days before its start.
+# Freedom days use today: a habit tracked today refuses days before its start.
 DAY = "2024-02-29"
 TODAY = date.today().isoformat()
 PROBE = "isolation probe written by the second account"
@@ -52,10 +51,6 @@ def test_one_accounts_writes_never_reach_another_account(auth_client, monkeypatc
     users_dir = os.path.join(os.environ["_VIRGIL_TEST_TMP"], "users")
     second = TestClient(app)
     second.portal = auth_client.portal
-    first_db = user_db_path()
-    conn = sqlite3.connect(first_db)
-    alcohol_before = conn.execute("SELECT tracked FROM habits WHERE slug = 'alcohol'").fetchone()
-    conn.close()
     try:
         second_db = _sign_up_second_account(second)
         # Setup, not behavior under test: skip the second account's onboarding.
@@ -82,17 +77,3 @@ def test_one_accounts_writes_never_reach_another_account(auth_client, monkeypatc
         assert auth_client.get(f"/api/daily/{DAY}", headers={"X-API-Key": "test-key-123"}).status_code == 404
     finally:
         second.close()
-        central = _central()
-        central.execute("DELETE FROM users WHERE email = 'second@example.com'")
-        central.commit()
-        central.close()
-        for name in os.listdir(users_dir):
-            if not name.startswith(first_db.name):
-                os.remove(os.path.join(users_dir, name))
-        conn = sqlite3.connect(first_db)
-        if alcohol_before is None:
-            conn.execute("DELETE FROM habits WHERE slug = 'alcohol'")
-        else:
-            conn.execute("UPDATE habits SET tracked = ? WHERE slug = 'alcohol'", alcohol_before)
-        conn.commit()
-        conn.close()

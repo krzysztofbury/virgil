@@ -7,6 +7,14 @@ from conftest import user_db_path
 KEY = {"X-API-Key": "test-key-123"}
 
 
+def _create(auth_client, name: str, **fields) -> int:
+    resp = auth_client.post(
+        "/api/library", headers=KEY, json={"section": "Core", "name": name, "metric": "reps", **fields}
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
 def _get(name: str) -> dict | None:
     conn = sqlite3.connect(user_db_path())
     try:
@@ -44,12 +52,10 @@ def test_list_returns_crossfit_vocabulary(auth_client):
     assert {m["name"].lower() for m in CROSSFIT_MOVEMENTS} <= reachable, (
         "every CrossFit movement must still be listed, by name or as an alias of the movement it merged into"
     )
-    # Exactly once each: a lost dedupe would list a seeded name twice. Other tests
-    # add entries of their own to the shared library, so those are left out.
+    # Exactly once each: a lost dedupe would list a seeded name twice.
     listed = [entry["name"].lower() for entry in body["entries"]]
     assert not set(listed) & merged, "a movement merged by migration 033 must not be listed on its own"
-    seeded = sorted(name for name in listed if name in expected_names)
-    assert seeded == sorted(expected_names)
+    assert sorted(listed) == sorted(expected_names)
 
 
 def test_create_then_read_back(auth_client):
@@ -95,16 +101,12 @@ def test_duplicate_name_unicode_case_insensitive_is_409(auth_client):
         json={"section": "Core", "name": "ĆWICZENIE", "metric": "reps"},
     )
     assert resp.status_code == 201
-    entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.post(
-            "/api/library",
-            headers=KEY,
-            json={"section": "Core", "name": "ćwiczenie", "metric": "reps"},
-        )
-        assert resp.status_code == 409
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.post(
+        "/api/library",
+        headers=KEY,
+        json={"section": "Core", "name": "ćwiczenie", "metric": "reps"},
+    )
+    assert resp.status_code == 409
 
 
 def test_create_strips_name_and_rejects_blank(auth_client):
@@ -133,11 +135,7 @@ def test_create_clamps_sets(auth_client):
         json={"section": "Core", "name": "Clamp Sets Create", "metric": "reps", "sets": 999},
     )
     assert resp.status_code == 201
-    entry_id = resp.json()["id"]
-    try:
-        assert _get("Clamp Sets Create")["sets"] == 20
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    assert _get("Clamp Sets Create")["sets"] == 20
 
 
 def test_create_name_truncated_to_100_not_60(auth_client):
@@ -153,11 +151,7 @@ def test_create_name_truncated_to_100_not_60(auth_client):
         json={"section": "Core", "name": long_name, "metric": "reps"},
     )
     assert resp.status_code == 201
-    entry_id = resp.json()["id"]
-    try:
-        assert _get(long_name)["name"] == long_name
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    assert _get(long_name)["name"] == long_name
 
 
 def test_create_rejects_unknown_field(auth_client):
@@ -176,7 +170,7 @@ def test_create_rejects_unknown_field(auth_client):
 
 
 def test_patch_edits_fields(auth_client):
-    entry_id = _get("Sled Push")["id"]
+    entry_id = _create(auth_client, "Sled Push")
     resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"notes": "dumbbell, brutal"})
     assert resp.status_code == 200
     assert _get("Sled Push")["notes"] == "dumbbell, brutal"
@@ -189,16 +183,13 @@ def test_patch_strips_and_rejects_blank_name(auth_client):
         json={"section": "Core", "name": "Strip Patch Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "   "})
-        assert resp.status_code == 422
-        assert _get("Strip Patch Target") is not None
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "   "})
+    assert resp.status_code == 422
+    assert _get("Strip Patch Target") is not None
 
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": " Trimmed Name "})
-        assert resp.status_code == 200
-        assert _get("Trimmed Name")["name"] == "Trimmed Name"
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": " Trimmed Name "})
+    assert resp.status_code == 200
+    assert _get("Trimmed Name")["name"] == "Trimmed Name"
 
 
 def test_patch_clamps_sets(auth_client):
@@ -208,12 +199,9 @@ def test_patch_clamps_sets(auth_client):
         json={"section": "Core", "name": "Clamp Sets Patch", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"sets": -5})
-        assert resp.status_code == 200
-        assert _get("Clamp Sets Patch")["sets"] == 1
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"sets": -5})
+    assert resp.status_code == 200
+    assert _get("Clamp Sets Patch")["sets"] == 1
 
 
 def test_patch_invalid_section_and_metric_422(auth_client):
@@ -223,16 +211,13 @@ def test_patch_invalid_section_and_metric_422(auth_client):
         json={"section": "Core", "name": "Patch Validation Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"section": "NotASection"})
-        assert resp.status_code == 422
-        assert _get("Patch Validation Target")["section"] == "Core"
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"section": "NotASection"})
+    assert resp.status_code == 422
+    assert _get("Patch Validation Target")["section"] == "Core"
 
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"metric": "nope"})
-        assert resp.status_code == 422
-        assert _get("Patch Validation Target")["metric"] == "reps"
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"metric": "nope"})
+    assert resp.status_code == 422
+    assert _get("Patch Validation Target")["metric"] == "reps"
 
 
 def test_patch_rename_collision_409(auth_client):
@@ -242,12 +227,9 @@ def test_patch_rename_collision_409(auth_client):
         json={"section": "Core", "name": "Rename Collision Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "Thruster"})
-        assert resp.status_code == 409
-        assert _get("Rename Collision Target") is not None
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "Thruster"})
+    assert resp.status_code == 409
+    assert _get("Rename Collision Target") is not None
 
 
 def test_patch_rename_collision_case_insensitive_409(auth_client):
@@ -261,12 +243,9 @@ def test_patch_rename_collision_case_insensitive_409(auth_client):
         json={"section": "Core", "name": "Rename Case Collision Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "thruster"})
-        assert resp.status_code == 409
-        assert _get("Rename Case Collision Target") is not None
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"name": "thruster"})
+    assert resp.status_code == 409
+    assert _get("Rename Case Collision Target") is not None
 
 
 def test_patch_rejects_unknown_field(auth_client):
@@ -276,17 +255,14 @@ def test_patch_rejects_unknown_field(auth_client):
         json={"section": "Core", "name": "Unknown Patch Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        # `category` used to appear in every GET /api/library response, so an
-        # MCP client that echoed a row straight back into a PATCH body would
-        # send it — migration 019 removed the column, but the field name is
-        # still a plausible stale value a client might send, and it must
-        # still fail loudly, not silently no-op (extra="forbid" -> 422).
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"category": "Hack"})
-        assert resp.status_code == 422
-        assert _get("Unknown Patch Target")["notes"] == "", "a rejected PATCH must not partially apply"
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    # `category` used to appear in every GET /api/library response, so an
+    # MCP client that echoed a row straight back into a PATCH body would
+    # send it - migration 019 removed the column, but the field name is
+    # still a plausible stale value a client might send, and it must
+    # still fail loudly, not silently no-op (extra="forbid" -> 422).
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"category": "Hack"})
+    assert resp.status_code == 422
+    assert _get("Unknown Patch Target")["notes"] == "", "a rejected PATCH must not partially apply"
 
 
 def test_unknown_id_404(auth_client):
@@ -295,7 +271,7 @@ def test_unknown_id_404(auth_client):
 
 
 def test_delete_removes_row(auth_client):
-    entry_id = _get("Sled Push")["id"]
+    entry_id = _create(auth_client, "Sled Push")
     assert auth_client.delete(f"/api/library/{entry_id}", headers=KEY).status_code == 204
     assert _get("Sled Push") is None
 
@@ -308,21 +284,18 @@ def test_builtin_archived_value_is_normalized(auth_client):
     resp = auth_client.patch(f"/api/library/{row['id']}", headers=KEY, json={"archived": 99})
     assert resp.status_code == 200
     assert _get("Goblet Squat")["archived"] == 1
-    auth_client.patch(f"/api/library/{row['id']}", headers=KEY, json={"archived": 0})
 
 
 def test_builtin_row_can_still_be_archived(auth_client):
     row = _get("Goblet Squat")
     assert auth_client.patch(f"/api/library/{row['id']}", headers=KEY, json={"archived": 1}).status_code == 200
     assert _get("Goblet Squat")["archived"] == 1
-    auth_client.patch(f"/api/library/{row['id']}", headers=KEY, json={"archived": 0})
 
 
 def test_wod_entries_surface_in_training_reads(auth_client):
     """Entries written against an ad_hoc movement must appear in the machine-facing
     reads, not just the UI — this is what an MCP client sees."""
     conn = sqlite3.connect(user_db_path())
-    sess_id = ex_id = None
     try:
         cur = conn.execute(
             "INSERT INTO training_exercises (name, section, metric, ad_hoc) VALUES ('Ski Erg', 'Cardio', 'time', 1)"
@@ -339,17 +312,13 @@ def test_wod_entries_surface_in_training_reads(auth_client):
             (sess_id, ex_id),
         )
         conn.commit()
-
-        detail = auth_client.get("/api/training/detail", headers=KEY, params={"range": 7}).json()
-        blob = str(detail)
-        assert "Ski Erg" in blob, "ad_hoc movements must be visible to API/MCP consumers"
-        assert "ski erg intervals" in blob, "the raw WOD note must reach API consumers"
     finally:
-        conn.execute("DELETE FROM training_entries WHERE session_id = ?", (sess_id,))
-        conn.execute("DELETE FROM training_sessions WHERE id = ?", (sess_id,))
-        conn.execute("DELETE FROM training_exercises WHERE id = ?", (ex_id,))
-        conn.commit()
         conn.close()
+
+    detail = auth_client.get("/api/training/detail", headers=KEY, params={"range": 7}).json()
+    blob = str(detail)
+    assert "Ski Erg" in blob, "ad_hoc movements must be visible to API/MCP consumers"
+    assert "ski erg intervals" in blob, "the raw WOD note must reach API consumers"
 
 
 def test_create_with_tags_and_read_back(auth_client):
@@ -376,7 +345,7 @@ def test_category_is_rejected_now_that_it_is_gone(auth_client):
 
 
 def test_patch_replaces_tags(auth_client):
-    entry_id = _get("Sled Push")["id"]
+    entry_id = _create(auth_client, "Sled Push", tags=["HYROX", "conditioning"])
     assert auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"tags": ["hyrox"]}).status_code == 200
     body = auth_client.get("/api/library", headers=KEY, params={"tag": "conditioning"}).json()
     assert "Sled Push" not in {e["name"] for e in body["entries"]}
@@ -393,14 +362,11 @@ def test_patch_without_tags_field_leaves_existing_tags_alone(auth_client):
         json={"section": "Core", "name": "Tag Survival Target", "metric": "reps", "tags": ["kettlebell"]},
     )
     entry_id = resp.json()["id"]
-    try:
-        assert auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"notes": "x"}).status_code == 200
-        body = auth_client.get("/api/library", headers=KEY, params={"tag": "kettlebell"}).json()
-        assert "Tag Survival Target" in {e["name"] for e in body["entries"]}, (
-            "a PATCH that doesn't mention tags must not wipe them"
-        )
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    assert auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"notes": "x"}).status_code == 200
+    body = auth_client.get("/api/library", headers=KEY, params={"tag": "kettlebell"}).json()
+    assert "Tag Survival Target" in {e["name"] for e in body["entries"]}, (
+        "a PATCH that doesn't mention tags must not wipe them"
+    )
 
 
 def test_builtin_row_can_be_tagged(auth_client):
@@ -439,17 +405,9 @@ def test_tag_filter_is_case_insensitive(auth_client):
     """?tag= must be normalised the same way a write is -- a caller filtering with
     different case than how the tag was stored (tags are always stored lowercased)
     must still match."""
-    resp = auth_client.post(
-        "/api/library",
-        headers=KEY,
-        json={"section": "Core", "name": "Case Filter Target", "metric": "reps", "tags": ["kettlebell"]},
-    )
-    entry_id = resp.json()["id"]
-    try:
-        body = auth_client.get("/api/library", headers=KEY, params={"tag": "Kettlebell"}).json()
-        assert "Case Filter Target" in {e["name"] for e in body["entries"]}
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    _create(auth_client, "Case Filter Target", tags=["kettlebell"])
+    body = auth_client.get("/api/library", headers=KEY, params={"tag": "Kettlebell"}).json()
+    assert "Case Filter Target" in {e["name"] for e in body["entries"]}
 
 
 def test_patch_with_invalid_tag_applies_no_field(auth_client):
@@ -463,12 +421,9 @@ def test_patch_with_invalid_tag_applies_no_field(auth_client):
         json={"section": "Core", "name": "Partial Patch Target", "metric": "reps"},
     )
     entry_id = resp.json()["id"]
-    try:
-        resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"notes": "ok", "tags": ["!!!"]})
-        assert resp.status_code == 422
-        assert _get("Partial Patch Target")["notes"] == "", "a rejected PATCH must not partially apply"
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    resp = auth_client.patch(f"/api/library/{entry_id}", headers=KEY, json={"notes": "ok", "tags": ["!!!"]})
+    assert resp.status_code == 422
+    assert _get("Partial Patch Target")["notes"] == "", "a rejected PATCH must not partially apply"
 
 
 def test_patch_update_does_not_write_before_tags_validate(auth_client):
@@ -519,13 +474,10 @@ def test_patch_update_does_not_write_before_tags_validate(auth_client):
             await db.close()
 
     notes = asyncio.run(scenario())
-    try:
-        assert notes == "", (
-            "the UPDATE must not run before tag validation -- an uncommitted write must never be "
-            "issued for a request that ends up rejected, regardless of what closes the connection"
-        )
-    finally:
-        auth_client.delete(f"/api/library/{entry_id}", headers=KEY)
+    assert notes == "", (
+        "the UPDATE must not run before tag validation -- an uncommitted write must never be "
+        "issued for a request that ends up rejected, regardless of what closes the connection"
+    )
 
 
 def test_duplicate_name_is_409_regardless_of_tags(auth_client):

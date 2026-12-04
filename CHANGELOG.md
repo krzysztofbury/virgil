@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Each test that uses the app starts from its own copy of the registry and the
+  test account's database, taken once after sign-up and onboarding, so no test
+  cleans up or restores rows another test wrote and the suite passes in any
+  order (#264). The `client` and `auth_client` fixtures restore that copy and
+  the signed-in cookies per test.
 - `pyyaml` moves from 6.0.3 to 6.0.4 (released 2026-11-20) through a
   per-package `exclude-newer` exception (#299). 6.0.3 has no Python 3.15 wheel,
   so the image built it from source as pure Python without the LibYAML

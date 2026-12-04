@@ -32,21 +32,6 @@ WOD_TEXT = (
 )
 
 
-@pytest.fixture(autouse=True)
-def _drop_probe_sessions():
-    yield
-    conn = sqlite3.connect(user_db_path())
-    try:
-        conn.execute(
-            "DELETE FROM training_entries WHERE session_id IN "
-            "(SELECT id FROM training_sessions WHERE notes LIKE 'ZZ %')"
-        )
-        conn.execute("DELETE FROM training_sessions WHERE notes LIKE 'ZZ %'")
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def _cindy_entries() -> list[dict]:
     """What a correct parse of the note above yields: 28 entries.
 

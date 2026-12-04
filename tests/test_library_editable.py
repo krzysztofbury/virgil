@@ -53,34 +53,10 @@ def test_crossfit_row_can_be_edited(auth_client):
 def test_crossfit_row_can_be_deleted(auth_client):
     row = _row("Single-under")
     token = csrf_token(auth_client, "/settings?tab=configuration")
-    try:
-        resp = auth_client.post(
-            "/settings/library/delete",
-            data={"entry_id": str(row["id"]), "_csrf_token": token},
-            follow_redirects=False,
-        )
-        assert resp.status_code == 303
-        assert _row("Single-under") is None, "delete was silently dropped by the builtin guard"
-    finally:
-        conn = sqlite3.connect(user_db_path())
-        try:
-            conn.execute(
-                "INSERT INTO exercise_library "
-                "(id, section, name, sets, reps, notes, display_order, metric, builtin, archived) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    row["id"],
-                    row["section"],
-                    row["name"],
-                    row["sets"],
-                    row["reps"],
-                    row["notes"],
-                    row["display_order"],
-                    row["metric"],
-                    row["builtin"],
-                    row["archived"],
-                ),
-            )
-            conn.commit()
-        finally:
-            conn.close()
+    resp = auth_client.post(
+        "/settings/library/delete",
+        data={"entry_id": str(row["id"]), "_csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert _row("Single-under") is None, "delete was silently dropped by the builtin guard"

@@ -355,22 +355,18 @@ def test_settings_checklist_sets_the_tracked_habits(auth_client):
 def test_custom_habits_with_non_latin_names_stay_apart(auth_client):
     """Slugs kept only [a-z0-9], so every Cyrillic name became "habit" and a second
     one resumed the first, merging its days, bricks and streak into the first's."""
+    _execute("INSERT OR REPLACE INTO app_settings(key, value) VALUES('feature_freedom', '1')")
     token = csrf_token(auth_client, "/freedom")
     names = ["Алкоголь", "Сахар", "АЛКОГОЛЬ", "Słodycze", "słodycze!"]
-    try:
-        for name in names:
-            resp = auth_client.post(
-                "/freedom/habits", data={"name": name, "_csrf_token": token}, follow_redirects=False
-            )
-            assert resp.status_code == 303
+    for name in names:
+        resp = auth_client.post("/freedom/habits", data={"name": name, "_csrf_token": token}, follow_redirects=False)
+        assert resp.status_code == 303
 
-        rows = _fetchall(
-            "SELECT slug, name FROM habits WHERE name IN (?, ?, ?) ORDER BY id", ("Алкоголь", "Сахар", "Słodycze")
-        )
-        # The same name in another case or with punctuation resumes that habit.
-        assert [tuple(row) for row in rows] == [("habit", "Алкоголь"), ("habit-2", "Сахар"), ("slodycze", "Słodycze")]
-    finally:
-        _execute("DELETE FROM habits WHERE slug IN ('habit', 'habit-2', 'slodycze')")
+    rows = _fetchall(
+        "SELECT slug, name FROM habits WHERE name IN (?, ?, ?) ORDER BY id", ("Алкоголь", "Сахар", "Słodycze")
+    )
+    # The same name in another case or with punctuation resumes that habit.
+    assert [tuple(row) for row in rows] == [("habit", "Алкоголь"), ("habit-2", "Сахар"), ("slodycze", "Słodycze")]
 
 
 def test_the_api_history_reads_the_porn_habit(auth_client, monkeypatch):
@@ -397,30 +393,25 @@ def test_a_quick_check_off_keeps_the_habit_on_screen(auth_client):
 def test_dashboard_checks_a_habit_off_in_place_without_overwriting_a_logged_day(auth_client):
     ids = _enable(auth_client, "porn", "alcohol")
     today = date.today().isoformat()
-    _execute("DELETE FROM feniks_daily WHERE date = ?", (today,))
-    try:
-        page = auth_client.get("/").text
-        assert 'id="freedom-today-block"' in page
-        assert 'hx-post="/freedom/alcohol/clean-today"' in page
+    page = auth_client.get("/").text
+    assert 'id="freedom-today-block"' in page
+    assert 'hx-post="/freedom/alcohol/clean-today"' in page
 
-        token = csrf_token(auth_client, "/")
-        headers = {"X-CSRF-Token": token, "HX-Request": "true"}
-        tapped = auth_client.post("/freedom/alcohol/clean-today", headers=headers)
-        assert tapped.status_code == 200
-        assert 'id="freedom-today-block"' in tapped.text, "the block is redrawn in place"
-        assert 'hx-post="/freedom/alcohol/clean-today"' not in tapped.text, "a logged habit shows its outcome"
-        assert _fetchall(
-            "SELECT slipped FROM feniks_daily WHERE habit_id = ? AND date = ?", (ids["alcohol"], today)
-        ) == [(0,)]
+    token = csrf_token(auth_client, "/")
+    headers = {"X-CSRF-Token": token, "HX-Request": "true"}
+    tapped = auth_client.post("/freedom/alcohol/clean-today", headers=headers)
+    assert tapped.status_code == 200
+    assert 'id="freedom-today-block"' in tapped.text, "the block is redrawn in place"
+    assert 'hx-post="/freedom/alcohol/clean-today"' not in tapped.text, "a logged habit shows its outcome"
+    assert _fetchall("SELECT slipped FROM feniks_daily WHERE habit_id = ? AND date = ?", (ids["alcohol"], today)) == [
+        (0,)
+    ]
 
-        assert _day(auth_client, "porn", date=today, slipped="1", amount="20").status_code == 303
-        auth_client.post("/freedom/porn/clean-today", headers=headers)
-        assert _fetchall(
-            "SELECT slipped, amount FROM feniks_daily WHERE habit_id = ? AND date = ?", (ids["porn"], today)
-        ) == [(1, 20)]
-    finally:
-        _execute("DELETE FROM feniks_daily WHERE date = ?", (today,))
-        _execute("DELETE FROM pmo_events WHERE date = ?", (today,))
+    assert _day(auth_client, "porn", date=today, slipped="1", amount="20").status_code == 303
+    auth_client.post("/freedom/porn/clean-today", headers=headers)
+    assert _fetchall(
+        "SELECT slipped, amount FROM feniks_daily WHERE habit_id = ? AND date = ?", (ids["porn"], today)
+    ) == [(1, 20)]
 
 
 def test_dashboard_has_no_freedom_block_when_the_module_is_off(auth_client):
@@ -467,14 +458,12 @@ def test_the_dashboard_can_leave_freedom_out(auth_client):
         data = {"_csrf_token": token, "feature_freedom": "on", "freedom_habits_shown": "1", "habits": ["porn"], **extra}
         assert auth_client.post("/settings/features", data=data, follow_redirects=False).status_code == 303
 
-    try:
-        save(freedom_dashboard_shown="1")  # the box shown and left unchecked
-        assert 'id="freedom-today-block"' not in auth_client.get("/").text
-        assert "Show these habits on the dashboard" in auth_client.get("/settings?tab=general").text
-        save()
-        assert 'id="freedom-today-block"' not in auth_client.get("/").text
-    finally:
-        save(freedom_dashboard_shown="1", freedom_on_dashboard="1")
+    save(freedom_dashboard_shown="1")  # the box shown and left unchecked
+    assert 'id="freedom-today-block"' not in auth_client.get("/").text
+    assert "Show these habits on the dashboard" in auth_client.get("/settings?tab=general").text
+    save()
+    assert 'id="freedom-today-block"' not in auth_client.get("/").text
+    save(freedom_dashboard_shown="1", freedom_on_dashboard="1")
     assert 'id="freedom-today-block"' in auth_client.get("/").text
 
 
@@ -482,8 +471,6 @@ def test_the_today_row_is_the_quick_log_and_the_day_card_adds_details(auth_clien
     """Today could be logged in two places on one screen (#95). With two habits
     the Today list is the quick log; the day card adds details."""
     _enable(auth_client, "porn", "alcohol")
-    today = date.today().isoformat()
-    _execute("DELETE FROM feniks_daily WHERE date = ?", (today,))
 
     page = auth_client.get("/freedom?habit=porn").text
     assert '<details class="card day-card day-card-details" id="day-card"' in page, "unlogged today: details, closed"
@@ -501,12 +488,5 @@ def test_the_today_row_is_the_quick_log_and_the_day_card_adds_details(auth_clien
 def test_a_single_habit_keeps_its_day_card_open(auth_client):
     """No Today list with one habit: the card is then the only place to log."""
     _enable(auth_client, "porn")
-    tracked = [slug for slug, _ in _fetchall("SELECT slug, id FROM habits WHERE tracked = 1")]
-    _execute("UPDATE habits SET tracked = 0 WHERE slug != 'porn'")
-    _execute("DELETE FROM feniks_daily WHERE date = ?", (date.today().isoformat(),))
-    try:
-        page = auth_client.get("/freedom?habit=porn").text
-        assert '<div class="card day-card" id="day-card"' in page
-    finally:
-        for slug in tracked:
-            _execute("UPDATE habits SET tracked = 1 WHERE slug = ?", (slug,))
+    page = auth_client.get("/freedom?habit=porn").text
+    assert '<div class="card day-card" id="day-card"' in page
