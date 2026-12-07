@@ -139,6 +139,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- A finance balance stored with a date after today no longer counts anywhere
+  (#307). The overview for a later day looks balances up as of today, so such a
+  row no longer brings back a closed account, and the Finance history (the
+  chart) stops at today. The row itself stays in place.
 - `tests/test_migration_runner.py`, `tests/test_startup_alert.py` and
   `tests/test_job_worker.py` pass and exit when run on their own (#301). The
   start-up tests now stub `server_settings.load`, which failed on an
