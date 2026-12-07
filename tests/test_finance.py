@@ -285,7 +285,7 @@ def _tomorrow() -> str:
 
 
 def test_a_balance_stored_ahead_of_today_does_not_reopen_a_closed_account(finance):
-    """The last balance that closes an account is the last one up to today (#251)."""
+    """The last balance that closes an account is the last one up to today (#251), on any day and chart point (#307)."""
     _setup(finance)
     _record(finance, "2026-08-31", [{"account": "Savings", "amount": 30000}, {"account": "Bonds", "amount": 10000}])
     _account(finance, name="Bonds", archived=True)
@@ -300,6 +300,11 @@ def test_a_balance_stored_ahead_of_today_does_not_reopen_a_closed_account(financ
 
     today = finance.get("/api/finance", headers=KEY).json()
     assert today["cushion"] == today["total"] == 30000
+    ahead = finance.get("/api/finance", params={"date": _tomorrow()}, headers=KEY).json()
+    assert ahead["cushion"] == ahead["total"] == 30000
+    points = finance.get("/api/finance/history", params={"months": 240}, headers=KEY).json()["points"]
+    assert points[-1]["date"] <= date.today().isoformat()
+    assert points[-1]["total"] == 40000, "the chart ends on the last day it was recorded"
     on_the_day = finance.get("/api/finance", params={"date": "2026-08-31"}, headers=KEY).json()
     assert on_the_day["cushion"] == 40000, "the day it was last recorded still counts it"
 

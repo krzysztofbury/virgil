@@ -204,7 +204,8 @@ def _score_layer(rule: dict, cushion_months: float | None, independent_share: fl
 
 
 async def _balances_as_of(db: aiosqlite.Connection, day: str) -> dict[int, dict]:
-    """Each account's latest balance on or before `day`."""
+    """Each account's latest balance on or before `day` and today: a row typed ahead of today never counts."""
+    day = min(day, date.today().isoformat())
     rows = await db.execute_fetchall(
         """SELECT b.* FROM finance_balances b
            JOIN (SELECT account_id, MAX(date) AS date FROM finance_balances WHERE date <= ? GROUP BY account_id) latest
@@ -346,13 +347,14 @@ async def overview(db: aiosqlite.Connection, day: str | None = None) -> dict:
 
 
 async def history(db: aiosqlite.Connection, months: int = 12) -> dict:
-    """Totals and cushion months at every date balances were recorded."""
+    """Totals and cushion months at every date up to today that balances were recorded."""
     months = max(1, min(int(months), 240))
     since = (date.today() - timedelta(days=round(months * 30.44))).isoformat()
     days = [
         row[0]
         for row in await db.execute_fetchall(
-            "SELECT DISTINCT date FROM finance_balances WHERE date >= ? ORDER BY date", (since,)
+            "SELECT DISTINCT date FROM finance_balances WHERE date >= ? AND date <= ? ORDER BY date",
+            (since, date.today().isoformat()),
         )
     ]
     layers = await list_layers(db)
