@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cleans up or restores rows another test wrote and the suite passes in any
   order (#264). The `client` and `auth_client` fixtures restore that copy and
   the signed-in cookies per test.
+- `filelock` moves from 4.2.4 to 4.3.0 (released 2026-11-22) through a
+  per-package `exclude-newer` exception. The nightly dependency audit failed on
+  30 advisories published against 4.2.4, all fixed in 4.3.0. Nothing else in
+  `uv.lock` moves.
 - `pyyaml` moves from 6.0.3 to 6.0.4 (released 2026-11-20) through a
   per-package `exclude-newer` exception (#299). 6.0.3 has no Python 3.15 wheel,
   so the image built it from source as pure Python without the LibYAML
