@@ -5,6 +5,8 @@ those three metadata columns fill the viewport, so every value and the chart
 action sat off-screen inside a scroll container with no visible affordance.
 """
 
+import json
+import re
 import sqlite3
 from datetime import date, timedelta
 
@@ -162,3 +164,53 @@ def test_a_marker_tested_once_shows_its_value_and_no_change(auth_client):
     assert "77.5" in once_row
     assert "from" not in once_row and "bw-trend" not in once_row, "one result has nothing to compare with"
     assert '<span class="text-muted">-</span>' in never_row, "a marker without results shows a dash"
+
+
+def _today_and_a_stray_tomorrow():
+    today, tomorrow = (date.today() + timedelta(days=offset) for offset in (0, 1))
+    conn = sqlite3.connect(user_db_path())
+    try:
+        marker_id = conn.execute(
+            "INSERT INTO blood_markers (category, name, unit, ref_low, ref_high, display_order) "
+            "VALUES ('ZZ Future', 'ZZ Glucose', 'mg/dl', 70, 99, 903)"
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO blood_results (marker_id, date, value, flag) VALUES (?, ?, 85.5, '')",
+            (marker_id, today.isoformat()),
+        )
+        future_id = conn.execute(
+            "INSERT INTO blood_results (marker_id, date, value, flag) VALUES (?, ?, 321.5, 'H')",
+            (marker_id, tomorrow.isoformat()),
+        ).lastrowid
+        conn.commit()
+    finally:
+        conn.close()
+    return marker_id, future_id, today.isoformat(), tomorrow.isoformat()
+
+
+def test_the_matrix_has_no_column_for_a_result_dated_after_today(auth_client):
+    """A stray row dated tomorrow showed up as the newest column (#308)."""
+    _, _, today, tomorrow = _today_and_a_stray_tomorrow()
+
+    html = auth_client.get("/bloodwork").text
+
+    header = html[html.index("<thead>") : html.index("</thead>")]
+    assert f"<th>{today}</th>" in header
+    assert tomorrow not in header
+    phone_list = html[html.index('class="bw-list on-mobile"') :]
+    glucose = phone_list[phone_list.index("ZZ Glucose") : phone_list.index("</li>", phone_list.index("ZZ Glucose"))]
+    assert "85.5" in glucose and "321.5" not in glucose, "the phone list shows today's value"
+
+
+def test_the_chart_ends_today_while_the_future_row_stays_correctable(auth_client):
+    """The chart stops at today's point; the row ahead stays in the correction list to fix it (#308)."""
+    marker_id, future_id, today, tomorrow = _today_and_a_stray_tomorrow()
+
+    html = auth_client.get(f"/bloodwork/ZZ Future?marker={marker_id}").text
+
+    labels = re.search(r"createLineChart\('bloodChart',\s*(\[.*?\])", html).group(1)
+    values = re.search(r"data: (\[.*?\])", html).group(1)
+    assert (json.loads(labels), json.loads(values)) == ([today], [85.5])
+    corrections = html[html.index('id="marker-results"') :]
+    assert f'action="/bloodwork/result/{future_id}/edit"' in corrections
+    assert f'value="{tomorrow}"' in corrections

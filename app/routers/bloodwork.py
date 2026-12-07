@@ -123,7 +123,10 @@ async def bloodwork_page(request: Request, category: str = "all"):
         markers = await db.execute_fetchall("SELECT * FROM blood_markers ORDER BY display_order, name")
     markers = [dict(m) for m in markers]
 
-    dates_rows = await db.execute_fetchall("SELECT DISTINCT date FROM blood_results ORDER BY date")
+    today = calendar_date.today().isoformat()
+    dates_rows = await db.execute_fetchall(
+        "SELECT DISTINCT date FROM blood_results WHERE date <= ? ORDER BY date", (today,)
+    )
     test_dates = [r["date"] for r in dates_rows]
 
     marker_ids = [m["id"] for m in markers]
@@ -166,6 +169,8 @@ async def bloodwork_page(request: Request, category: str = "all"):
                 )
             ]
             for r in reversed(chart_results):
+                if r["date"] > today:
+                    continue
                 chart_labels.append(r["date"])
                 chart_values.append(r["value"])
 
@@ -193,7 +198,7 @@ async def bloodwork_page(request: Request, category: str = "all"):
             "chart_values": chart_values,
             "chart_ref_low": chart_ref_low,
             "chart_ref_high": chart_ref_high,
-            "today": calendar_date.today().isoformat(),
+            "today": today,
         },
     )
 
