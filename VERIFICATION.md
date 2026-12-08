@@ -13,6 +13,31 @@ Coverage, a test count or green CI alone is not an entry
 [the recovery guide](docs/recovery.md#restore-drill-record) and load checks to
 [docs/load-check.md](docs/load-check.md).
 
+## Release of 562b1e3: uv 0.13.12, service images in the evidence, CI under xdist (#314, 2026-12-08)
+
+- **Revision:** [`562b1e3`](https://github.com/krzysztofbury/virgil/commit/562b1e3193ab83dc78b45176d6e47729f4c05304),
+  the merge of [#318](https://github.com/krzysztofbury/virgil/pull/318). It
+  carries the `Service images:` release evidence ([#313](https://github.com/krzysztofbury/virgil/pull/313)),
+  uv 0.13.12 as the one pinned version, which moves the image's uv from 0.13.8
+  ([#315](https://github.com/krzysztofbury/virgil/pull/315)), and CI under
+  pytest-xdist (#318). Main
+  [CI run](https://github.com/krzysztofbury/virgil/actions/runs/48056426397) succeeded.
+- **Command:** with the owner's approval,
+  `uv run python scripts/deploy.py release 562b1e3193ab83dc78b45176d6e47729f4c05304`.
+- **Outcome:**
+  - The release pinned
+    `sha256:e1f379ffbe26b9325ae816582a3ba3345f76a16cc24bbcf98a9d7bcc8a8d6f7c`,
+    replacing the pin of `2358567`, and its public check passed.
+  - `/livez` 200, `/healthz` 200 `{"status":"ok"}`. The startup log reported
+    `Virgil version=562b1e31…` with the central migration ok and no
+    failed user migration. Memory was 288 MiB of 640 MiB (284 MiB before).
+  - The new `Service images:` block printed both running services, including
+    `cloudflared` at 2026.11.2 by digest.
+  - Full record in the
+    [release comment](https://github.com/krzysztofbury/virgil/issues/314#issuecomment-7516737660).
+- **Not proved by this record:** a signed-in page or API call, password and
+  MFA sign-in, and load.
+
 ## Release of 2358567: filelock 4.3.0 and future-date reads (#307, 2026-12-08)
 
 - **Revision:** [`2358567`](https://github.com/krzysztofbury/virgil/commit/235856741a467575a1f6ffb37519bd4fc7e2d993),
