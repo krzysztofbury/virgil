@@ -13,6 +13,29 @@ Coverage, a test count or green CI alone is not an entry
 [the recovery guide](docs/recovery.md#restore-drill-record) and load checks to
 [docs/load-check.md](docs/load-check.md).
 
+## Release of 2358567: filelock 4.3.0 and future-date reads (#307, 2026-12-08)
+
+- **Revision:** [`2358567`](https://github.com/krzysztofbury/virgil/commit/235856741a467575a1f6ffb37519bd4fc7e2d993),
+  the merge of [#270](https://github.com/krzysztofbury/virgil/pull/270). It
+  carries filelock 4.3.0 ([#309](https://github.com/krzysztofbury/virgil/pull/309)),
+  the finance and Blood Work future-date fixes #310 and #311, setup-uv 10.4.0
+  (#269) and cloudflared 2026.11.2 (#270). Main
+  [CI run](https://github.com/krzysztofbury/virgil/actions/runs/47927522237) succeeded.
+- **Command:** with the owner's approval,
+  `uv run python scripts/deploy.py release 235856741a467575a1f6ffb37519bd4fc7e2d993`.
+- **Outcome:**
+  - The release pinned
+    `sha256:d6818d538cd5cb1995c9b183a9b19b883527da0ac74578245f3732ea4c363435`,
+    replacing the pin of `a212de0`, and its public check passed.
+  - `/livez` 200, `/healthz` 200 `{"status":"ok"}`. The startup log reported
+    `Virgil version=23585674…` with the central migration ok and no
+    failed user migration. Memory was 284 MiB of 640 MiB (298 MiB before).
+  - Full record in the
+    [release comment](https://github.com/krzysztofbury/virgil/issues/307#issuecomment-7508322273).
+- **Not proved by this record:** a signed-in page or API call on the released
+  paths, the cloudflared version the host now runs, password and MFA sign-in,
+  and load.
+
 ## Release of a212de0: Python 3.15.2, future dates, audit follow-ups (#203, 2026-12-04)
 
 - **Revision:** [`a212de0`](https://github.com/krzysztofbury/virgil/commit/a212de085fe6e6ae5d6bb382e603beef68e256f7),
