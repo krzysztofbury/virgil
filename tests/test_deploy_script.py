@@ -37,6 +37,7 @@ def test_anything_else_is_refused(image, revision):
 # Why: host output in the shapes docker stats and df -P -h give, with app/main.py's log line prefix.
 _PREVIOUS_SHA = "fedcba9876543210fedcba9876543210fedcba98"  # pragma: allowlist secret
 _PREVIOUS_DIGEST = "sha256:" + "b" * 64
+_CLOUDFLARED_DIGEST = "sha256:" + "d" * 64
 _STARTUP = "Virgil version=" + _SHA + " \u2014 central migration=ok, user migrations OK for 1 DB(s), 0 failed"
 _HOST_OUTPUT = "\n".join(
     [
@@ -45,6 +46,8 @@ _HOST_OUTPUT = "\n".join(
         f"startup=2026-11-08 20:56:50,123 INFO app.main: {_STARTUP}",
         "memory=282.1MiB / 640MiB",
         "disk=4.4G of 9.8G (48%)",
+        f"service=virgil {_IMAGE} ghcr.io/krzysztofbury/virgil@{_IMAGE.split('@', 1)[1]}",
+        f"service=cloudflared cloudflare/cloudflared:2026.11.2 cloudflare/cloudflared@{_CLOUDFLARED_DIGEST}",
         "",
     ]
 )
@@ -55,6 +58,9 @@ _EVIDENCE = [
     f"  Startup log: {_STARTUP}",
     "  Memory (used / mem_limit): 282.1MiB / 640MiB",
     "  Host disk (used of size): 4.4G of 9.8G (48%)",
+    "  Service images:",
+    f"    virgil: {_IMAGE}",
+    f"    cloudflared: cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
 ]
 
 
@@ -115,6 +121,7 @@ def test_host_values_of_an_unexpected_shape_are_not_printed():
             "startup=Error response from daemon: No such container: virgil",
             "memory=",
             "disk=df: /var/lib/virgil: No such file or directory",
+            "service=cloudflared 203.0.113.7 Error:",
         ]
     )
 
@@ -122,7 +129,7 @@ def test_host_values_of_an_unexpected_shape_are_not_printed():
 
     for leaked in ("203.0.113.7", "s3cret-value", "No such", "df:"):
         assert leaked not in output
-    assert output.count("unavailable") == 4
+    assert output.count("unavailable") == 5
 
 
 def test_a_release_prints_the_evidence_after_the_public_check_from_one_host_read(monkeypatch, capsys):
@@ -158,7 +165,7 @@ def test_a_release_prints_the_evidence_after_the_public_check_from_one_host_read
 
     captured = capsys.readouterr()
     assert "203.0.113.7" not in captured.out + captured.err
-    assert captured.out.count("unavailable") == 3
+    assert captured.out.count("unavailable") == 4
 
 
 def test_a_failed_public_check_still_prints_the_evidence_and_fails(monkeypatch, capsys):
@@ -247,3 +254,78 @@ def test_when_the_images_in_use_cannot_be_listed_nothing_is_removed_and_the_rele
     assert removed == []
     assert result.returncode == 0
     assert "skipped" in result.stderr
+
+
+# Why: replies in the shapes docker compose and docker inspect give; idle stands for a service with no running container.
+_FAKE_COMPOSE_DOCKER = r"""#!/bin/sh
+case "$1" in
+  compose)
+    case "$6" in
+      config) printf 'virgil\ncloudflared\nidle\n' ;;
+      ps) case "$8" in virgil) echo c-virgil ;; cloudflared) echo c-cloudflared ;; esac ;;
+    esac ;;
+  inspect)
+    case "$3 $4" in
+      "{{.Config.Image}} c-virgil") echo "$VIRGIL_IMAGE" ;;
+      "{{.Config.Image}} c-cloudflared") echo cloudflare/cloudflared:2026.11.2 ;;
+      "{{.Image}} c-cloudflared") echo sha256:cloudflared ;;
+    esac ;;
+  image) [ "$5" = sha256:cloudflared ] && echo "cloudflare/cloudflared@$CLOUDFLARED_DIGEST" ;;
+esac
+exit 0
+"""
+
+
+def test_the_evidence_names_the_image_each_compose_service_runs(tmp_path):
+    """A release that also moves a sidecar image is recorded without a second host read (#314)."""
+    fake = tmp_path / "docker"
+    fake.write_text(_FAKE_COMPOSE_DOCKER)
+    fake.chmod(0o755)
+    host = subprocess.run(  # noqa: S603
+        ["/bin/sh", "-c", deploy._SERVICE_IMAGES],  # noqa: S607
+        cwd=tmp_path,
+        env={
+            "PATH": f"{tmp_path}:/usr/bin:/bin",
+            "VIRGIL_IMAGE": _IMAGE,
+            "CLOUDFLARED_DIGEST": _CLOUDFLARED_DIGEST,
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    lines = release_evidence(host.stdout, _IMAGE, _ghcr({}))
+
+    assert lines[-4:] == [
+        "  Service images:",
+        f"    virgil: {_IMAGE}",
+        f"    cloudflared: cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
+        "    idle: unavailable",
+    ]
+
+
+def test_a_container_that_names_its_image_by_id_is_recorded_by_the_digest_it_was_pulled_as():
+    host_output = f"service=virgil sha256:{'e' * 64} {_IMAGE}\n"
+
+    assert release_evidence(host_output, _IMAGE, _ghcr({}))[-1] == f"    virgil: {_IMAGE}"
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        (
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST} cloudflare/cloudflared@{_CLOUDFLARED_DIGEST}",
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
+        ),
+        (
+            f"cloudflare/cloudflared:2026.11.2 mirror.example/cloudflared@{_PREVIOUS_DIGEST}"
+            f" cloudflare/cloudflared@{_CLOUDFLARED_DIGEST}",
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
+        ),
+    ],
+    ids=["tag-and-digest", "own-repository-digest"],
+)
+def test_a_service_image_is_recorded_by_its_own_reference_and_digest(fields, expected):
+    lines = release_evidence(f"service=cloudflared {fields}\n", _IMAGE, _ghcr({}))
+
+    assert lines[-1] == f"    cloudflared: {expected}"

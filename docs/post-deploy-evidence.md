@@ -11,8 +11,8 @@ out of the comment: the repository and its issues are public.
 
 Every field that needs the host comes from the output of the approved
 `deploy.py release` run: it ends with an "Evidence for the release record"
-block (image, previous pin, startup log, memory, host disk), so a release needs
-no second SSH read. A field the block prints as `unavailable` was not read;
+block (image, previous pin, startup log, memory, host disk, service images), so
+a release needs no second SSH read. A field the block prints as `unavailable` was not read;
 leave it unchecked and say so rather than reading the host again without the
 owner's approval. `/livez`, `/healthz` and the web and API checks come from
 outside, through the public site.
@@ -23,6 +23,9 @@ outside, through the public site.
 **Image:** `Image:` from the release output
 **Previous pin:** `Previous pin:` from the release output: the digest, and the
 `sha-` commit GHCR published it as when that was confirmed
+**Service images:** `Service images:` from the release output: the image and
+digest each Compose service's running container uses, such as `cloudflared`
+when the release also changed a sidecar image in `infra/compose/compose.yaml`
 
 - [ ] `deploy.py` ended without error, including its public check (`/login`
       serves `/static/css/app.css?v=<sha>`), or `--no-public-check` and why.

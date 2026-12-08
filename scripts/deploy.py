@@ -14,7 +14,8 @@ database (RELEASE.md). The previous pin stays in release.env.previous.
 At the end, a release reads the host once more and prints the evidence the
 release record needs (docs/post-deploy-evidence.md): the previous pin and the
 commit GHCR published it for, the container's startup line, memory against
-mem_limit and host disk. Only values of an expected shape are printed, never an
+mem_limit, host disk and the image each Compose service's running container
+was created from. Only values of an expected shape are printed, never an
 env value or the host address.
 
 Order on a new host: run `env` before the first `release`, because Compose
@@ -99,22 +100,41 @@ docker compose --file compose.yaml --env-file release.env up --detach --remove-o
 )
 
 
+_SERVICE_IMAGES = r"""
+for service in $(docker compose --file compose.yaml --env-file release.env config --services 2>/dev/null); do
+  id=$(docker compose --file compose.yaml --env-file release.env ps --quiet "$service" 2>/dev/null | head -n 1)
+  reference=""
+  repo_digests=""
+  if [ -n "$id" ]; then
+    reference=$(docker inspect --format '{{.Config.Image}}' "$id" 2>/dev/null)
+    image_id=$(docker inspect --format '{{.Image}}' "$id" 2>/dev/null)
+    [ -n "$image_id" ] && repo_digests=$(docker image inspect --format '{{join .RepoDigests " "}}' "$image_id" 2>/dev/null)
+  fi
+  printf 'service=%s %s %s\n' "$service" "$reference" "$repo_digests"
+done
+"""
+
 # Why: release_evidence() prints a value only in its expected shape, so nothing else the host says reaches the output.
-_EVIDENCE_SCRIPT = r"""
+_EVIDENCE_SCRIPT = (
+    r"""
 export LC_ALL=C
 cd /opt/virgil || exit 1
 [ -f release.env.previous ] && grep -E '^VIRGIL_(IMAGE|REVISION)=' release.env.previous | sed 's/^/previous_/'
 printf 'startup=%s\n' "$(docker logs virgil 2>&1 | grep -F 'Virgil version=' | tail -n 1)"
 printf 'memory=%s\n' "$(docker stats --no-stream --format '{{.MemUsage}}' virgil)"
 df -P -h /var/lib/virgil | awk 'NR == 2 { print "disk=" $3 " of " $2 " (" $5 ")" }'
-exit 0
 """
+    + _SERVICE_IMAGES
+    + "exit 0\n"
+)
 _STARTUP = re.compile(
     r"Virgil version=\S+ \u2014 central migration=\w+, user migrations OK for \d+ DB\(s\), \d+ failed"
 )
 _SIZE = r"\d+(?:\.\d+)?\s?[KMGTP]?i?B?"
 _MEMORY = re.compile(rf"{_SIZE} / {_SIZE}")
 _DISK = re.compile(rf"{_SIZE} of {_SIZE} \(\d+%\)")
+_SERVICE = re.compile(r"[a-z0-9][a-z0-9_-]*")
+_REFERENCE = re.compile(r"[a-z][a-z0-9._/-]*(?::\w[\w.-]{0,127})?(?:@sha256:[0-9a-f]{64})?")
 _UNAVAILABLE = "unavailable"
 
 
@@ -181,7 +201,36 @@ def release_evidence(host_output: str, image: str, published: Callable[[str], st
         f"  Startup log: {startup.group(0) if startup else _UNAVAILABLE}",
         f"  Memory (used / mem_limit): {memory.group(0) if memory else _UNAVAILABLE}",
         f"  Host disk (used of size): {disk.group(0) if disk else _UNAVAILABLE}",
+        *_service_images(host_output),
     ]
+
+
+def _service_image(fields: list[str]) -> str:
+    """A pinned reference as it is; a tag gets the digest the host pulled for that repository."""
+    if fields and fields[0].startswith("sha256:"):
+        pinned = [digest for digest in fields[1:] if "@" in digest and _REFERENCE.fullmatch(digest)]
+        return pinned[0] if pinned else _UNAVAILABLE
+    if not fields or _REFERENCE.fullmatch(fields[0]) is None:
+        return _UNAVAILABLE
+    reference = fields[0]
+    if "@" in reference:
+        return reference
+    repository = reference.rsplit(":", 1)[0] if ":" in reference.rsplit("/", 1)[-1] else reference
+    for repo_digest in fields[1:]:
+        name, sep, digest = repo_digest.partition("@")
+        if sep and name == repository and _DIGEST.fullmatch(digest):
+            return f"{reference}@{digest}"
+    return f"{reference}, digest {_UNAVAILABLE}"
+
+
+def _service_images(host_output: str) -> list[str]:
+    lines = []
+    for line in host_output.splitlines():
+        if line.startswith("service="):
+            service, *fields = line.removeprefix("service=").split()
+            if _SERVICE.fullmatch(service):
+                lines.append(f"    {service}: {_service_image(fields)}")
+    return ["  Service images:", *lines] if lines else [f"  Service images: {_UNAVAILABLE}"]
 
 
 def host_target() -> tuple[str, str]:
