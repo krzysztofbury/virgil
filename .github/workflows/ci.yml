@@ -14,8 +14,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Why: a group keeps one waiting run and a newer one replaces it even without cancel-in-progress, so only pull requests share a group; a skipped main run leaves its SHA without green CI or a sha- image, and deploy.py refuses it.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_VERSION: '0.13.12'
@@ -41,6 +42,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Repository hooks
         env:
           SKIP: no-commit-to-branch
@@ -59,7 +64,7 @@ jobs:
           # tests/test_browser_smoke.py fails instead of skipping without a browser.
           VIRGIL_REQUIRE_BROWSER: '1'
         # A test stuck past faulthandler_timeout dumps every thread's stack.
-        run: uv run --locked --extra dev pytest -q
+        run: uv run --locked --extra dev pytest -q -n auto
       - name: Locked MCP stdio
         run: |
           uv lock --check --script mcp_server/virgil_mcp.py
@@ -93,8 +98,9 @@ jobs:
           tags: virgil-candidate:${{ github.sha }}
           build-args: GIT_SHA=${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=virgil-amd64,ignore-error=true
+          # Why: a pull request token (Dependabot, forks) cannot write the cache, so only pushes write it.
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=virgil-amd64,ignore-error=true' || '' }}
       - name: Smoke-test the production image
         run: python3 scripts/check_image.py "virgil-candidate:$GITHUB_SHA"
       - name: Login to GHCR

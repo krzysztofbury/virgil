@@ -25,11 +25,15 @@ is created at `/signup`. Local mode enables reload; production mode disables it.
 
 ```bash
 uv run --locked --extra dev pre-commit run --all-files
-uv run --locked --extra dev pytest -q
+uv run --locked --extra dev pytest -q -n auto
 uv run --locked --extra dev python scripts/audit_ratchet.py check
 uv lock --check --script mcp_server/virgil_mcp.py
 uv run --locked --extra dev python scripts/check_mcp.py
 ```
+
+`-n auto` spreads the suite over one pytest-xdist worker per CPU; every test
+starts from its own database copy, so the order does not matter. Leave it off for
+a single file or `-k` run, where starting the workers costs more than it saves.
 
 `tests/test_browser_smoke.py` drives the dashboard, Daily, Training and Freedom
 in Chromium on a seeded throwaway instance. Install a browser once with
