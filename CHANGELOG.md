@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Settings > Connections has a Garmin card, labelled Beta, for every account
+  (#331, part of #57). It signs in with the Garmin email and password and,
+  when Garmin asks, the code it sends, then keeps the token bundle of the new
+  dependency `garminconnect` 0.3.22 (with `curl_cffi` 0.16.3 and
+  `ua-generator` 2.1.7) encrypted in the `integrations` row `garmin`. The
+  password is never stored; the pending code step stays in the server's
+  memory for 5 minutes and three codes. Sign-in and code submissions are
+  limited to 8 per account per 15 minutes and share the per-IP sign-in limit.
+  Disconnect deletes the tokens and keeps synced data, and tokens Garmin
+  refuses show the same reconnect prompt as Oura. No data syncs yet.
 - `deploy.py release` ends its "Evidence for the release record" block with
   `Service images:`, the image and digest each Compose service's running
   container uses (`virgil`, `cloudflared`), read in the same host session as

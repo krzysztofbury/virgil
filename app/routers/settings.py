@@ -169,6 +169,13 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
         context["webhook_url"] = registration["endpoint"] if registration else ""
         # Why: Oura's application form asks for this URI, and connecting fails without it.
         context["oura_redirect_uri"] = f"{BASE_URL}/settings/oura/callback"
+        from app.services.garmin import has_pending_sign_in
+
+        garmin_row = await db.execute_fetchall(
+            "SELECT status, last_sync_at FROM integrations WHERE provider = 'garmin'"
+        )
+        context["garmin_integration"] = dict(garmin_row[0]) if garmin_row else None
+        context["garmin_needs_code"] = has_pending_sign_in(request.state.user["id"])
 
     elif tab == "data":
         from app.routers.jobs import build_job_view
@@ -1245,3 +1252,66 @@ async def disable_oura_webhook(request: Request):
             "/settings?tab=integrations",
             _("Instant updates are turning off and will retry on their own."),
         )
+
+
+_GARMIN_TAB = "/settings?tab=integrations#garmin"
+
+
+def _garmin_feedback(request: Request, outcome):
+    from app.services.garmin import Outcome
+
+    messages = {
+        Outcome.CONNECTED: (True, _("Garmin connected.")),
+        Outcome.NEEDS_CODE: (True, _("Garmin sent you a sign-in code. Enter it to finish connecting.")),
+        Outcome.REFUSED: (False, _("Garmin did not accept that email and password.")),
+        Outcome.WRONG_CODE: (False, _("Garmin did not accept that code. Check it and try again.")),
+        Outcome.TOO_MANY_CODES: (False, _("Too many wrong codes. Sign in to Garmin again.")),
+        Outcome.EXPIRED: (False, _("That Garmin sign-in expired. Sign in again.")),
+        Outcome.THROTTLED: (False, _("Garmin is limiting sign-ins right now. Try again later.")),
+        Outcome.LIMITED: (False, _("Too many Garmin sign-in attempts. Try again in 15 minutes.")),
+        Outcome.UNAVAILABLE: (False, _("Garmin could not be reached. Try again later.")),
+    }
+    ok, message = messages[outcome]
+    return (success_redirect if ok else error_redirect)(request, _GARMIN_TAB, message)
+
+
+@router.post("/settings/garmin/connect")
+async def garmin_connect(request: Request, email: str = Form(""), password: str = Form("")):
+    from app.services.garmin import start_sign_in
+
+    email = email.strip()
+    if not email or not password:
+        return error_redirect(request, _GARMIN_TAB, _("Enter your Garmin email and password."))
+    db = get_user_db_from_request(request)
+    outcome = await start_sign_in(db, request.state.user["id"], email, password)
+    return _garmin_feedback(request, outcome)
+
+
+@router.post("/settings/garmin/mfa")
+async def garmin_mfa(request: Request, code: str = Form("")):
+    from app.services.garmin import finish_sign_in
+
+    code = "".join(code.split()).replace("-", "")
+    if not code.isascii() or not code.isdigit() or not 4 <= len(code) <= 10:
+        return error_redirect(request, _GARMIN_TAB, _("Enter the code from Garmin, digits only."))
+    db = get_user_db_from_request(request)
+    outcome = await finish_sign_in(db, request.state.user["id"], code)
+    return _garmin_feedback(request, outcome)
+
+
+@router.post("/settings/garmin/mfa/cancel")
+async def garmin_mfa_cancel(request: Request):
+    from app.services.garmin import forget_pending_sign_in
+
+    forget_pending_sign_in(request.state.user["id"])
+    return success_redirect(request, _GARMIN_TAB, _("Garmin sign-in cancelled."))
+
+
+@router.post("/settings/garmin/disconnect")
+async def garmin_disconnect(request: Request):
+    from app.services.garmin import disconnect
+
+    db = get_user_db_from_request(request)
+    if not await disconnect(db, request.state.user["id"]):
+        return error_redirect(request, _GARMIN_TAB, _("Garmin is not connected."))
+    return success_redirect(request, _GARMIN_TAB, _("Garmin disconnected. Data already synced stays."))

@@ -602,7 +602,13 @@ Every topic lives on one tab, and each card shows its current state before its c
 - **General** - Interface language (English or Polski, kept on the account, one click to switch) and optional modules (Freedom, with its habit checklist, and Finance)
 - **AI** - The AI model: your keys (add, put in use, remove Claude, OpenAI, Gemini and others), the thinking level every AI call uses (`none`/`low`/`medium`/`high`/`xhigh`, default `medium`), the morning briefing on or off, and API tokens for assistants and scripts
 - **Training** - Training schedule (which days are training days; what the A.N.D.Y. planner assumes) and the exercise library: the vocabulary the workout parser resolves notes against. Add your own entries, edit/delete them; built-in entries can be hidden from the parser or tagged but never edited or deleted. Rows are read-only until you choose Edit. Over REST/MCP each entry also has a family (Snatch, Squat, Pull...), a default equipment and aliases such as "T2B" or "pistols"; matching is exact name, then alias, then unknown, never a nearest guess
-- **Connections** - The Oura Ring: connect, sync now, automatic sync and its interval, instant updates (the Oura webhook)
+- **Connections** - The Oura Ring: connect, sync now, automatic sync and its interval, instant updates (the Oura webhook).
+  Garmin (**Beta**, every account): sign in with the Garmin email and password and, when Garmin asks, the code it sends;
+  disconnect deletes the stored tokens and keeps synced data. Garmin has no self-serve API, so Virgil signs in through the
+  unofficial [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) library, which Garmin can break at
+  any time. The password is used for that one sign-in and never stored; the library's token bundle is stored encrypted
+  like Oura's tokens, and a pending code step lives only in the server's memory for 5 minutes. Sign-in and code
+  submissions are limited to 8 per account per 15 minutes. Garmin data does not sync yet
 - **Data** - Backups (status, schedule, copies to keep, back up now; off-site copies for administrators), downloads (full JSON export, CSV, the database file, a Markdown summary of a period), restore from a JSON export, recent background activity, and resetting all data
 - **Security** - Password (add, change, remove) and two-factor sign-in (TOTP with QR code) with recovery codes
 
