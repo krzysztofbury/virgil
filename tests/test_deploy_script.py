@@ -308,3 +308,24 @@ def test_a_container_that_names_its_image_by_id_is_recorded_by_the_digest_it_was
     host_output = f"service=virgil sha256:{'e' * 64} {_IMAGE}\n"
 
     assert release_evidence(host_output, _IMAGE, _ghcr({}))[-1] == f"    virgil: {_IMAGE}"
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        (
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST} cloudflare/cloudflared@{_CLOUDFLARED_DIGEST}",
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
+        ),
+        (
+            f"cloudflare/cloudflared:2026.11.2 mirror.example/cloudflared@{_PREVIOUS_DIGEST}"
+            f" cloudflare/cloudflared@{_CLOUDFLARED_DIGEST}",
+            f"cloudflare/cloudflared:2026.11.2@{_CLOUDFLARED_DIGEST}",
+        ),
+    ],
+    ids=["tag-and-digest", "own-repository-digest"],
+)
+def test_a_service_image_is_recorded_by_its_own_reference_and_digest(fields, expected):
+    lines = release_evidence(f"service=cloudflared {fields}\n", _IMAGE, _ghcr({}))
+
+    assert lines[-1] == f"    cloudflared: {expected}"
