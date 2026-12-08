@@ -1805,16 +1805,20 @@ msgid "Garmin could not be reached. Try again later."
 msgstr "Nie udało się połączyć z Garmin. Spróbuj później."
 
 #: app/routers/settings.py
+msgid "Another Garmin sign-in is still running. Try again in a minute."
+msgstr "Inne logowanie do Garmin wciąż trwa. Spróbuj za minutę."
+
+#: app/routers/settings.py
+msgid "Garmin sign-in cancelled."
+msgstr "Logowanie do Garmin anulowane."
+
+#: app/routers/settings.py
 msgid "Enter your Garmin email and password."
 msgstr "Wpisz e-mail i hasło do Garmin."
 
 #: app/routers/settings.py
 msgid "Enter the code from Garmin, digits only."
 msgstr "Wpisz kod od Garmin, same cyfry."
-
-#: app/routers/settings.py
-msgid "Garmin sign-in cancelled."
-msgstr "Logowanie do Garmin anulowane."
 
 #: app/routers/settings.py
 msgid "Garmin is not connected."

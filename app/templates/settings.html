@@ -25,7 +25,7 @@
 {% macro identity_fields() %}
     {% if has_password %}
     <label>{{ _("Your password") }}
-        <input type="password" name="password" autocomplete="current-password" enterkeyhint="done" required>
+        <input type="password" name="password" autocomplete="current-password" required>
     </label>
     {% elif mfa_enabled %}
     <label>{{ _("Code from your authenticator app, or a recovery code") }}
@@ -624,8 +624,8 @@
     <p class="settings-note">{{ _("Garmin has no public API for personal use, so Virgil signs in as you through an unofficial client that Garmin may break at any time. Your password is used once to sign in and is never stored.") }}</p>
     <form method="POST" action="/settings/garmin/connect" class="settings-form">
         <div class="grid">
-            <div><label>{{ _("Garmin email") }} <input type="email" name="email" autocomplete="username" spellcheck="false" required></label></div>
-            <div><label>{{ _("Garmin password") }} <input type="password" name="password" autocomplete="current-password" enterkeyhint="done" required></label></div>
+            <div><label>{{ _("Garmin email") }} <input type="email" name="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label></div>
+            <div><label>{{ _("Garmin password") }} <input type="password" name="password" autocomplete="off" enterkeyhint="done" required></label></div>
         </div>
         <div><button type="submit" class="btn btn-primary btn-sm">{{ _("Connect to Garmin") }}</button></div>
     </form>

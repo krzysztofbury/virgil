@@ -1270,6 +1270,8 @@ def _garmin_feedback(request: Request, outcome):
         Outcome.THROTTLED: (False, _("Garmin is limiting sign-ins right now. Try again later.")),
         Outcome.LIMITED: (False, _("Too many Garmin sign-in attempts. Try again in 15 minutes.")),
         Outcome.UNAVAILABLE: (False, _("Garmin could not be reached. Try again later.")),
+        Outcome.BUSY: (False, _("Another Garmin sign-in is still running. Try again in a minute.")),
+        Outcome.CANCELLED: (True, _("Garmin sign-in cancelled.")),
     }
     ok, message = messages[outcome]
     return (success_redirect if ok else error_redirect)(request, _GARMIN_TAB, message)

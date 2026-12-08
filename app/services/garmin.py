@@ -4,12 +4,18 @@ The password lives only in the request that signs in. When Garmin asks for a
 code, the pending sign-in (Garmin session cookies, no password) waits in this
 process's memory for `PENDING_MFA_SECONDS`, never in a database, cookie, log or
 job, and a restart simply asks the person to sign in again.
+
+Garmin calls run on their own small thread pool, one per account and at most
+`GARMIN_WORKERS` at once; a call that would wait for a worker is refused
+instead, so a slow or throttling Garmin never holds the default pool that
+password checks use.
 """
 
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from app.services.encryption import decrypt, encrypt
@@ -33,6 +39,9 @@ MAX_PENDING_SIGN_INS = 200
 MAX_CODE_ATTEMPTS = 3
 SIGN_IN_LIMIT = 8
 SIGN_IN_WINDOW_SECONDS = 15 * 60
+GARMIN_WORKERS = 2
+
+_executor = ThreadPoolExecutor(max_workers=GARMIN_WORKERS, thread_name_prefix="garmin")
 
 
 def garmin_client() -> GarminClient:
@@ -53,6 +62,8 @@ class Outcome(StrEnum):
     THROTTLED = "throttled"
     LIMITED = "limited"
     UNAVAILABLE = "unavailable"
+    BUSY = "busy"
+    CANCELLED = "cancelled"
 
 
 @dataclass
@@ -60,15 +71,29 @@ class _PendingSignIn:
     state: dict
     expires_at: float
     attempts_left: int
+    expiry: asyncio.TimerHandle | None = field(default=None, repr=False)
 
 
 _pending: dict[str, _PendingSignIn] = {}
 _attempts: dict[str, list[float]] = {}
+_in_flight: set[str] = set()
+_generation: dict[str, int] = {}
+
+
+def _drop_pending(user_id: str) -> None:
+    pending = _pending.pop(user_id, None)
+    if pending and pending.expiry:
+        pending.expiry.cancel()
 
 
 def _drop_expired(now: float) -> None:
-    for user_id in [u for u, p in _pending.items() if p.expires_at <= now]:
-        del _pending[user_id]
+    for user_id in [u for u, p in _pending.items() if p.expires_at <= now and u not in _in_flight]:
+        _drop_pending(user_id)
+
+
+def _expire(user_id: str, pending: _PendingSignIn) -> None:
+    if _pending.get(user_id) is pending and user_id not in _in_flight:
+        _drop_pending(user_id)
 
 
 def has_pending_sign_in(user_id: str) -> bool:
@@ -77,19 +102,33 @@ def has_pending_sign_in(user_id: str) -> bool:
 
 
 def forget_pending_sign_in(user_id: str) -> None:
-    _pending.pop(user_id, None)
+    """Drop the account's code step and void any Garmin call still running for it."""
+    _generation[user_id] = _generation.get(user_id, 0) + 1
+    _drop_pending(user_id)
 
 
 def _hold_pending(user_id: str, state: dict) -> None:
     now = _now()
     _drop_expired(now)
-    _pending.pop(user_id, None)
+    _drop_pending(user_id)
     if len(_pending) >= MAX_PENDING_SIGN_INS:
-        oldest = min(_pending, key=lambda u: _pending[u].expires_at)
-        del _pending[oldest]
-    _pending[user_id] = _PendingSignIn(
-        state=state, expires_at=now + PENDING_MFA_SECONDS, attempts_left=MAX_CODE_ATTEMPTS
-    )
+        _drop_pending(min(_pending, key=lambda u: _pending[u].expires_at))
+    pending = _PendingSignIn(state=state, expires_at=now + PENDING_MFA_SECONDS, attempts_left=MAX_CODE_ATTEMPTS)
+    pending.expiry = asyncio.get_running_loop().call_later(PENDING_MFA_SECONDS, _expire, user_id, pending)
+    _pending[user_id] = pending
+
+
+def _busy(user_id: str) -> bool:
+    return user_id in _in_flight or len(_in_flight) >= GARMIN_WORKERS
+
+
+async def _on_garmin_thread(user_id: str, call, *args):
+    """Run a blocking Garmin call on the Garmin pool, holding the account's in-flight slot until it ends."""
+    _in_flight.add(user_id)
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_executor, call, *args)
+    finally:
+        _in_flight.discard(user_id)
 
 
 def _spend_attempt(user_id: str) -> bool:
@@ -123,16 +162,21 @@ def _failure(error: GarminError) -> Outcome:
 
 
 async def start_sign_in(db, user_id: str, email: str, password: str) -> Outcome:
+    if _busy(user_id):
+        return Outcome.BUSY
     if not _spend_attempt(user_id):
         return Outcome.LIMITED
     forget_pending_sign_in(user_id)
+    generation = _generation[user_id]
     try:
-        result = await asyncio.to_thread(garmin_client().start_sign_in, email, password)
+        result = await _on_garmin_thread(user_id, garmin_client().start_sign_in, email, password)
     except GarminSignInRefused:
         return Outcome.REFUSED
     except GarminError as error:
-        logger.warning("Garmin sign-in failed: %s", type(error).__name__)
+        logger.warning("Garmin sign-in failed: %s: %s", type(error).__name__, error)
         return _failure(error)
+    if _generation[user_id] != generation:
+        return Outcome.CANCELLED
     if isinstance(result, NeedsMfa):
         _hold_pending(user_id, result.pending_state)
         return Outcome.NEEDS_CODE
@@ -141,23 +185,34 @@ async def start_sign_in(db, user_id: str, email: str, password: str) -> Outcome:
 
 
 async def finish_sign_in(db, user_id: str, code: str) -> Outcome:
+    if _busy(user_id):
+        return Outcome.BUSY
     if not has_pending_sign_in(user_id):
         forget_pending_sign_in(user_id)
         return Outcome.EXPIRED
     if not _spend_attempt(user_id):
         return Outcome.LIMITED
     pending = _pending[user_id]
+    generation = _generation.get(user_id, 0)
     try:
-        result: SignedIn = await asyncio.to_thread(garmin_client().finish_sign_in, pending.state, code)
+        result: SignedIn = await _on_garmin_thread(user_id, garmin_client().finish_sign_in, pending.state, code)
     except GarminSignInRefused:
+        if _generation.get(user_id, 0) != generation:
+            return Outcome.CANCELLED
         pending.attempts_left -= 1
         if pending.attempts_left <= 0:
             forget_pending_sign_in(user_id)
             return Outcome.TOO_MANY_CODES
+        if not has_pending_sign_in(user_id):
+            forget_pending_sign_in(user_id)
+            return Outcome.EXPIRED
         return Outcome.WRONG_CODE
     except GarminError as error:
-        logger.warning("Garmin code check failed: %s", type(error).__name__)
+        logger.warning("Garmin code check failed: %s: %s", type(error).__name__, error)
+        _drop_expired(_now())
         return _failure(error)
+    if _generation.get(user_id, 0) != generation:
+        return Outcome.CANCELLED
     forget_pending_sign_in(user_id)
     await _store_tokens(db, result.token_bundle)
     return Outcome.CONNECTED
@@ -184,7 +239,7 @@ async def open_session(db) -> GarminSession | None:
         return None
     stored = decrypt(rows[0]["access_token_enc"])
     try:
-        session = await asyncio.to_thread(garmin_client().open_session, stored)
+        session = await asyncio.get_running_loop().run_in_executor(_executor, garmin_client().open_session, stored)
     except GarminTokenRefused:
         logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
         await db.execute("UPDATE integrations SET status = 'error' WHERE provider = ?", (PROVIDER,))

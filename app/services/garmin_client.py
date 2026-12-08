@@ -7,7 +7,9 @@ Health API, say) can replace this module alone. Every call blocks on the
 network; callers run it with `asyncio.to_thread`.
 """
 
+import ast
 import os
+import re
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -76,7 +78,7 @@ class LibraryGarminClient:
             status, pending_state = _translated(garmin.login, refusal=GarminSignInRefused)
             if status == "needs_mfa":
                 return NeedsMfa(pending_state=pending_state)
-            return SignedIn(token_bundle=garmin.client.dumps())
+            return _signed_in(garmin)
         finally:
             garmin.password = None
 
@@ -84,8 +86,10 @@ class LibraryGarminClient:
         from garminconnect import Garmin
 
         garmin = Garmin()
-        _translated(garmin.resume_login, pending_state, code, refusal=GarminSignInRefused)
-        return SignedIn(token_bundle=garmin.client.dumps())
+        _translated(
+            garmin.resume_login, pending_state, code, refusal=GarminSignInRefused, judged=_garmin_judged_the_code
+        )
+        return _signed_in(garmin)
 
     def open_session(self, token_bundle: str) -> GarminSession:
         from garminconnect import Garmin
@@ -95,8 +99,40 @@ class LibraryGarminClient:
         return GarminSession(api=garmin, token_bundle=garmin.client.dumps())
 
 
-def _translated(call, *args, refusal: type[GarminError]):
-    """Run a library call and raise this module's errors, without the library's message or cause."""
+def _signed_in(garmin) -> SignedIn:
+    # Why: when the DI token exchange fails the library signs in with a JWT_WEB cookie that `dumps()` does not keep, so the stored bundle could never open a session.
+    if not garmin.client.di_token:
+        raise GarminUnavailable(f"{GarminUnavailable.__doc__} (signed in without a token Virgil can store)")
+    return SignedIn(token_bundle=garmin.client.dumps())
+
+
+_NO_VERDICT = re.compile(r"connection error.*|HTTP \d+( non-JSON)?|429 in JSON body|unknown", re.DOTALL)
+
+
+def _garmin_judged_the_code(message: str) -> bool:
+    """Whether a failed MFA step had at least one answer from Garmin about the code itself.
+
+    `garminconnect` 0.3.22 raises the same authentication error for a wrong code
+    and for endpoints that could not be reached, were blocked or answered a page
+    instead of JSON; its message lists one `"<url>: <reason>"` per endpoint.
+    """
+    prefix = "MFA verification failed: "
+    if not message.startswith(prefix):
+        return True
+    try:
+        failures = ast.literal_eval(message.removeprefix(prefix))
+    except (ValueError, SyntaxError):
+        return True
+    reasons = [str(failure).partition(": ")[2] for failure in failures]
+    return any(not _NO_VERDICT.fullmatch(reason) for reason in reasons)
+
+
+def _translated(call, *args, refusal: type[GarminError], judged=lambda message: True):
+    """Run a library call and raise this module's errors, without the library's message or cause.
+
+    `judged` reads the library's authentication error and says whether Garmin
+    actually refused; when it did not, the error is `GarminUnavailable`.
+    """
     from garminconnect import (
         GarminConnectAuthenticationError,
         GarminConnectConnectionError,
@@ -105,8 +141,10 @@ def _translated(call, *args, refusal: type[GarminError]):
 
     try:
         return call(*args)
-    except GarminConnectAuthenticationError:
-        raise refusal(refusal.__doc__) from None
+    except GarminConnectAuthenticationError as error:
+        if judged(str(error)):
+            raise refusal(refusal.__doc__) from None
+        raise GarminUnavailable(f"{GarminUnavailable.__doc__} (Garmin gave no verdict)") from None
     except GarminConnectTooManyRequestsError:
         raise GarminRateLimited(GarminRateLimited.__doc__) from None
     except GarminConnectConnectionError:

@@ -9,6 +9,7 @@ import asyncio
 import logging
 import os
 import sqlite3
+import threading
 from pathlib import Path
 
 import aiosqlite
@@ -45,14 +46,21 @@ class FakeGarmin:
         self.refreshed_bundle = BUNDLE
         self.calls: list[tuple] = []
         self.ran_on_event_loop = False
+        self.threads: set[str] = set()
+        self.hold: threading.Event | None = None
+        self.entered = threading.Event()
 
     def _note(self, *call):
         self.calls.append(call)
+        self.threads.add(threading.current_thread().name)
         try:
             asyncio.get_running_loop()
             self.ran_on_event_loop = True
         except RuntimeError:
             pass
+        if self.hold:
+            self.entered.set()
+            assert self.hold.wait(5), "the test never released the Garmin call"
 
     def start_sign_in(self, email, password):
         self._note("start", email, password)
@@ -75,13 +83,19 @@ class FakeGarmin:
         return GarminSession(api=object(), token_bundle=self.refreshed_bundle)
 
 
+def _clear_sign_in_state():
+    for user_id in list(garmin._pending):
+        garmin._drop_pending(user_id)
+    garmin._attempts.clear()
+    garmin._in_flight.clear()
+    garmin._generation.clear()
+
+
 @pytest.fixture(autouse=True)
 def _fresh_sign_in_state():
-    garmin._pending.clear()
-    garmin._attempts.clear()
+    _clear_sign_in_state()
     yield
-    garmin._pending.clear()
-    garmin._attempts.clear()
+    _clear_sign_in_state()
 
 
 @pytest.fixture
@@ -125,6 +139,7 @@ def test_sign_in_without_mfa_stores_the_bundle_encrypted(auth_client, fake):
     assert decrypt(row["access_token_enc"]) == BUNDLE
     assert fake.calls == [("start", "runner@example.com", PASSWORD)]
     assert not fake.ran_on_event_loop
+    assert all(name.startswith("garmin") for name in fake.threads), fake.threads
     card = _garmin_card(auth_client)
     assert "Beta" in card
     assert "Connected" in card
@@ -329,7 +344,9 @@ def test_the_window_frees_attempts_after_it_passes(fake, monkeypatch):
     for _ in range(garmin.SIGN_IN_LIMIT):
         asyncio.run(attempt())
     assert asyncio.run(attempt()) == garmin.Outcome.LIMITED
-    clock[0] += garmin.SIGN_IN_WINDOW_SECONDS
+    clock[0] += garmin.SIGN_IN_WINDOW_SECONDS - 1
+    assert asyncio.run(attempt()) == garmin.Outcome.LIMITED
+    clock[0] += 1
 
     assert asyncio.run(attempt()) == garmin.Outcome.REFUSED
 
@@ -345,6 +362,159 @@ def test_pending_sign_ins_are_bounded(fake, monkeypatch):
     asyncio.run(scenario())
 
     assert sorted(garmin._pending) == ["account-2", "account-3", "account-4"]
+
+
+def test_cancel_forgets_the_code_step(auth_client, fake):
+    fake.needs_mfa = True
+    _connect(auth_client)
+
+    response = _post(auth_client, "/settings/garmin/mfa/cancel")
+
+    assert "msg=Garmin+sign-in+cancelled" in response.headers["location"]
+    assert garmin._pending == {}
+    assert 'name="password"' in _garmin_card(auth_client)
+    late = _post(auth_client, "/settings/garmin/mfa", {"code": "123456"})
+    assert "err=That+Garmin+sign-in+expired" in late.headers["location"]
+    assert [call[0] for call in fake.calls] == ["start"]
+
+
+def test_disconnect_forgets_a_pending_code_step(auth_client, fake):
+    _connect(auth_client)
+    fake.needs_mfa = True
+    _connect(auth_client)
+    assert 'name="code"' in _garmin_card(auth_client)
+
+    _post(auth_client, "/settings/garmin/disconnect")
+
+    assert garmin._pending == {}
+    assert _garmin_row() is None
+    assert 'name="password"' in _garmin_card(auth_client)
+
+
+def test_an_abandoned_code_step_is_dropped_when_it_expires(fake, monkeypatch):
+    fake.needs_mfa = True
+    monkeypatch.setattr(garmin, "PENDING_MFA_SECONDS", 0.05)
+
+    async def scenario():
+        await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD)
+        held = dict(garmin._pending)
+        await asyncio.sleep(0.2)
+        return held
+
+    held = asyncio.run(scenario())
+
+    assert list(held) == ["account-a"]
+    assert garmin._pending == {}, "the Garmin cookies stay in memory after the code step expired"
+
+
+async def _while_garmin_answers(fake, first, *others):
+    """Start `first`, wait until it is inside Garmin, run `others` in turn, then let Garmin answer."""
+    fake.hold = threading.Event()
+    running = asyncio.create_task(first)
+    try:
+        assert await asyncio.to_thread(fake.entered.wait, 5)
+        during = [await other for other in others]
+    finally:
+        fake.hold.set()
+    return await running, during
+
+
+def test_one_garmin_call_per_account_and_a_server_wide_cap(fake, monkeypatch):
+    fake.sign_in_error = GarminSignInRefused("x")
+    monkeypatch.setattr(garmin, "GARMIN_WORKERS", 2)
+
+    async def scenario():
+        fake.hold = threading.Event()
+        first = asyncio.create_task(garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD))
+        assert await asyncio.to_thread(fake.entered.wait, 5)
+        fake.entered.clear()
+        second = asyncio.create_task(garmin.start_sign_in(None, "account-b", "b@example.com", PASSWORD))
+        assert await asyncio.to_thread(fake.entered.wait, 5)
+        try:
+            during = [
+                await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD),
+                await garmin.start_sign_in(None, "account-c", "c@example.com", PASSWORD),
+            ]
+        finally:
+            fake.hold.set()
+        return [await first, await second], during
+
+    finished, during = asyncio.run(scenario())
+
+    assert during == [garmin.Outcome.BUSY, garmin.Outcome.BUSY]
+    assert finished == [garmin.Outcome.REFUSED, garmin.Outcome.REFUSED]
+    assert len(fake.calls) == 2, "a refused sign-in never waits for a worker"
+    assert sorted(garmin._attempts) == ["account-a", "account-b"], "a busy refusal spends no attempt"
+    assert garmin._in_flight == set()
+
+
+def test_parallel_codes_reach_garmin_one_at_a_time(fake):
+    fake.needs_mfa = True
+
+    async def scenario():
+        await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD)
+        return await _while_garmin_answers(
+            fake,
+            garmin.finish_sign_in(None, "account-a", "000000"),
+            garmin.finish_sign_in(None, "account-a", "000001"),
+        )
+
+    first, during = asyncio.run(scenario())
+
+    assert first == garmin.Outcome.WRONG_CODE
+    assert during == [garmin.Outcome.BUSY]
+    assert [call[0] for call in fake.calls] == ["start", "finish"]
+    assert garmin._pending["account-a"].attempts_left == garmin.MAX_CODE_ATTEMPTS - 1
+
+
+async def _on_user_db(scenario):
+    db = await aiosqlite.connect(user_db_path())
+    db.row_factory = aiosqlite.Row
+    try:
+        return await scenario(db)
+    finally:
+        await db.close()
+
+
+def test_cancel_during_a_code_check_connects_nothing(auth_client, fake):
+    fake.needs_mfa = True
+    _connect(auth_client)
+    user_id = next(iter(garmin._pending))
+
+    async def scenario(db):
+        async def cancel():
+            garmin.forget_pending_sign_in(user_id)
+
+        return await _while_garmin_answers(fake, garmin.finish_sign_in(db, user_id, "123456"), cancel())
+
+    outcome, _ = asyncio.run(_on_user_db(scenario))
+
+    assert outcome == garmin.Outcome.CANCELLED
+    assert _garmin_row() is None
+
+
+def test_disconnect_during_a_sign_in_connects_nothing(auth_client, fake):
+    _connect(auth_client)
+    user_id = "user-in-flight"
+
+    async def scenario(db):
+        return await _while_garmin_answers(
+            fake, garmin.start_sign_in(db, user_id, "a@example.com", PASSWORD), garmin.disconnect(db, user_id)
+        )
+
+    outcome, during = asyncio.run(_on_user_db(scenario))
+
+    assert during == [True]
+    assert outcome == garmin.Outcome.CANCELLED
+    assert _garmin_row() is None
+
+
+def test_an_unavailable_sign_in_logs_its_reason(auth_client, fake, caplog):
+    fake.sign_in_error = GarminUnavailable("GARMINTOKENS is set in the environment")
+
+    _connect(auth_client)
+
+    assert "GarminUnavailable: GARMINTOKENS is set in the environment" in caplog.text
 
 
 def _stored_bytes() -> bytes:
@@ -482,6 +652,117 @@ class TestLibraryAdapter:
         from app.services.garmin_client import LibraryGarminClient
 
         monkeypatch.setenv("GARMINTOKENS", BUNDLE)
+
+        with pytest.raises(GarminUnavailable):
+            LibraryGarminClient().start_sign_in("runner@example.com", PASSWORD)
+
+
+class _Answer:
+    """A Garmin SSO response: `body` is the JSON, or the error that parsing a non-JSON page raises."""
+
+    def __init__(self, status_code, body):
+        self.status_code = status_code
+        self.body = body
+        self.text = ""
+
+    def json(self):
+        if isinstance(self.body, Exception):
+            raise self.body
+        return self.body
+
+
+def _pending_portal_state() -> dict:
+    return {
+        "domain": "garmin.com",
+        "flow": "portal",
+        "method": "email",
+        "login_params": {},
+        "post_headers": {},
+        "service_url": None,
+        "csrf_token": None,
+        "impersonate": None,
+        "cookies": [],
+    }
+
+
+WRONG = _Answer(200, {"responseStatus": {"type": "INVALID_MFA_CODE"}})
+DOWN = ConnectionError("network down")
+PAGE = _Answer(503, ValueError("not JSON"))
+BLOCKED = _Answer(429, {})
+
+
+class TestLibraryCodeStep:
+    """`finish_sign_in` against the library's real MFA step, with only the SSO session's HTTP replaced."""
+
+    @pytest.mark.parametrize(
+        ("answers", "expected"),
+        [
+            ((WRONG, WRONG), GarminSignInRefused),
+            ((WRONG, DOWN), GarminSignInRefused),
+            ((DOWN, DOWN), GarminUnavailable),
+            ((PAGE, PAGE), GarminUnavailable),
+            ((DOWN, BLOCKED), GarminUnavailable),
+            ((BLOCKED, BLOCKED), GarminRateLimited),
+        ],
+        ids=["wrong-code", "wrong-code-and-down", "down", "html-page", "down-and-blocked", "blocked"],
+    )
+    def test_only_a_verdict_from_garmin_counts_as_a_wrong_code(self, monkeypatch, answers, expected):
+        import requests
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        replies = iter(answers)
+
+        def post(self, url, **kwargs):
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        monkeypatch.setattr(requests.Session, "post", post)
+
+        with pytest.raises(expected) as raised:
+            LibraryGarminClient().finish_sign_in(_pending_portal_state(), "123456")
+
+        assert "123456" not in str(raised.value)
+        assert raised.value.__cause__ is None
+
+    def test_a_cookie_only_session_is_not_a_connection(self, monkeypatch):
+        import requests
+        from garminconnect import Garmin
+        from garminconnect.client import Client
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        def accepted(self, url, **kwargs):
+            return _Answer(200, {"responseStatus": {"type": "SUCCESSFUL"}, "serviceTicketId": "ST-synthetic-1"})
+
+        def no_di_token(self, ticket, service_url=None):
+            raise RuntimeError("DI token exchange refused")
+
+        def jwt_web_cookie(self, url, **kwargs):
+            self.cookies.set("JWT_WEB", "synthetic-jwt-web", domain=".garmin.com")
+            return _Answer(200, {})
+
+        monkeypatch.setattr(requests.Session, "post", accepted)
+        monkeypatch.setattr(requests.Session, "get", jwt_web_cookie)
+        monkeypatch.setattr(Client, "_exchange_service_ticket", no_di_token)
+        monkeypatch.setattr(Client, "_verify_token", lambda self: True)
+        monkeypatch.setattr(Garmin, "_load_profile_and_settings", lambda self: None)
+
+        with pytest.raises(GarminUnavailable):
+            LibraryGarminClient().finish_sign_in(_pending_portal_state(), "123456")
+
+    def test_a_cookie_only_sign_in_without_mfa_is_not_a_connection(self, monkeypatch):
+        from garminconnect import Garmin
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        def cookie_only(self, tokenstore=None):
+            self.client.jwt_web = "synthetic-jwt-web"
+            return None, None
+
+        monkeypatch.setattr(Garmin, "login", cookie_only)
 
         with pytest.raises(GarminUnavailable):
             LibraryGarminClient().start_sign_in("runner@example.com", PASSWORD)
