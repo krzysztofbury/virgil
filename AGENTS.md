@@ -78,7 +78,7 @@ appends to `.agents/retro.jsonl` and proposes rule changes as pull requests.
 - Before submitting, run the full suite and the repository hooks on the branch:
 
   ```bash
-  uv run --locked --extra dev pytest -q
+  uv run --locked --extra dev pytest -q -n auto
   uv run --with pre-commit pre-commit run --from-ref main --to-ref HEAD
   ```
 
