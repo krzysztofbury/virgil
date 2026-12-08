@@ -277,7 +277,7 @@ exit 0
 
 
 def test_the_evidence_names_the_image_each_compose_service_runs(tmp_path):
-    """A release that also moves a sidecar image is recorded without a second host read (#307)."""
+    """A release that also moves a sidecar image is recorded without a second host read (#314)."""
     fake = tmp_path / "docker"
     fake.write_text(_FAKE_COMPOSE_DOCKER)
     fake.chmod(0o755)

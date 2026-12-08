@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Service images:`, the image and digest each Compose service's running
   container uses (`virgil`, `cloudflared`), read in the same host session as
   the other fields, so a release that also moves a sidecar image needs no
-  second SSH read (#307). A service without a running container, or a value
+  second SSH read (#314). A service without a running container, or a value
   of an unexpected shape, prints `unavailable`.
 - Agent workflow files: `.agents/cos.json` points the chief-of-staff role at
   the project board, `.agents/escalation.md` lists what the approver role must
