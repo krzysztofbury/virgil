@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UV_VERSION: '0.13.8'
+  UV_VERSION: '0.13.12'
   PYTHON_VERSION: '3.15.2'
   LITELLM_LOCAL_MODEL_COST_MAP: 'true'
 

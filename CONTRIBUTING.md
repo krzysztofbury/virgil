@@ -5,8 +5,11 @@ checks to run, and where production evidence is recorded.
 
 ## Setup
 
-Use Python 3.15.2 (pinned in `.python-version`) and uv 0.13.8, matching the
-production image and CI; `tests/test_toolchain_pins.py` keeps the three in step.
+Use Python 3.15.2 (pinned in `.python-version`) and the uv version that
+`required-version` in `pyproject.toml` names. That line is the one place the uv
+version lives: uv refuses to run here under any other version, and
+`tests/test_toolchain_pins.py` fails when the CI `setup-uv` steps or the
+production image install a different one.
 
 ```bash
 uv python install 3.15.2

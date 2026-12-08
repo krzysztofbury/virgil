@@ -44,6 +44,7 @@ dev = [
 ]
 
 [tool.uv]
+required-version = "==0.13.12"
 exclude-newer = "2026-10-21T00:00:00Z"
 # Packages admitted past the cutoff. Drop an entry when the cutoff moves past it.
 # virtualenv: GHSA-cx6f-vjhg-g3cc. litellm 1.108.3 is the first release that

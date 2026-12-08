@@ -91,9 +91,9 @@ appends to `.agents/retro.jsonl` and proposes rule changes as pull requests.
   `tests/test_schema_snapshot.py`. Visible changes need a real browser check
   ([CONTRIBUTING.md](CONTRIBUTING.md#browser-verification));
   `tests/test_browser_smoke.py` is the automated smoke.
-- Check that `uv --version` matches the uv pin in
-  [CONTRIBUTING.md](CONTRIBUTING.md#setup) before `uv lock` or `uv run`. A
-  lockfile diff you did not intend comes from a stale tool, not a dependency
+- The uv version lives only in `required-version` under `[tool.uv]` in
+  `pyproject.toml`; uv refuses to run under any other version, so install that
+  one when it does. A lockfile diff you did not intend is not a dependency
   change: revert it.
 - `main` accepts only signed commits. Check that
   `git log -1 --format=%G?` prints `G` before the first push, and resolve a
