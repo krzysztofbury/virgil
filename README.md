@@ -608,7 +608,8 @@ Every topic lives on one tab, and each card shows its current state before its c
   unofficial [`garminconnect`](https://github.com/cyberjunky/python-garminconnect) library, which Garmin can break at
   any time. The password is used for that one sign-in and never stored; the library's token bundle is stored encrypted
   like Oura's tokens, and a pending code step lives only in the server's memory for 5 minutes. Sign-in and code
-  submissions are limited to 8 per account per 15 minutes. Garmin data does not sync yet
+  submissions are limited to 8 per account per 15 minutes, and only one Garmin sign-in per account and two across the
+  server run at a time; another is refused with "try again in a minute" rather than queued. Garmin data does not sync yet
 - **Data** - Backups (status, schedule, copies to keep, back up now; off-site copies for administrators), downloads (full JSON export, CSV, the database file, a Markdown summary of a period), restore from a JSON export, recent background activity, and resetting all data
 - **Security** - Password (add, change, remove) and two-factor sign-in (TOTP with QR code) with recovery codes
 

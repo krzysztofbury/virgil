@@ -121,7 +121,7 @@ def _garmin_judged_the_code(message: str) -> bool:
         return True
     try:
         failures = ast.literal_eval(message.removeprefix(prefix))
-    except (ValueError, SyntaxError):
+    except ValueError, SyntaxError:
         return True
     reasons = [str(failure).partition(": ")[2] for failure in failures]
     return any(not _NO_VERDICT.fullmatch(reason) for reason in reasons)

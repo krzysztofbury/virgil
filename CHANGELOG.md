@@ -15,7 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ua-generator` 2.1.7) encrypted in the `integrations` row `garmin`. The
   password is never stored; the pending code step stays in the server's
   memory for 5 minutes and three codes. Sign-in and code submissions are
-  limited to 8 per account per 15 minutes and share the per-IP sign-in limit.
+  limited to 8 per account per 15 minutes and share the per-IP sign-in limit;
+  Garmin calls run on their own two-thread pool, one per account at a time,
+  so a slow Garmin never holds up password checks.
   Disconnect deletes the tokens and keeps synced data, and tokens Garmin
   refuses show the same reconnect prompt as Oura. No data syncs yet.
 - `deploy.py release` ends its "Evidence for the release record" block with

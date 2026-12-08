@@ -344,8 +344,9 @@ def test_the_window_frees_attempts_after_it_passes(fake, monkeypatch):
     for _ in range(garmin.SIGN_IN_LIMIT):
         asyncio.run(attempt())
     assert asyncio.run(attempt()) == garmin.Outcome.LIMITED
-    clock[0] += garmin.SIGN_IN_WINDOW_SECONDS - 1
-    assert asyncio.run(attempt()) == garmin.Outcome.LIMITED
+    fifteen_minutes = 15 * 60
+    clock[0] += fifteen_minutes - 1
+    assert asyncio.run(attempt()) == garmin.Outcome.LIMITED, "the message promises 15 minutes"
     clock[0] += 1
 
     assert asyncio.run(attempt()) == garmin.Outcome.REFUSED
