@@ -117,13 +117,15 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             latest_meas = dict(ls_meas[0])
             prev_meas = dict(ls_meas[1]) if len(ls_meas) > 1 else None
 
-    oura_daily_row = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today.isoformat(),))
+    oura_daily_row = await db.execute_fetchall(
+        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date = ?", (today.isoformat(),)
+    )
     oura_today = dict(oura_daily_row[0]) if oura_daily_row else None
     # Why: a 74 says little until it is "+4 vs 7-day avg", as the Oura page shows readiness.
     from app.services.oura_baseline import baselines_for
 
     oura_versus = await baselines_for(
-        db, today, oura_today, ("sleep_score", "readiness_score", "avg_hrv", "resting_hr")
+        db, today, oura_today, ("sleep_score", "readiness_score", "hrv_avg", "resting_hr")
     )
 
     # Why: activity and steps are often missing early in the day, so they fall back to yesterday.
@@ -131,7 +133,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
     if oura_today and (oura_today.get("activity_score") is None or oura_today.get("steps") is None):
         yesterday_str = (today - timedelta(days=1)).isoformat()
         yd_row = await db.execute_fetchall(
-            "SELECT activity_score, steps FROM oura_daily WHERE date = ?", (yesterday_str,)
+            "SELECT activity_score, steps FROM wearable_daily WHERE source = 'oura' AND date = ?", (yesterday_str,)
         )
         if yd_row:
             yd = dict(yd_row[0])
@@ -140,7 +142,7 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             if oura_today.get("steps") is None and yd.get("steps") is not None:
                 yesterday_fallback["steps"] = yd["steps"]
 
-    oura = await db.execute_fetchall("SELECT * FROM oura_monthly ORDER BY month DESC LIMIT 1")
+    oura = await db.execute_fetchall("SELECT * FROM wearable_monthly WHERE source = 'oura' ORDER BY month DESC LIMIT 1")
     latest_oura = dict(oura[0]) if oura else None
 
     # Why: the second scored assessment is what changes and the dashed outline compare to; a note stays in History.

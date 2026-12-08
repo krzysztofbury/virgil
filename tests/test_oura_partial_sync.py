@@ -35,7 +35,7 @@ def test_failed_endpoint_columns_preserved_in_db(tmp_path):
         await _upsert_daily(db, "2026-07-01", {"activity_score": 70, "steps": 5000}, {"daily_activity"})
         await db.commit()
 
-        rows = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = '2026-07-01'")
+        rows = await db.execute_fetchall("SELECT * FROM wearable_daily WHERE date = '2026-07-01'")
         row = dict(rows[0])
         await db.close()
         return row
@@ -62,7 +62,7 @@ def test_a_complete_sync_replaces_every_stored_column(tmp_path):
         await _upsert_daily(db, "2026-07-01", old, set(DAILY_ENDPOINT_ORDER))
         await _upsert_daily(db, "2026-07-01", new, set(DAILY_ENDPOINT_ORDER))
         await db.commit()
-        row = dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = '2026-07-01'"))[0])
+        row = dict((await db.execute_fetchall("SELECT * FROM wearable_daily WHERE date = '2026-07-01'"))[0])
         await db.close()
         return row
 
@@ -80,7 +80,9 @@ def test_a_sync_where_every_endpoint_failed_raises_and_keeps_stored_days(tmp_pat
         db.row_factory = aiosqlite.Row
         await run_migrations(db)
         today = date.today().isoformat()
-        await db.execute("INSERT INTO oura_daily (date, sleep_score, steps) VALUES (?, 80, 1000)", (today,))
+        await db.execute(
+            "INSERT INTO wearable_daily (date, source, sleep_score, steps) VALUES (?, 'oura', 80, 1000)", (today,)
+        )
         await db.commit()
 
         async def fake_token(_db):
@@ -95,7 +97,7 @@ def test_a_sync_where_every_endpoint_failed_raises_and_keeps_stored_days(tmp_pat
         try:
             with pytest.raises(RuntimeError, match="All Oura endpoints failed"):
                 await sync_oura_from_api(db, days_back=1)
-            return dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today,)))[0])
+            return dict((await db.execute_fetchall("SELECT * FROM wearable_daily WHERE date = ?", (today,)))[0])
         finally:
             await db.close()
 
@@ -116,12 +118,12 @@ def test_partial_sync_preserves_failed_monthly_columns_and_uses_non_null_step_co
         month = today[:7]
         other_day = f"{month}-02" if today.endswith("-01") else f"{month}-01"
         await db.execute(
-            "INSERT INTO oura_daily (date, sleep_score, steps) VALUES (?, 80, 1000)",
+            "INSERT INTO wearable_daily (date, source, sleep_score, steps) VALUES (?, 'oura', 80, 1000)",
             (today,),
         )
-        await db.execute("INSERT INTO oura_daily (date, sleep_score) VALUES (?, 70)", (other_day,))
+        await db.execute("INSERT INTO wearable_daily (date, source, sleep_score) VALUES (?, 'oura', 70)", (other_day,))
         await db.execute(
-            "INSERT INTO oura_monthly (month, sleep_score, activity, steps) VALUES (?, 77, 60, 1000)",
+            "INSERT INTO wearable_monthly (month, source, sleep_score, activity_score, steps) VALUES (?, 'oura', 77, 60, 1000)",
             (month,),
         )
         await db.commit()
@@ -141,15 +143,15 @@ def test_partial_sync_preserves_failed_monthly_columns_and_uses_non_null_step_co
         monkeypatch.setattr("app.services.oura_api.fetch_oura_workouts", fake_workouts)
 
         result = await sync_oura_from_api(db, days_back=1)
-        monthly = dict((await db.execute_fetchall("SELECT * FROM oura_monthly WHERE month = ?", (month,)))[0])
-        daily = dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today,)))[0])
+        monthly = dict((await db.execute_fetchall("SELECT * FROM wearable_monthly WHERE month = ?", (month,)))[0])
+        daily = dict((await db.execute_fetchall("SELECT * FROM wearable_daily WHERE date = ?", (today,)))[0])
         await db.close()
         return result, monthly, daily
 
     result, monthly, daily = asyncio.run(scenario())
     assert result.failed_daily_endpoints == tuple(sorted(set(DAILY_ENDPOINT_ORDER) - {"daily_activity"}))
     assert monthly["sleep_score"] == 77, "a failed daily_sleep source must not rewrite its monthly aggregate"
-    assert monthly["activity"] == 70
+    assert monthly["activity_score"] == 70
     assert monthly["steps"] == 5000, "NULL step rows must not dilute the monthly average"
     assert daily["sleep_score"] == 80
 
@@ -245,11 +247,12 @@ def test_scheduled_partial_sync_is_a_completed_job_result(monkeypatch):
     }
 
 
-def test_sync_stores_nonzero_oura_stress_normal(tmp_path, monkeypatch):
-    """A non-zero daily_stress stress_low must land in oura_monthly.stress_normal.
+def test_sync_stores_nonzero_oura_stress_low_in_minutes(tmp_path, monkeypatch):
+    """A non-zero daily_stress stress_low must land in wearable_monthly.stress_low_min.
 
-    Sibling seconds are summed (stress_high → stress_stressful, recovery_high →
-    stress_restored). stress_normal has to follow that path, not a literal 0.
+    Oura sends seconds and the wearable columns hold minutes, summed per month
+    (stress_high → stress_high_min, recovery_high → stress_rest_min).
+    stress_low_min has to follow that path, not a literal 0.
     """
 
     async def scenario():
@@ -295,13 +298,14 @@ def test_sync_stores_nonzero_oura_stress_normal(tmp_path, monkeypatch):
         db.row_factory = aiosqlite.Row
         await run_migrations(db)
         await sync_oura_from_api(db, days_back=1)
-        daily = dict((await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (day,)))[0])
-        monthly = dict((await db.execute_fetchall("SELECT * FROM oura_monthly WHERE month = ?", (day[:7],)))[0])
+        daily = dict((await db.execute_fetchall("SELECT * FROM wearable_daily WHERE date = ?", (day,)))[0])
+        monthly = dict((await db.execute_fetchall("SELECT * FROM wearable_monthly WHERE month = ?", (day[:7],)))[0])
         await db.close()
         return daily, monthly
 
     daily, monthly = asyncio.run(scenario())
-    assert daily["stress_low"] == 5400
-    assert monthly["stress_stressful"] == 1200
-    assert monthly["stress_restored"] == 900
-    assert monthly["stress_normal"] == 5400
+    assert (daily["source"], daily["stress_low_min"], daily["stress_medium_min"]) == ("oura", 90, 30)
+    assert monthly["source"] == "oura"
+    assert monthly["stress_high_min"] == 20
+    assert monthly["stress_rest_min"] == 15
+    assert monthly["stress_low_min"] == 90

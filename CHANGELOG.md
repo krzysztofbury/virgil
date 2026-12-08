@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- ADR 0047 records the wearable data decisions for Garmin support (#57):
+  source-neutral tables, the primary-source rule, and signing in to Garmin
+  through the unofficial `python-garminconnect` library, with its risks.
 - `deploy.py release` ends its "Evidence for the release record" block with
   `Service images:`, the image and digest each Compose service's running
   container uses (`virgil`, `cloudflared`), read in the same host session as
@@ -20,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Migration 041 moves Oura data into source-neutral tables (#329):
+  `wearable_daily`, `wearable_monthly` and `wearable_workouts` take every
+  `oura_daily`, `oura_monthly` and `oura_workouts` row with `source = 'oura'`,
+  `wearable_fitness` is added empty, and the old tables are dropped. The move
+  is one-way. Pages, the briefing, baselines, experiment summaries and
+  `/api/oura/today` give the same answers. Stress is stored in minutes rather
+  than Oura's seconds, so the Markdown export's monthly stress totals of a
+  synced month read in minutes; a month typed in by hand keeps its numbers.
+  The data export names the new tables (Polish labels included), and an
+  export made before the migration still imports into `source = 'oura'` rows.
 - The escalation policy lets the approver merge additive migrations, read-only
   API endpoints and MCP tools behind their neighbours' scope, and minor or
   patch updates of already locked packages when every review passed and CI is

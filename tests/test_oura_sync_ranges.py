@@ -120,7 +120,9 @@ def _sync(tmp_path, monkeypatch, days_back):
         db.row_factory = aiosqlite.Row
         await run_migrations(db)
         await oura_api.sync_oura_from_api(db, days_back=days_back)
-        rows = {r["date"]: dict(r) for r in await db.execute_fetchall("SELECT * FROM oura_daily")}
+        rows = {
+            r["date"]: dict(r) for r in await db.execute_fetchall("SELECT * FROM wearable_daily WHERE source = 'oura'")
+        }
         await db.close()
         return fake, rows
 
@@ -159,8 +161,8 @@ def test_the_first_day_keeps_its_night_that_began_the_evening_before(tmp_path, m
 
     first_day = (date.today() - timedelta(days=2)).isoformat()
     window = [(date.today() - timedelta(days=n)).isoformat() for n in range(3)]
-    assert {day: rows[day]["sleep_duration_hours"] for day in window} == dict.fromkeys(window, 7.5)
-    assert rows[first_day]["lowest_hr"] == 50 and rows[first_day]["avg_hrv"] == 30, "not the nap's"
+    assert {day: rows[day]["sleep_hours"] for day in window} == dict.fromkeys(window, 7.5)
+    assert rows[first_day]["lowest_hr"] == 50 and rows[first_day]["hrv_avg"] == 30, "not the nap's"
     day_before = (date.today() - timedelta(days=3)).isoformat()
     assert day_before not in rows, "the day before the range has only part of its periods"
 
