@@ -595,8 +595,8 @@
     {% if garmin_state == 'code' %}
     <form method="POST" action="/settings/garmin/mfa" class="settings-form">
         <label for="garmin-code">{{ _("Code from Garmin") }}</label>
-        <p id="garmin-code-hint" class="settings-status">{{ _("Garmin sent a sign-in code by email or text message. Enter it within 5 minutes.") }}</p>
-        <input type="text" id="garmin-code" name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" maxlength="12" aria-describedby="garmin-code-hint" required autofocus>
+        <p id="garmin-code-hint" class="settings-lead">{{ _("Garmin sent a sign-in code by email or text message. Enter it within 5 minutes.") }}</p>
+        <input type="text" id="garmin-code" class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" maxlength="12" aria-describedby="garmin-code-hint" required>
         <div><button type="submit" class="btn btn-primary btn-sm">{{ _("Finish connecting") }}</button></div>
     </form>
     <form method="POST" action="/settings/garmin/mfa/cancel" class="settings-actions">
