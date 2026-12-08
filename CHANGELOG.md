@@ -22,9 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The escalation policy lets the approver merge additive migrations, read-only
   API endpoints and MCP tools behind their neighbours' scope, and minor or
-  patch updates of existing dependencies when every review passed and CI is
-  green. Destructive migrations, credential and scope handling, third-party
-  credentials, new dependencies and legal copy still go to the owner.
+  patch updates of already locked packages when every review passed and CI is
+  green; the read-endpoint and update rules also need a `security-auditor`
+  PASS. Every other migration, central migrations, write endpoints and tools,
+  credential and scope handling, third-party credentials, new dependencies,
+  other `pyproject.toml` changes, check baselines, backup and import code, and
+  legal copy go to the owner.
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
   smoke test still cannot skip there (#317). Only pull request runs share a
