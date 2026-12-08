@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- uv 0.13.12 is the one uv version, stated once as `required-version` in
+  `pyproject.toml`, so uv refuses to run under any other release. CI's
+  `setup-uv` step and the image's uv move from 0.13.8 to 0.13.12, and
+  `tests/test_toolchain_pins.py` fails when a workflow's `setup-uv` version
+  or the Dockerfile's uv tag differs from `required-version`. `uv.lock` and
+  the MCP script lock pass `uv lock --check` under 0.13.12 unchanged.
 - Test modules import the shared helpers from `tests/helpers.py` as
   `tests.helpers` only, and `tests/conftest.py` keeps the environment setup
   and the fixtures (#302). Before, modules imported `conftest` and
