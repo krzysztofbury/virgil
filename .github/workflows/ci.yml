@@ -14,9 +14,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  # Why: a cancelled main run leaves its SHA without green CI or a sha- image, so deploy.py refuses it.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Why: a group keeps one waiting run and a newer one replaces it even without cancel-in-progress, so only pull requests share a group; a skipped main run leaves its SHA without green CI or a sha- image, and deploy.py refuses it.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_VERSION: '0.13.12'
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+          key: pre-commit-${{ runner.os }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Repository hooks
         env:
           SKIP: no-commit-to-branch

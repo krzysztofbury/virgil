@@ -22,11 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
-  smoke test still cannot skip there (#317). A new push cancels an older run
-  on a pull request branch only, so a quick second merge no longer cancels
-  `main`'s run and leaves its commit without green CI or a `sha-` image.
-  The pre-commit hook environments are cached by the hash of
-  `.pre-commit-config.yaml`. The image job's layer cache has its own scope,
+  smoke test still cannot skip there (#317). Only pull request runs share a
+  concurrency group, and a new push cancels the older run there. Every push
+  to `main`, tag, manual run and scheduled run gets a group of its own,
+  because a group keeps one waiting run and a newer one replaces it even
+  without `cancel-in-progress`: quick merges no longer leave a commit without
+  green CI or a `sha-` image, and a push no longer cancels the weekly audit.
+  The pre-commit hook environments are cached by the Python version and the
+  hash of `.pre-commit-config.yaml`. The image job's layer cache has its own scope,
   tolerates cache errors and is written only on push, so a pull request with
   a read-only token cannot fail on it. The full-suite commands in
   `AGENTS.md` and `CONTRIBUTING.md` add `-n auto`.
