@@ -110,6 +110,7 @@ PORTABLE_SETTINGS = frozenset(
         "oura_sync_enabled",
         "oura_sync_interval_hours",
         "finance_base_currency",
+        "wearable_primary_source",
     }
 )
 
@@ -215,6 +216,8 @@ def setting_is_valid(key: str, value: object) -> bool:
         return value == ",".join(normalize_days(value))
     if key == "llm_reasoning_effort":
         return value in REASONING_EFFORTS
+    if key == "wearable_primary_source":
+        return value in ("oura", "garmin")
     if key == "finance_base_currency":
         return len(value) == 3 and value.isalpha() and value.isupper()
     return False

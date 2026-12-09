@@ -474,14 +474,22 @@ async def fetch_oura_workouts(access_token: str, start_date: str, end_date: str)
 
 
 async def _auto_populate_experiments(db):
-    """Push Oura workouts into experiment_entries for active experiments with source_match configured."""
+    """Push the primary source's workouts into experiment_entries for active experiments with source_match configured.
+
+    A date that already holds an entry from another wearable keeps it alone, so switching the
+    primary source neither rewrites nor doubles the days fed before the switch.
+    """
+    from app.services.wearable_source import SOURCE_NAMES, SOURCES, effective_primary_source
+
+    source = await effective_primary_source(db)
+    (other,) = (candidate for candidate in SOURCES if candidate != source)
     exp_rows = await db.execute_fetchall("SELECT * FROM experiments WHERE status = 'active'")
     for row in exp_rows:
         exp = dict(row)
         start = date.fromisoformat(exp["start_date"])
         _, end = experiment_calendar(start, exp["num_weeks"])
 
-        # Why: Oura workouts carry minutes, so only duration metrics may auto-import.
+        # Why: wearable workouts carry minutes, so only duration metrics may auto-import.
         type_rows = await db.execute_fetchall(
             "SELECT * FROM experiment_activity_types "
             "WHERE experiment_id = ? AND source_match != '' AND kind = 'duration'",
@@ -499,24 +507,31 @@ async def _auto_populate_experiments(db):
                     match_map[name] = at["id"]
 
         workout_rows = await db.execute_fetchall(
-            "SELECT * FROM wearable_workouts WHERE source = 'oura' AND date >= ? AND date <= ?",
-            (start.isoformat(), end.isoformat()),
+            "SELECT * FROM wearable_workouts WHERE source = ? AND date >= ? AND date <= ?",
+            (source, start.isoformat(), end.isoformat()),
         )
+        fed_by_other = {
+            entry["date"]
+            for entry in await db.execute_fetchall(
+                "SELECT DISTINCT date FROM experiment_entries WHERE experiment_id = ? AND source = ?",
+                (exp["id"], other),
+            )
+        }
 
         for wr in workout_rows:
             w = dict(wr)
             activity_lower = w["activity"].lower()
             type_id = match_map.get(activity_lower)
-            if type_id is None:
+            if type_id is None or w["date"] in fed_by_other:
                 continue
-            notes = f"Oura: {w['activity']}"
+            notes = f"{SOURCE_NAMES[source]}: {w['activity']}"
             if w.get("intensity"):
                 notes += f" ({w['intensity']})"
             await db.execute(
                 "INSERT OR IGNORE INTO experiment_entries "
                 "(experiment_id, date, activity_type_id, value, notes, source, source_ref) "
-                "VALUES (?, ?, ?, ?, ?, 'oura', ?)",
-                (exp["id"], w["date"], type_id, w["duration_minutes"], notes, w["source_id"]),
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (exp["id"], w["date"], type_id, w["duration_minutes"], notes, source, w["source_id"]),
             )
 
 

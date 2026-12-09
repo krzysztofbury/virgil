@@ -157,6 +157,17 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
 
     elif tab == "integrations":
         from app.central_db import get_subscription_registration
+        from app.services.wearable_source import (
+            SOURCE_NAMES,
+            effective_primary_source,
+            has_several_sources,
+            primary_source,
+        )
+
+        # Why: with one device there is nothing to choose, so the page stays as it was.
+        if await primary_source(db) or await has_several_sources(db):
+            context["wearable_sources"] = list(SOURCE_NAMES.items())
+            context["wearable_primary"] = await effective_primary_source(db)
 
         oura_row = await db.execute_fetchall("SELECT * FROM integrations WHERE provider = 'oura'")
         context["oura_integration"] = dict(oura_row[0]) if oura_row else None
@@ -891,6 +902,19 @@ async def save_llm_reasoning(request: Request, reasoning_effort: str = Form(...)
     db = get_user_db_from_request(request)
     await set_setting(db, REASONING_EFFORT_SETTING, reasoning_effort)
     return success_redirect(request, "/settings?tab=ai", _("Thinking level saved."))
+
+
+@router.post("/settings/wearables/primary")
+async def save_wearable_primary(request: Request, primary_source: str = Form(...)):
+    from app.services.wearable_source import PRIMARY_SOURCE_SETTING, SOURCE_NAMES
+
+    if primary_source not in SOURCE_NAMES:
+        return error_redirect(request, "/settings?tab=integrations", _("Choose one of the listed devices."))
+    db = get_user_db_from_request(request)
+    await set_setting(db, PRIMARY_SOURCE_SETTING, primary_source)
+    return success_redirect(
+        request, "/settings?tab=integrations", _("Main device: {name}.").format(name=SOURCE_NAMES[primary_source])
+    )
 
 
 @router.post("/settings/llm/delete")

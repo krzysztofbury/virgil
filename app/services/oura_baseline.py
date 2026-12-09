@@ -39,12 +39,15 @@ def readiness_baseline(rows: list[dict], today_score: int | None) -> dict:
 
 
 async def baselines_for(db, day: date, today_row: dict | None, columns: tuple[str, ...]) -> dict[str, dict]:
-    """Each column of today's Oura wearable_daily row against its previous scored days."""
+    """Each column of today's wearable_daily row against the previous scored days of the same source.
+
+    The devices score on different scales, so a day is never compared with another device's days.
+    """
     if not today_row:
         return {}
     rows = await db.execute_fetchall(
-        f"SELECT {', '.join(columns)} FROM wearable_daily WHERE source = 'oura' AND date < ? AND date >= ? "
+        f"SELECT {', '.join(columns)} FROM wearable_daily WHERE source = ? AND date < ? AND date >= ? "
         "ORDER BY date DESC",
-        (day.isoformat(), (day - timedelta(days=BASELINE_LOOKBACK_DAYS)).isoformat()),
+        (today_row["source"], day.isoformat(), (day - timedelta(days=BASELINE_LOOKBACK_DAYS)).isoformat()),
     )
     return {column: baseline([row[column] for row in rows], today_row.get(column)) for column in columns}

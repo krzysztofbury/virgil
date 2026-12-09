@@ -781,6 +781,7 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 }
 
 .oura-freshness { color: var(--text-secondary); }
+.wearable-fallback { color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.45; margin: 0 0 0.75rem; overflow-wrap: anywhere; }
 .oura-freshness.is-stale { color: var(--yellow); font-weight: 600; }
 /* Why: the dark theme's yellow is unreadable on white. */
 [data-theme="light"] .oura-freshness.is-stale { color: #92400e; }
