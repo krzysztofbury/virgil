@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failing Garmin reports "could not be reached" and costs no code.
   Disconnect deletes the tokens and keeps synced data, and tokens Garmin
   refuses show the same reconnect prompt as Oura. No data syncs yet.
+- `GET /api/wearables/today` and the MCP tool `get_wearable_stats`, on both
+  the hosted `/mcp` and the stdio wrapper, return the newest synced wearable
+  day as one device's whole row with the neutral column names (#335): the
+  account's main device, or the other device when only it has the newest date.
+  `?source=oura` or `?source=garmin` asks for that device's newest row (404
+  when it has none); any other value is refused with 422. It needs the same
+  scope as `/api/oura/today`, which stays as an alias over Oura rows only, and
+  `get_oura_stats` keeps working.
 - Settings > Integrations lets an account with data from two wearables pick
   its main device (#330). The dashboard card, the briefing, baselines and
   experiment summaries show the main device's whole row for a day, or the

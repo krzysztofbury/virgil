@@ -48,6 +48,10 @@ have data for the same day.
   by the other after a switch, so the switch cannot double those minutes.
 - `/api/oura/today` and `/api/summary` keep the pre-041 Oura field names and
   stress seconds for existing API and MCP callers.
+- `/api/wearables/today` and the MCP tool `get_wearable_stats` (#335) return
+  the newest date's row from the primary source, else the other source's row
+  for that date, with the neutral column names; `?source=` asks for one
+  device's newest row and never falls back.
 - An export made before migration 041 still imports: its `oura_*` tables load
   at their own schema version and the migration moves them.
 - Garmin's terms do not sanction the library, and Garmin can break its sign-in
