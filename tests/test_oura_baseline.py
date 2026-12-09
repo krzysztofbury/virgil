@@ -7,7 +7,7 @@ and one rule-derived word: no generated advice, no LLM call.
 
 import pytest
 
-from app.routers.oura import BASELINE_DAYS, BASELINE_TOLERANCE, readiness_baseline
+from app.services.oura_baseline import BASELINE_DAYS, BASELINE_TOLERANCE, readiness_baseline
 
 
 def _rows(*scores):
@@ -66,7 +66,7 @@ def only_these_oura_days():
 def test_page_says_a_first_reading_has_no_baseline_yet(auth_client, only_these_oura_days):
     only_these_oura_days({0: 81})
 
-    response = auth_client.get("/oura")
+    response = auth_client.get("/wearables")
 
     assert response.status_code == 200
     assert 'id="readiness-baseline"' in response.text
@@ -77,7 +77,7 @@ def test_page_says_a_first_reading_has_no_baseline_yet(auth_client, only_these_o
 def test_page_without_todays_reading_shows_no_baseline(auth_client, only_these_oura_days):
     only_these_oura_days({ago: 70 for ago in range(1, BASELINE_DAYS + 1)})
 
-    response = auth_client.get("/oura")
+    response = auth_client.get("/wearables")
 
     assert response.status_code == 200
     assert 'id="readiness-baseline"' not in response.text
@@ -104,7 +104,7 @@ def test_page_orders_the_baseline_above_the_charts(auth_client):
     finally:
         conn.close()
 
-    html = auth_client.get("/oura").text
+    html = auth_client.get("/wearables").text
     baseline = html.index('id="readiness-baseline"')
     for group in ("Sleep", "Activity", "Recovery"):
         assert f">{group}</h4>" in html, "the KPI cards must be grouped"

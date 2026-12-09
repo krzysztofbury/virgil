@@ -443,18 +443,20 @@ words. Unticking a habit stops tracking it and keeps its history. The old
 Migration 034 moves No Porn history - days, bricks, relapse events, start date,
 target and why - onto a Porn habit.
 
-### Oura (`/oura`)
-Daily and monthly Oura Ring metrics — sleep, readiness, activity, HRV, stress, and more.
+### Wearables (`/wearables`)
+Daily and monthly wearable metrics from Oura and Garmin: sleep, readiness, activity, HRV, stress, body battery and more. `/oura` and `/oura/<metric>` redirect here.
 
 - **API Integration**: OAuth2 connection to Oura Cloud for automatic data sync
 - **Webhook Support**: Real-time data push from Oura with HMAC-SHA256 signature verification
-- **Readiness vs baseline**: the page opens on today's readiness against the mean of the previous 7 days, the signed delta and one word (`above`, `steady`, `below`, at a 3-point tolerance). A rule over stored numbers - no generated advice and no LLM call
-- **Today's Vitals**: grouped into Sleep, Activity and Recovery - sleep score, activity, steps, readiness, HRV, RHR, stress/recovery minutes. Activity and steps fall back to yesterday's values (with label) when today's data isn't yet available from the API
-- **Compare metrics**: the dual-axis chart (HRV/RHR + sleep/readiness scores) over the shared 4, 12 or 26-week window, last on the page because it answers a different question from the default trend
-- **Daily History**: Browsable table over the same window
+- **Device filter**: with data from two devices, `All devices`, `Oura` or `Garmin`; every chart draws each device as its own series, never one series mixing two devices
+- **Readiness vs baseline**: the page opens on today's readiness against the mean of the previous 7 days of the same device, the signed delta and one word (`above`, `steady`, `below`, at a 3-point tolerance). A rule over stored numbers - no generated advice and no LLM call
+- **Today's Vitals**: one device's whole row, the main device's (Settings > Integrations) or the other one's when the main one has no day, named when two devices hold data. Grouped into Sleep, Activity and Recovery - sleep score, activity, steps, readiness, HRV, RHR, body battery, stress/recovery minutes. Activity and steps fall back to yesterday's values of the same device (with label) when today's data isn't yet available
+- **Garmin readings**: a body battery chart (on waking, highest, lowest) over the chosen window and the latest fitness readings (VO2 max, fitness age, training status, acute and chronic load, load balance, endurance and hill score, lactate threshold HR, cycling FTP)
+- **Compare metrics**: a dual-axis chart per device (HRV/RHR + sleep/readiness scores) over the shared 4, 12 or 26-week window, last on the page because it answers a different question from the default trend
+- **History**: daily rows, monthly rows and workouts over the same window
 - **Freshness**: the page says when Oura data last synced, in amber once that is over a day ago
-- **Monthly Trends**: Aggregated averages with Chart.js trend charts
-- **Manual Entry**: Fallback form for entering monthly averages
+- **Monthly Trends**: Aggregated averages with Chart.js trend charts, one series per device
+- **Manual Entry**: Fallback form for entering monthly averages for the device chosen in the form, the main device by default
 - **Rate Limit Handling**: 429 responses trigger exponential backoff with Retry-After
 
 ### Bloodwork (`/bloodwork`)
@@ -659,7 +661,7 @@ Press `?` to see the shortcut overlay. Navigation uses a `g` prefix:
 | `g l` | Daily |
 | `g t` | Training |
 | `g f` | Freedom (when enabled) |
-| `g o` | Oura |
+| `g w` | Wearables |
 | `g b` | Bloodwork |
 | `g e` | Experiments |
 | `g g` | Goals |

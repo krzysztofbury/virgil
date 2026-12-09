@@ -38,10 +38,10 @@ PAGES = {
     "freedom": "/freedom",
     "finance": "/finance",
     "finance setup": "/finance/setup",
+    "wearables": "/wearables",
 }
 # Why: under the CSP a refused script or expression shows only as a console error, so these pages are opened too.
 CSP_PAGES = {
-    "oura": "/oura",
     "blood": "/bloodwork/all?marker=1",
     "goals": "/goals",
     "experiment": "/experiments/1",
@@ -585,7 +585,7 @@ def test_phone_tables_fit_and_the_header_keeps_log_out_away_from_settings(site):
     hid most of their columns, and Log out sat one icon from Settings."""
     context, page, problems, base = _signed_in(site, WIDTHS["phone"])
     try:
-        for path in ("/settings?tab=configuration", "/oura"):
+        for path in ("/settings?tab=configuration", "/wearables"):
             page.goto(base + path)
             page.wait_for_load_state("networkidle")
             sideways = page.evaluate(
@@ -630,6 +630,61 @@ def test_a_json_export_restores_through_the_check_page(site, tmp_path):
         page.get_by_role("button", name="Replace my data").click()
         page.wait_for_url("**/settings?tab=data*")
         assert "Data restored" in page.content()
+        assert problems == []
+    finally:
+        context.close()
+
+
+def _painted_share(page, canvas_id):
+    return page.evaluate(
+        """(id) => {
+            const canvas = document.getElementById(id);
+            const chart = Chart.getChart(canvas);
+            chart.stop();
+            chart.update('none');
+            const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+            let count = 0;
+            for (let i = 3; i < data.length; i += 4) if (data[i] > 40) count += 1;
+            return count / (canvas.width * canvas.height);
+        }""",
+        canvas_id,
+    )
+
+
+@pytest.mark.parametrize("width", WIDTHS.values(), ids=WIDTHS.keys())
+def test_the_wearables_page_filters_by_device_and_draws_garmin_body_battery(site, width):
+    """The seeded account wears both devices: each gets its own series, and Garmin's own chart draws."""
+    context, page, problems, base = _signed_in(site, width)
+    try:
+        page.goto(f"{base}/oura/hrv")
+        page.wait_for_load_state("networkidle")
+        assert page.url == f"{base}/wearables/hrv"
+        monthly = page.evaluate("() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.map(d => d.label)")
+        assert monthly == ["Oura - HRV", "Garmin - HRV"]
+        assert _painted_share(page, "bodyBatteryChart") > 0.005
+        for canvas in ("dailyTrendChart-oura", "dailyTrendChart-garmin", "bodyBatteryChart", "monthlyChart"):
+            assert page.locator(f"#{canvas}").bounding_box()["width"] > 200, f"{canvas} has no width at {width}px"
+
+        page.locator("nav.source-filter").get_by_role("link", name="Oura").click()
+        page.wait_for_load_state("networkidle")
+        assert page.url == f"{base}/wearables/hrv?source=oura"
+        assert page.locator("nav.source-filter a[aria-current]").inner_text() == "Oura"
+        assert page.locator("#bodyBatteryChart").count() == 0
+        monthly = page.evaluate("() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.length")
+        assert monthly == 1
+        assert problems == []
+    finally:
+        context.close()
+
+
+def test_g_then_w_opens_the_wearables_page(site):
+    context, page, problems, base = _signed_in(site, WIDTHS["desktop"])
+    try:
+        page.goto(f"{base}/daily")
+        page.wait_for_load_state("networkidle")
+        page.keyboard.press("g")
+        page.keyboard.press("w")
+        page.wait_for_url(f"{base}/wearables")
         assert problems == []
     finally:
         context.close()

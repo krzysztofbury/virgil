@@ -40,6 +40,74 @@ def d(offset: int) -> str:
 DEMO_LOADS_KG = {"Double KB Swing": 24.0, "Double KB Front Squat": 20.0, "KB Press": 16.0, "Gorilla Row": 24.0}
 
 
+async def _seed_garmin(db) -> None:
+    """A second device beside Oura: 30 days, six months, fitness readings and workouts from both."""
+    garmin = []
+    for i in range(30):
+        wave = math.sin(i / 4)
+        garmin.append(
+            (
+                d(29 - i),
+                round(74 + 9 * wave),
+                round(62 + 14 * math.sin(i / 5 + 2)),
+                round(9800 + 2500 * math.sin(i / 3)),
+                round(6.8 + 0.8 * wave, 2),
+                round(1.1 + 0.3 * wave, 2),
+                round(1.4 + 0.3 * math.sin(i / 4), 2),
+                round(52 - 3 * wave),
+                round(48 + 12 * wave),
+                "BALANCED" if wave > -0.5 else "UNBALANCED",
+                round(70 + 20 * wave),
+                round(88 + 10 * wave),
+                round(14 + 10 * math.sin(i / 3)),
+                round(31 + 8 * wave),
+            )
+        )
+    await db.executemany(
+        "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, steps, sleep_hours, "
+        "deep_sleep_hours, rem_sleep_hours, resting_hr, hrv_avg, hrv_status, body_battery_morning, "
+        "body_battery_high, body_battery_low, stress_avg) VALUES (?,'garmin',?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        garmin,
+    )
+    months = []
+    for i in range(6):
+        m = TODAY.month - i
+        y = TODAY.year + (m - 1) // 12
+        m = (m - 1) % 12 + 1
+        w = math.cos(i / 2)
+        months.append(
+            (f"{y:04d}-{m:02d}", round(75 + 6 * w), round(64 + 8 * w), round(10200 + 1800 * w), round(51 - 2 * w))
+        )
+    await db.executemany(
+        "INSERT INTO wearable_monthly (month, source, sleep_score, readiness_score, steps, resting_hr) "
+        "VALUES (?,'garmin',?,?,?,?)",
+        months,
+    )
+    await db.executemany(
+        "INSERT INTO wearable_fitness (date, source, metric, value, label) VALUES (?,'garmin',?,?,?)",
+        [
+            (d(40), "vo2max", 49.0, None),
+            (d(3), "vo2max", 50.0, None),
+            (d(3), "fitness_age", 34.0, None),
+            (d(1), "training_status", None, "Productive"),
+            (d(1), "acute_load", 412.0, None),
+            (d(1), "chronic_load", 380.0, None),
+            (d(1), "load_balance", None, "Optimal"),
+            (d(5), "endurance_score", 6120.0, None),
+            (d(5), "lactate_threshold_hr", 168.0, None),
+        ],
+    )
+    await db.executemany(
+        "INSERT INTO wearable_workouts (source, source_id, date, activity, start_datetime, duration_minutes, "
+        "distance_meters, calories, avg_hr, training_load) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        [
+            ("garmin", "demo-g-1", d(1), "running", f"{d(1)}T07:10:00", 46, 8400.0, 520.0, 151.0, 96.0),
+            ("garmin", "demo-g-2", d(4), "cycling", f"{d(4)}T17:30:00", 72, 31200.0, 690.0, 138.0, 121.0),
+            ("oura", "demo-o-1", d(2), "walking", f"{d(2)}T12:15:00", 35, 3100.0, 160.0, None, None),
+        ],
+    )
+
+
 async def _seed(db) -> None:
     await db.executemany(
         "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
@@ -109,6 +177,8 @@ async def _seed(db) -> None:
         "VALUES (?,'oura',?,?,?,?,?,?,?,?,?,?)",
         months,
     )
+
+    await _seed_garmin(db)
 
     # Why: daily logs use generic, non-personal A.N.D.Y. tasks.
     body = ["30-min kettlebell session", "Zone-2 walk outside", "Full-body strength", "Mobility + stretch"]

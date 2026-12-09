@@ -1,0 +1,255 @@
+"""The wearables page (#334): both devices charted apart, a device filter, Garmin's own readings, and /oura moved.
+
+An account here holds synthetic Oura and Garmin rows on the same dates with
+values far apart (Oura in the 70s and 80s, Garmin in the 10s and 20s), so a
+series or a card that mixed the two devices shows up as a value from the wrong
+range.
+"""
+
+import json
+import re
+import sqlite3
+from contextlib import closing
+from datetime import date, timedelta
+
+import pytest
+
+from tests.helpers import csrf_token, user_db_path
+
+TODAY = date.today()
+
+
+def _day(days_ago: int) -> str:
+    return (TODAY - timedelta(days=days_ago)).isoformat()
+
+
+def _month(months_ago: int) -> str:
+    first = TODAY.replace(day=1)
+    for _ in range(months_ago):
+        first = (first - timedelta(days=1)).replace(day=1)
+    return first.isoformat()[:7]
+
+
+def _text(html: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+
+
+def _execute(*statements: tuple[str, tuple | list]) -> None:
+    with closing(sqlite3.connect(user_db_path())) as conn:
+        for sql, args in statements:
+            if isinstance(args, list):
+                conn.executemany(sql, args)
+            else:
+                conn.execute(sql, args)
+        conn.commit()
+
+
+def _rows(sql: str, args: tuple = ()) -> list[dict]:
+    with closing(sqlite3.connect(user_db_path())) as conn:
+        conn.row_factory = sqlite3.Row
+        return [dict(row) for row in conn.execute(sql, args)]
+
+
+@pytest.fixture
+def two_devices(auth_client):
+    """Oura months 2 and 1 ago, Garmin months 1 and 0 ago; both devices on the last 8 days; Garmin-only readings."""
+    _execute(
+        (
+            "INSERT INTO wearable_monthly (month, source, sleep_score) VALUES (?, ?, ?)",
+            [(_month(2), "oura", 80.0), (_month(1), "oura", 82.0), (_month(1), "garmin", 21.0), (_month(0), "garmin", 23.0)],
+        ),
+        (
+            "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, hrv_avg, resting_hr, steps) "
+            "VALUES (?, 'oura', ?, ?, 50, 55, 8000)",
+            [(_day(i), 80 + i, 70 + i) for i in range(8)],
+        ),
+        (
+            "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, hrv_avg, resting_hr, steps, "
+            "body_battery_morning, body_battery_high, body_battery_low) VALUES (?, 'garmin', ?, ?, 9, 99, 14, ?, ?, ?)",
+            [(_day(i), 10 + i, 20 + i, 60 + i, 90 + i, 5 + i) for i in range(8)],
+        ),
+        (
+            "INSERT INTO wearable_fitness (date, source, metric, value, label) VALUES (?, 'garmin', ?, ?, ?)",
+            [
+                (_day(30), "vo2max", 47.0, None),
+                (_day(2), "vo2max", 51.5, None),
+                (_day(1), "training_status", None, "Productive"),
+            ],
+        ),
+        (
+            "INSERT INTO wearable_workouts (source, source_id, date, activity, duration_minutes, distance_meters) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [("garmin", "g-1", _day(1), "trail run", 61, 10500.0), ("oura", "o-1", _day(2), "yoga", 33, None)],
+        ),
+    )
+    return auth_client
+
+
+def _monthly_series(html: str) -> list[dict]:
+    return json.loads(re.search(r"var series = (\[.*?\]);", html).group(1))
+
+
+def test_oura_and_its_metric_pages_redirect_to_the_wearables_page(auth_client):
+    page = auth_client.get("/oura", follow_redirects=False)
+    metric = auth_client.get("/oura/readiness?weeks=4&source=garmin", follow_redirects=False)
+
+    assert (page.status_code, page.headers["location"]) == (301, "/wearables")
+    assert (metric.status_code, metric.headers["location"]) == (301, "/wearables/readiness?weeks=4&source=garmin")
+    assert auth_client.get("/oura").url.path == "/wearables"
+
+
+def test_each_device_gets_its_own_monthly_series_over_the_shared_months(two_devices):
+    series = _monthly_series(two_devices.get("/wearables").text)
+
+    assert series == [
+        {"label": "Oura", "color": "168, 85, 247", "values": [80.0, 82.0, None]},
+        {"label": "Garmin", "color": "14, 165, 233", "values": [None, 21.0, 23.0]},
+    ]
+
+
+def test_the_device_filter_charts_and_lists_only_that_device(two_devices):
+    html = two_devices.get("/wearables?source=garmin").text
+    page = _text(html)
+
+    assert _monthly_series(html) == [{"label": "Garmin", "color": "14, 165, 233", "values": [21.0, 23.0]}]
+    assert "dailyTrendChart-garmin" in html
+    assert "dailyTrendChart-oura" not in html
+    assert f"{_day(0)} 10 20 - 9 99" in page
+    assert f"{_day(0)} 80" not in page
+    assert "trail run" in page
+    assert "yoga" not in page
+
+
+def test_the_filter_links_keep_the_metric_and_window_and_mark_the_current_device(two_devices):
+    html = two_devices.get("/wearables/hrv?weeks=4&source=oura").text
+    nav = html[html.index('class="tabs source-filter"') :]
+    nav = nav[: nav.index("</nav>")]
+
+    links = re.findall(r'<a href="([^"]+)"( class="active" aria-current="true")?>([^<]+)</a>', nav)
+    assert [(href.replace("&amp;", "&"), bool(active), label) for href, active, label in links] == [
+        ("/wearables/hrv?weeks=4", False, "All devices"),
+        ("/wearables/hrv?weeks=4&source=oura", True, "Oura"),
+        ("/wearables/hrv?weeks=4&source=garmin", False, "Garmin"),
+    ]
+
+
+def test_an_account_with_one_device_gets_no_filter(auth_client):
+    _execute(("INSERT INTO wearable_daily (date, source, sleep_score) VALUES (?, 'oura', 80)", (_day(0),)))
+
+    html = auth_client.get("/wearables").text
+
+    assert "Today's Vitals Sleep 80 Score" in _text(html)
+    assert "source-filter" not in html
+
+
+def test_garmin_body_battery_and_latest_fitness_readings_show_beside_oura(two_devices):
+    html = two_devices.get("/wearables").text
+    page = _text(html)
+
+    assert 'id="bodyBatteryChart"' in html
+    battery = html[html.index("createLineChart('bodyBatteryChart'") :]
+    assert json.dumps([67, 66, 65, 64, 63, 62, 61, 60]) in battery
+    assert json.dumps([97, 96, 95, 94, 93, 92, 91, 90]) in battery
+    assert json.dumps([12, 11, 10, 9, 8, 7, 6, 5]) in battery
+    assert f"51.5 ml/kg/min VO2 max {_day(2)}" in page
+    assert "47 ml/kg/min" not in page
+    assert f"Productive Training status {_day(1)}" in page
+
+
+def test_the_oura_view_hides_the_garmin_readings(two_devices):
+    html = two_devices.get("/wearables?source=oura").text
+
+    assert "dailyTrendChart-oura" in html
+    assert "bodyBatteryChart" not in html
+    assert "VO2 max" not in html
+
+
+def test_todays_vitals_show_one_devices_whole_row_and_name_it(two_devices):
+    oura_first = _text(two_devices.get("/wearables").text)
+    _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()))
+    garmin_first = _text(two_devices.get("/wearables").text)
+
+    assert "Today's Vitals Oura Sleep 80 Score" in oura_first
+    assert "Recovery 70 Readiness 50 HRV (ms) 55 RHR (bpm)" in oura_first
+    assert "Today's Vitals Garmin Sleep 10 Score" in garmin_first
+    assert "Recovery 20 Readiness 9 HRV (ms) 99 RHR (bpm) 60 Body battery" in garmin_first
+
+
+def test_the_readiness_baseline_compares_only_with_the_same_devices_days(two_devices):
+    _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()))
+    page = _text(two_devices.get("/wearables").text)
+
+    assert "Readiness 20 Garmin 7-day baseline 24 -4 versus baseline &middot; below" in page
+
+
+def test_a_day_only_the_other_device_has_is_shown_and_named_as_a_fallback(two_devices):
+    _execute(
+        ("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'oura')", ()),
+        ("DELETE FROM wearable_daily WHERE source = 'oura' AND date = ?", (_day(0),)),
+    )
+    page = _text(two_devices.get("/wearables").text)
+
+    assert "Today's Vitals Garmin From Garmin: Oura has no data for this. Sleep 10 Score" in page
+
+
+def test_the_month_form_offers_the_devices_with_the_primary_one_chosen(two_devices):
+    _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()))
+    html = two_devices.get("/wearables").text
+    select = html[html.index('<select name="source">') :]
+    select = select[: select.index("</select>")]
+
+    assert re.findall(r'<option value="(\w+)" (selected)?', select) == [("garmin", "selected"), ("oura", "")]
+
+
+def _post(client, path: str, data: dict):
+    return client.post(
+        path, data={**data, "_csrf_token": csrf_token(client, "/wearables")}, follow_redirects=False
+    )
+
+
+def test_a_month_typed_in_goes_to_the_chosen_device_only(two_devices):
+    response = _post(two_devices, "/wearables/save", {"month": _month(1), "source": "garmin", "sleep_score": "33"})
+
+    assert response.status_code == 303
+    assert "Garmin month saved." in response.headers["location"].replace("+", " ")
+    assert _rows("SELECT source, sleep_score FROM wearable_monthly WHERE month = ? ORDER BY source", (_month(1),)) == [
+        {"source": "garmin", "sleep_score": 33.0},
+        {"source": "oura", "sleep_score": 82.0},
+    ]
+
+
+def test_a_month_without_a_device_goes_to_the_primary_one(two_devices):
+    _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()))
+    _post(two_devices, "/wearables/save", {"month": "2024-05", "sleep_score": "44"})
+
+    assert _rows("SELECT source FROM wearable_monthly WHERE month = '2024-05'") == [{"source": "garmin"}]
+
+
+@pytest.mark.parametrize("source", ["fitbit", "Garmin", " oura x"])
+def test_a_month_for_an_unknown_device_is_refused_and_nothing_is_written(two_devices, source):
+    response = _post(two_devices, "/wearables/save", {"month": "2024-06", "source": source, "sleep_score": "1"})
+
+    assert "err=" in response.headers["location"]
+    assert _rows("SELECT * FROM wearable_monthly WHERE month = '2024-06'") == []
+
+
+def test_deleting_a_month_removes_only_that_devices_row(two_devices):
+    response = _post(two_devices, "/wearables/delete", {"month": _month(1), "source": "garmin"})
+
+    assert "err=" not in response.headers["location"]
+    assert _rows("SELECT source FROM wearable_monthly WHERE month = ?", (_month(1),)) == [{"source": "oura"}]
+
+
+def test_the_workouts_history_lists_both_devices_by_name(two_devices):
+    html = two_devices.get("/wearables").text
+    workouts = _text(html[html.index('id="hist-workouts"') :])
+
+    assert f"{_day(1)} · Garmin trail run 61 min 10.5 km" in workouts.replace("&middot;", "·")
+    assert f"{_day(2)} · Oura yoga 33 min -" in workouts.replace("&middot;", "·")
+
+
+def test_the_navigation_names_the_wearables_page(auth_client):
+    html = auth_client.get("/").text
+
+    assert '<a href="/wearables" class="">Wearables</a>' in html
+    assert 'href="/oura"' not in html

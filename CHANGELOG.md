@@ -31,6 +31,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The Oura page is now the wearables page, `/wearables` (#334). It charts each
+  device as its own series, never one series mixing two devices, and an
+  account with data from two devices gets a device filter (All devices, Oura,
+  Garmin) that keeps the chosen metric and window. Garmin's own readings show
+  beside Oura's: a body battery chart, the latest fitness readings (VO2 max,
+  training status, loads and more) and Garmin workouts in the history, which
+  gains a Workouts view. Today's vitals and the readiness baseline show one
+  device's row, named when two devices hold data. A month typed in goes to
+  the device chosen in the form, the main device by default. `/oura` and
+  `/oura/<metric>` redirect to the new page; the navigation says Wearables
+  (Urządzenia in Polish), and the keyboard shortcut is now `g` `w`.
 - Migration 041 moves Oura data into source-neutral tables (#329):
   `wearable_daily`, `wearable_monthly` and `wearable_workouts` take every
   `oura_daily`, `oura_monthly` and `oura_workouts` row with `source = 'oura'`,

@@ -102,10 +102,10 @@ def test_manual_routes_only_enqueue_and_duplicate_submission_reuses_job(auth_cli
     backup_id = _redirect_job_id(backup)
     assert _redirect_job_id(backup_duplicate) == backup_id
 
-    oura_page = auth_client.get("/oura")
+    oura_page = auth_client.get("/wearables")
     oura = auth_client.post(
         "/oura/api-sync",
-        data={"_csrf_token": csrf_token(auth_client, "/oura"), "job_nonce": _job_nonce(oura_page.text)},
+        data={"_csrf_token": csrf_token(auth_client, "/wearables"), "job_nonce": _job_nonce(oura_page.text)},
         headers={"HX-Request": "true"},
         follow_redirects=False,
     )

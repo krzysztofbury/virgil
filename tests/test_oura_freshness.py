@@ -74,7 +74,7 @@ def oura_synced_two_days_ago():
         conn.close()
 
 
-@pytest.mark.parametrize("page", ["/", "/oura"])
+@pytest.mark.parametrize("page", ["/", "/wearables"])
 def test_the_dashboard_and_oura_page_show_a_stale_sync(auth_client, oura_synced_two_days_ago, page):
     oura_synced_two_days_ago("connected")
 
@@ -84,7 +84,7 @@ def test_the_dashboard_and_oura_page_show_a_stale_sync(auth_client, oura_synced_
     assert "Last synced 2 days ago</small>" in html
 
 
-@pytest.mark.parametrize("page", ["/", "/oura"])
+@pytest.mark.parametrize("page", ["/", "/wearables"])
 @pytest.mark.parametrize("status", ["configured", "error"])
 def test_pages_say_nothing_about_syncing_without_a_connected_oura(auth_client, oura_synced_two_days_ago, status, page):
     oura_synced_two_days_ago(status)

@@ -372,6 +372,7 @@ from app.routers import (  # noqa: E402
     life_scores,
     onboarding,
     oura,
+    wearables,
     oura_webhook,
     settings,
     training,
@@ -387,6 +388,7 @@ app.include_router(freedom.router)
 app.include_router(finance.router)
 app.include_router(oura.router)
 app.include_router(oura_webhook.router)
+app.include_router(wearables.router)
 app.include_router(bloodwork.router)
 app.include_router(life_scores.router)
 app.include_router(goals.router)

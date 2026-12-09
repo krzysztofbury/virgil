@@ -1,27 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Virgil - Oura{% endblock %}
+{% block title %}Virgil - {{ _("Wearables") }}{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div class="flex-between">
         <div>
-            <h1>{{ _("Oura Ring Data") }}</h1>
+            <h1>{{ _("Wearables") }}</h1>
             {% include "partials/oura_freshness.html" %}
         </div>
         {% if oura_connected %}
         <form method="POST" action="/oura/api-sync" hx-post="/oura/api-sync" hx-swap="none" style="margin:0;">
             <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
-            <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ _("Syncing...") }}">{{ _("Sync from API") }}</button>
+            <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ _("Syncing...") }}">{{ _("Sync Oura") }}</button>
         </form>
         {% endif %}
     </div>
+    {# Why: links, not a form, so each device's view is a bookmarkable URL and switching needs no script. #}
+    {% if source_links %}
+    <nav class="tabs source-filter" aria-label="{{ _("Device") }}">
+        {% for link in source_links %}
+        <a href="{{ link.href }}"{% if link.active %} class="active" aria-current="true"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
 </div>
 
 {# Why: readiness against its own recent baseline says whether today is different; numbers and one rule-derived word, no generated advice or LLM, by decision. #}
 {% if baseline.today is not none %}
 <div class="card" id="readiness-baseline" style="margin-bottom: 1rem;">
     <div class="card-header">
-        <h3>{% trans value=baseline.today %}Readiness {{ value }}{% endtrans %}</h3>
+        <h3>{% trans value=baseline.today %}Readiness {{ value }}{% endtrans %}{% if name_devices %} <small class="text-muted">{{ source_names[today_row.source] }}</small>{% endif %}</h3>
         {% if baseline.baseline is not none %}
         <small class="text-muted">{% trans days=baseline.days, value=baseline.baseline %}{{ days }}-day baseline {{ value }}{% endtrans %}</small>
         {% endif %}
@@ -37,32 +45,38 @@
 {% endif %}
 
 {# Why: grouped, because six equal cards said nothing about which number belongs to which system. #}
-{% if oura_today %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="card-header"><h3>{{ _("Today's Vitals") }}</h3></div>
+{% if today_row %}
+<div class="card" id="todays-vitals" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <h3>{{ _("Today's Vitals") }}</h3>
+        {% if name_devices %}<small class="text-muted">{{ source_names[today_row.source] }}</small>{% endif %}
+    </div>
+    {% if today_fallback %}
+    <p class="wearable-fallback">{% trans source=today_fallback.source, primary=today_fallback.primary %}From {{ source }}: {{ primary }} has no data for this.{% endtrans %}</p>
+    {% endif %}
 
     {# Why: each group names itself once, so the tiles under it only say which number is which. #}
     <h4 class="vitals-group">{{ _("Sleep") }}</h4>
     <div class="stat-grid">
         <div class="stat-card">
-            <div class="stat-value">{{ oura_today.sleep_score or '-' }}</div>
+            <div class="stat-value">{{ today_row.sleep_score or '-' }}</div>
             <div class="stat-label">{{ _("Score") }}</div>
         </div>
-        {% if oura_today.sleep_hours %}
+        {% if today_row.sleep_hours %}
         <div class="stat-card">
-            <div class="stat-value">{{ '%.1f'|format(oura_today.sleep_hours) }}<small>h</small></div>
+            <div class="stat-value">{{ '%.1f'|format(today_row.sleep_hours) }}<small>h</small></div>
             <div class="stat-label">{{ _("Total") }}</div>
         </div>
         {% endif %}
-        {% if oura_today.deep_sleep_hours %}
+        {% if today_row.deep_sleep_hours %}
         <div class="stat-card">
-            <div class="stat-value">{{ '%.1f'|format(oura_today.deep_sleep_hours) }}<small>h</small></div>
+            <div class="stat-value">{{ '%.1f'|format(today_row.deep_sleep_hours) }}<small>h</small></div>
             <div class="stat-label">{{ _("Deep") }}</div>
         </div>
         {% endif %}
-        {% if oura_today.rem_sleep_hours %}
+        {% if today_row.rem_sleep_hours %}
         <div class="stat-card">
-            <div class="stat-value">{{ '%.1f'|format(oura_today.rem_sleep_hours) }}<small>h</small></div>
+            <div class="stat-value">{{ '%.1f'|format(today_row.rem_sleep_hours) }}<small>h</small></div>
             <div class="stat-label">{{ _("REM") }}</div>
         </div>
         {% endif %}
@@ -70,9 +84,11 @@
 
     <h4 class="vitals-group">{{ _("Activity") }}</h4>
     <div class="stat-grid">
+        {# Why: only Oura scores activity; a Garmin day would show a dash that never fills. #}
+        {% if today_row.source == 'oura' %}
         <div class="stat-card">
-            {% if oura_today.activity_score %}
-            <div class="stat-value">{{ oura_today.activity_score }}</div>
+            {% if today_row.activity_score %}
+            <div class="stat-value">{{ today_row.activity_score }}</div>
             <div class="stat-label">{{ _("Score") }}</div>
             {% elif yesterday_fallback.activity_score %}
             <div class="stat-value">{{ yesterday_fallback.activity_score }}</div>
@@ -82,9 +98,10 @@
             <div class="stat-label">{{ _("Score") }}</div>
             {% endif %}
         </div>
+        {% endif %}
         <div class="stat-card">
-            {% if oura_today.steps %}
-            <div class="stat-value">{{ oura_today.steps|thousands }}</div>
+            {% if today_row.steps %}
+            <div class="stat-value">{{ today_row.steps|thousands }}</div>
             <div class="stat-label">{{ _("Steps") }}</div>
             {% elif yesterday_fallback.steps %}
             <div class="stat-value">{{ yesterday_fallback.steps|thousands }}</div>
@@ -99,95 +116,146 @@
     <h4 class="vitals-group">{{ _("Recovery") }}</h4>
     <div class="stat-grid">
         <div class="stat-card">
-            <div class="stat-value">{{ oura_today.readiness_score or '-' }}</div>
+            <div class="stat-value">{{ today_row.readiness_score or '-' }}</div>
             <div class="stat-label">{{ _("Readiness") }}</div>
         </div>
         <div class="stat-card">
-            <div class="stat-value">{{ oura_today.hrv_avg|round|int if oura_today.hrv_avg else '-' }}</div>
+            <div class="stat-value">{{ today_row.hrv_avg|round|int if today_row.hrv_avg else '-' }}</div>
             <div class="stat-label">{{ _("HRV (ms)") }}</div>
         </div>
         <div class="stat-card">
-            <div class="stat-value">{{ oura_today.resting_hr|round|int if oura_today.resting_hr else '-' }}</div>
+            <div class="stat-value">{{ today_row.resting_hr|round|int if today_row.resting_hr else '-' }}</div>
             <div class="stat-label">{{ _("RHR (bpm)") }}</div>
         </div>
+        {% if today_row.body_battery_morning is not none %}
+        <div class="stat-card">
+            <div class="stat-value">{{ today_row.body_battery_morning }}</div>
+            <div class="stat-label">{{ _("Body battery") }}</div>
+        </div>
+        {% endif %}
     </div>
-    {% if oura_today.stress_high_min is not none or oura_today.stress_rest_min is not none %}
+    {% if today_row.stress_high_min is not none or today_row.stress_rest_min is not none %}
     <div style="margin-top:0.5rem;display:flex;gap:1.5rem;flex-wrap:wrap;">
-        {% if oura_today.stress_high_min %}<small>{{ _("Stress:") }} <strong>{{ oura_today.stress_high_min|round|int }}min</strong></small>{% endif %}
-        {% if oura_today.stress_rest_min %}<small>{{ _("Recovery:") }} <strong>{{ oura_today.stress_rest_min|round|int }}min</strong></small>{% endif %}
+        {% if today_row.stress_high_min %}<small>{{ _("Stress:") }} <strong>{{ today_row.stress_high_min|round|int }}min</strong></small>{% endif %}
+        {% if today_row.stress_rest_min %}<small>{{ _("Recovery:") }} <strong>{{ today_row.stress_rest_min|round|int }}min</strong></small>{% endif %}
     </div>
     {% endif %}
 </div>
 {% endif %}
 
+<div class="section-title">{{ _("Your trends") }}</div>
 <div id="metric-content">
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header">
         <h3>{{ _("Monthly Trends") }}</h3>
-        <select aria-label="{{ _("Metric") }}" data-navigate="/oura/{value}#metric-content" class="metric-select">
+        <select aria-label="{{ _("Metric") }}" data-navigate="{{ metric_href }}" class="metric-select">
             {% for key, name, unit in metrics %}
             <option value="{{ key }}" {{ 'selected' if current_metric == key else '' }}>{{ _(name) }}{% if unit %} ({{ unit }}){% endif %}</option>
             {% endfor %}
         </select>
     </div>
+    {% if monthly_series %}
     <div class="chart-container">
-        <canvas id="ouraChart" height="200" role="img"
+        <canvas id="monthlyChart" height="200" role="img"
                 aria-label="{% trans name=metric_name %}Monthly {{ name }}; History below, set to Monthly, lists the values by month{% endtrans %}"></canvas>
     </div>
+    {% else %}
+    <p class="text-muted">{{ _("No monthly data yet.") }}</p>
+    {% endif %}
 </div>
+{% if monthly_series %}
 <script nonce="{{ request.state.csp_nonce }}">
     (function() {
-        var ctx = document.getElementById('ouraChart');
+        var ctx = document.getElementById('monthlyChart');
         if (!ctx) return;
         var colors = getChartColors();
-        var known = {{ values | tojson }}.filter(function(v) { return v !== null; });
+        var series = {{ monthly_series | tojson }};
+        var known = [].concat.apply([], series.map(function(s) { return s.values; })).filter(function(v) { return v !== null; });
         var lo = Math.min.apply(null, known), hi = Math.max.apply(null, known);
         var pad = Math.max((hi - lo) * 0.4, Math.abs(hi) * 0.05, 1);
         var padded = known.length ? { min: Math.max(0, lo - pad), max: hi + pad } : {};
         var chart = new Chart(ctx, {
             type: 'line',
-            data: { labels: {{ labels | tojson }}, datasets: [{
-                label: {{ metric_name|tojson }},
-                data: {{ values | tojson }},
-                borderColor: 'rgb(168, 85, 247)',
-                backgroundColor: 'rgba(168, 85, 247, 0.1)',
-                fill: true,
-                tension: 0.3,
-                pointRadius: 2,
-            }]},
+            data: { labels: {{ labels | tojson }}, datasets: series.map(function(s) {
+                return {
+                    label: s.label + ' - ' + {{ metric_name|tojson }},
+                    data: s.values,
+                    borderColor: 'rgb(' + s.color + ')',
+                    backgroundColor: 'rgba(' + s.color + ', 0.1)',
+                    fill: series.length === 1,
+                    spanGaps: true,
+                    tension: 0.3,
+                    pointRadius: 2,
+                };
+            })},
             options: {
                 animation: false,
                 responsive: true,
                 interaction: { intersect: false, mode: 'index' },
                 scales: {
                     x: { grid: { color: colors.grid }, ticks: { color: colors.text } },
-                    {# Why: Oura's 0-100 scores get a 50-100 axis (fitted, 80-85 made a five-point drift a cliff); others get 40% headroom, never below zero (10% let HRV fill the chart, #163). #}
+                    {# Why: 0-100 scores get a 50-100 axis (fitted, 80-85 made a five-point drift a cliff); others get 40% headroom, never below zero (10% let HRV fill the chart, #163). #}
                     y: {% if current_metric in ('sleep_score', 'readiness', 'activity') %}{ suggestedMin: 50, suggestedMax: 100,{% else %}{ suggestedMin: padded.min, suggestedMax: padded.max,{% endif %} grid: { color: colors.grid }, ticks: { color: colors.text } }
                 },
-                plugins: { legend: { display: false } }
+                plugins: { legend: { display: series.length > 1, labels: { color: colors.text } } }
             }
         });
         registerChart(chart);
     })();
 </script>
+{% endif %}
 </div>
+
+{% if garmin %}
+<div class="card" id="garmin-readings" style="margin-bottom: 1.5rem;">
+    <div class="card-header flex-between">
+        <h3>{{ _("Garmin body battery") }}</h3>
+        <small class="text-muted">{% trans count=range_weeks %}Last {{ count }} week{% pluralize %}Last {{ count }} weeks{% endtrans %}</small>
+    </div>
+    {% if garmin.has_battery %}
+    <div class="chart-container">
+        <canvas id="bodyBatteryChart" height="200" role="img"
+                aria-label="{% trans %}Garmin body battery on waking, at its highest and at its lowest each day over the last {{ range_weeks }} weeks{% endtrans %}"></canvas>
+    </div>
+    {% else %}
+    <p class="text-muted">{% trans count=range_weeks %}No body battery readings in the last {{ count }} week.{% pluralize %}No body battery readings in the last {{ count }} weeks.{% endtrans %}</p>
+    {% endif %}
+
+    <h4 class="vitals-group">{{ _("Fitness readings") }}</h4>
+    {% if garmin.fitness %}
+    <div class="stat-grid">
+        {% for reading in garmin.fitness %}
+        <div class="stat-card" title="{{ reading.date }}">
+            <div class="stat-value">{{ reading.display }}{% if reading.unit and not reading.label %}<small> {{ reading.unit }}</small>{% endif %}</div>
+            <div class="stat-label">{{ _(reading.name) }} <small class="text-muted">{{ reading.date }}</small></div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted">{{ _("No fitness readings yet.") }}</p>
+    {% endif %}
+</div>
+{% endif %}
 
 {# Why: it answers another question than the trend above, so it goes last; not collapsed, as a Chart.js canvas inside a closed details renders at zero size. #}
 <div class="section-title">{{ _("Compare metrics") }}</div>
-{% if has_daily %}
+{% if daily_trends %}
 <div class="card" id="compare-metrics" style="margin-bottom: 1.5rem;">
     <div class="card-header flex-between">
         <h3>{{ _("Daily Trends") }}</h3>
         {% with range_label = _("Daily trends and history window") %}{% include "partials/range_picker.html" %}{% endwith %}
     </div>
-    {% if trend_labels %}
+    {% for trend in daily_trends %}
+    {% if name_devices %}<h4 class="vitals-group">{{ trend.name }}</h4>{% endif %}
+    {% if trend.labels %}
     <div class="chart-container">
-        <canvas id="dailyTrendChart" height="200" role="img"
-                aria-label="{% trans %}HRV, resting heart rate, sleep and readiness over the last {{ range_weeks }} weeks; the History section lists each day{% endtrans %}"></canvas>
+        <canvas id="dailyTrendChart-{{ trend.source }}" height="200" role="img"
+                aria-label="{% trans name=trend.name %}{{ name }}: HRV, resting heart rate, sleep and readiness over the last {{ range_weeks }} weeks; the History section lists each day{% endtrans %}"></canvas>
     </div>
     {% else %}
-    <p class="text-muted">{% trans count=range_weeks %}No Oura days in the last {{ count }} week.{% pluralize %}No Oura days in the last {{ count }} weeks.{% endtrans %}</p>
+    <p class="text-muted">{% trans count=range_weeks, name=trend.name %}No {{ name }} days in the last {{ count }} week.{% pluralize %}No {{ name }} days in the last {{ count }} weeks.{% endtrans %}</p>
     {% endif %}
+    {% endfor %}
 </div>
 {% endif %}
 
@@ -199,10 +267,11 @@
             <select class="metric-select" id="history-view" aria-label="{{ _("History view") }}" data-view-switch>
                 <option value="daily">{{ _("Daily") }}</option>
                 <option value="monthly">{{ _("Monthly") }}</option>
+                <option value="workouts">{{ _("Workouts") }}</option>
             </select>
         </div>
 
-        {% if daily_data %}
+        {% if daily_rows %}
         <div id="hist-daily" class="overflow-x" data-view-for="history-view" data-view="daily">
             <table class="history-table">
                 <thead>
@@ -218,9 +287,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for d in daily_data %}
+                    {% for d in daily_rows %}
                     <tr>
-                        <td class="history-when"><small>{{ d.date }}</small></td>
+                        <td class="history-when"><small>{{ d.date }}{% if name_devices %} &middot; {{ source_names[d.source] }}{% endif %}</small></td>
                         <td data-label="{{ _("Sleep") }}">{{ d.sleep_score or '-' }}</td>
                         <td data-label="{{ _("Ready") }}">{{ d.readiness_score or '-' }}</td>
                         <td data-label="{{ _("Activity") }}">{{ d.activity_score or '-' }}</td>
@@ -250,9 +319,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for d in data|reverse %}
+                    {% for d in monthly_rows %}
                     <tr>
-                        <td class="history-when">{{ d.month }}</td>
+                        <td class="history-when">{{ d.month }}{% if name_devices %} &middot; {{ source_names[d.source] }}{% endif %}</td>
                         <td data-label="{{ _("Sleep") }}">{{ d.sleep_score|int if d.sleep_score else '-' }}</td>
                         <td data-label="{{ _("Ready") }}">{{ d.readiness_score|int if d.readiness_score else '-' }}</td>
                         <td data-label="{{ _("Activity") }}">{{ d.activity_score|int if d.activity_score else '-' }}</td>
@@ -266,13 +335,53 @@
             </table>
         </div>
 
+        <div id="hist-workouts" class="overflow-x" data-view-for="history-view" data-view="workouts" hidden>
+            {% if workouts %}
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>{{ _("Date") }}</th>
+                        <th>{{ _("Activity") }}</th>
+                        <th>{{ _("Duration") }}</th>
+                        <th>{{ _("Distance") }}</th>
+                        <th>{{ _("Avg HR") }}</th>
+                        <th>{{ _("Load") }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for w in workouts %}
+                    <tr>
+                        <td class="history-when"><small>{{ w.date }}{% if name_devices %} &middot; {{ source_names[w.source] }}{% endif %}</small></td>
+                        <td data-label="{{ _("Activity") }}">{{ w.activity }}</td>
+                        <td data-label="{{ _("Duration") }}">{{ w.duration_minutes }} min</td>
+                        <td data-label="{{ _("Distance") }}">{{ '%.1f km'|format(w.distance_meters / 1000) if w.distance_meters else '-' }}</td>
+                        <td data-label="{{ _("Avg HR") }}">{{ w.avg_hr|round|int if w.avg_hr else '-' }}</td>
+                        <td data-label="{{ _("Load") }}">{{ w.training_load|round|int if w.training_load else '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted">{% trans count=range_weeks %}No workouts in the last {{ count }} week.{% pluralize %}No workouts in the last {{ count }} weeks.{% endtrans %}</p>
+            {% endif %}
+        </div>
+
         <details style="margin-top: 0.75rem;">
             <summary style="font-size: 0.85rem;">{{ _("Add month") }}</summary>
-        <form method="POST" action="/oura/save" style="margin-top: 0.5rem;">
+        <form method="POST" action="/wearables/save" style="margin-top: 0.5rem;">
             <div class="grid">
                 <div>
                     <label>{{ _("Month (YYYY-MM)") }}
                         <input type="text" name="month" placeholder="2026-02" required pattern="\d{4}-\d{2}">
+                    </label>
+                </div>
+                <div>
+                    <label>{{ _("Device") }}
+                        <select name="source">
+                            {% for value, name in form_sources %}
+                            <option value="{{ value }}" {{ 'selected' if value == form_source else '' }}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
                     </label>
                 </div>
             </div>
@@ -316,11 +425,11 @@
 
 {% block scripts %}
 <script nonce="{{ request.state.csp_nonce }}">
-    {% if trend_labels %}
-    createLineChart('dailyTrendChart', {{ trend_labels | tojson }}, [
+    {% for trend in daily_trends if trend.labels %}
+    createLineChart('dailyTrendChart-{{ trend.source }}', {{ trend.labels | tojson }}, [
         {
             label: 'HRV',
-            data: {{ trend_hrv | tojson }},
+            data: {{ trend.hrv | tojson }},
             borderColor: 'rgb(168, 85, 247)',
             backgroundColor: 'rgba(168, 85, 247, 0.1)',
             tension: 0.3,
@@ -329,7 +438,7 @@
         },
         {
             label: {{ _("Sleep")|tojson }},
-            data: {{ trend_sleep | tojson }},
+            data: {{ trend.sleep | tojson }},
             borderColor: 'rgb(59, 130, 246)',
             tension: 0.3,
             pointRadius: 1,
@@ -337,7 +446,7 @@
         },
         {
             label: {{ _("Readiness")|tojson }},
-            data: {{ trend_readiness | tojson }},
+            data: {{ trend.readiness | tojson }},
             borderColor: 'rgb(34, 197, 94)',
             tension: 0.3,
             pointRadius: 1,
@@ -345,7 +454,7 @@
         },
         {
             label: {{ _("RHR")|tojson }},
-            data: {{ trend_rhr | tojson }},
+            data: {{ trend.rhr | tojson }},
             borderColor: 'rgb(239, 68, 68)',
             tension: 0.3,
             pointRadius: 1,
@@ -361,6 +470,32 @@
             }
         }
     });
+    {% endfor %}
+    {% if garmin and garmin.has_battery %}
+    createLineChart('bodyBatteryChart', {{ garmin.labels | tojson }}, [
+        {
+            label: {{ _("On waking")|tojson }},
+            data: {{ garmin.battery.morning | tojson }},
+            borderColor: 'rgb(14, 165, 233)',
+            backgroundColor: 'rgba(14, 165, 233, 0.1)',
+            tension: 0.3,
+            pointRadius: 1,
+        },
+        {
+            label: {{ _("Highest")|tojson }},
+            data: {{ garmin.battery.high | tojson }},
+            borderColor: 'rgb(34, 197, 94)',
+            tension: 0.3,
+            pointRadius: 1,
+        },
+        {
+            label: {{ _("Lowest")|tojson }},
+            data: {{ garmin.battery.low | tojson }},
+            borderColor: 'rgb(239, 68, 68)',
+            tension: 0.3,
+            pointRadius: 1,
+        }
+    ], { yScale: { suggestedMin: 0, suggestedMax: 100 } });
     {% endif %}
 </script>
 {% endblock %}

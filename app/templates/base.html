@@ -38,7 +38,7 @@
             <a href="/daily" class="{{ 'active' if '/daily' in request.url.path else '' }}">{{ _("Daily") }}</a>
             <a href="/training" class="{{ 'active' if '/training' in request.url.path else '' }}">{{ _("Training") }}</a>
             {% if request.state.features.freedom %}<a href="/freedom" class="{{ 'active' if '/freedom' in request.url.path else '' }}">{{ _("Freedom") }}</a>{% endif %}
-            <a href="/oura" class="{{ 'active' if '/oura' in request.url.path else '' }}">Oura</a>
+            <a href="/wearables" class="{{ 'active' if '/wearables' in request.url.path else '' }}">{{ _("Wearables") }}</a>
             <a href="/bloodwork" class="{{ 'active' if '/bloodwork' in request.url.path else '' }}">{{ _("Blood") }}</a>
             <a href="/goals" class="{{ 'active' if '/goals' in request.url.path else '' }}">{{ _("Goals") }}</a>
             <a href="/experiments" class="{{ 'active' if '/experiments' in request.url.path else '' }}">{{ _("Experiments") }}</a>
@@ -83,7 +83,7 @@
             <i data-lucide="calendar-check"></i>
             <span>{{ _("Daily") }}</span>
         </a>
-        {# Why: the bar holds what you act on daily; read-mostly pages (Oura, Blood) live under More, and Training is a daily action. #}
+        {# Why: the bar holds what you act on daily; read-mostly pages (Wearables, Blood) live under More, and Training is a daily action. #}
         <a href="/training" class="tab-item {{ 'active' if '/training' in request.url.path else '' }}">
             <i data-lucide="dumbbell"></i>
             <span>{{ _("Training") }}</span>
@@ -99,7 +99,7 @@
             <span>{{ _("Goals") }}</span>
         </a>
         {% endif %}
-        {% set more_paths = ['/oura', '/bloodwork', '/experiments', '/settings'] + (['/goals'] if request.state.features.freedom else []) + (['/finance'] if request.state.features.finance else []) %}
+        {% set more_paths = ['/wearables', '/bloodwork', '/experiments', '/settings'] + (['/goals'] if request.state.features.freedom else []) + (['/finance'] if request.state.features.finance else []) %}
         <div class="tab-item-wrap" @keydown.escape="closeMenu" @focusout="leaveMenu">
             <button type="button" class="tab-item {{ 'active' if more_paths | select('in', request.url.path) | list else '' }}"
                     x-ref="moreButton"
@@ -111,7 +111,7 @@
             <div class="tab-dropdown" id="tab-more-menu" :class="{ 'show': openMenu === 'more' }" @click.stop>
                 {% if request.state.features.freedom %}<a href="/goals"><i data-lucide="crosshair"></i> {{ _("Goals") }}</a>{% endif %}
                 <a href="/experiments"><i data-lucide="flask-conical"></i> {{ _("Experiments") }}</a>
-                <a href="/oura"><i data-lucide="moon"></i> Oura</a>
+                <a href="/wearables"><i data-lucide="watch"></i> {{ _("Wearables") }}</a>
                 <a href="/bloodwork"><i data-lucide="droplets"></i> {{ _("Blood") }}</a>
                 {% if request.state.features.finance %}<a href="/finance"><i data-lucide="landmark"></i> {{ _("Finance") }}</a>{% endif %}
                 <a href="/settings"><i data-lucide="settings"></i> {{ _("Settings") }}</a>
