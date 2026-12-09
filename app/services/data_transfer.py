@@ -51,9 +51,10 @@ DATA_TABLES = (
     "feniks_daily",
     "feniks_bricks",
     "pmo_events",
-    "oura_daily",
-    "oura_monthly",
-    "oura_workouts",
+    "wearable_daily",
+    "wearable_fitness",
+    "wearable_workouts",
+    "wearable_monthly",
     "blood_markers",
     "blood_results",
     "life_scores",
@@ -90,6 +91,9 @@ EXCLUDED_TABLES = frozenset(
     }
 )
 
+# Why: exports made before migration 041 carry these; it moves their rows into the wearable tables.
+RETIRED_TABLES = ("oura_daily", "oura_monthly", "oura_workouts")
+
 # Why: other settings are server state: a foreign Oura webhook id misroutes, copied run times skip a due backup.
 PORTABLE_SETTINGS = frozenset(
     {
@@ -120,9 +124,10 @@ _LABELS = {
     "feniks_daily": N_("Freedom days"),
     "feniks_bricks": N_("Freedom bricks"),
     "pmo_events": N_("Freedom events"),
-    "oura_daily": N_("Oura days"),
-    "oura_monthly": N_("Oura months"),
-    "oura_workouts": N_("Oura workouts"),
+    "wearable_daily": N_("Wearable days"),
+    "wearable_fitness": N_("Wearable fitness readings"),
+    "wearable_workouts": N_("Wearable workouts"),
+    "wearable_monthly": N_("Wearable months"),
     "experiment_activity_types": N_("Experiment metrics"),
     "sync_log": N_("Sync log"),
     "finance_score_rules": N_("Finance score rules"),
@@ -229,7 +234,7 @@ async def export_document(db: aiosqlite.Connection) -> dict:
     """The account's data as a JSON-ready dict."""
     present = await _tables(db)
     tables = {}
-    for table in DATA_TABLES:
+    for table in (*DATA_TABLES, *RETIRED_TABLES):
         if table not in present:
             continue
         rows = await db.execute_fetchall(f'SELECT * FROM "{table}" ORDER BY rowid')  # noqa: S608 - fixed table list
@@ -270,7 +275,7 @@ def _envelope(document: object) -> tuple[int, dict, dict, str]:
     tables, settings = document.get("tables"), document.get("settings", {})
     if not isinstance(tables, dict) or not isinstance(settings, dict):
         raise ImportRefused(N_("The export's tables or settings are not objects."))
-    unknown = sorted(set(tables) - set(DATA_TABLES))
+    unknown = sorted(set(tables) - set(DATA_TABLES) - set(RETIRED_TABLES))
     if unknown:
         raise ImportRefused(
             N_("The export contains tables an import does not restore: {choices}."), choices=", ".join(unknown)
@@ -305,7 +310,7 @@ async def _stage(source: Path, staged: Path) -> dict:
         await db.execute("PRAGMA foreign_keys=ON")
         await run_migrations(db, up_to=schema_version)
         present = await _tables(db)
-        expected = {table for table in DATA_TABLES if table in present}
+        expected = {table for table in (*DATA_TABLES, *RETIRED_TABLES) if table in present}
         missing = sorted(expected - set(tables))
         if missing:
             raise ImportRefused(N_("The export is incomplete; it has no {choices}."), choices=", ".join(missing))

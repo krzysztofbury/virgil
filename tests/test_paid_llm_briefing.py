@@ -292,7 +292,9 @@ def test_a_briefing_run_after_its_day_describes_that_day(monkeypatch):
             "VALUES ('ZZ briefing experiment', '2026-02-02', 8, 'active')"
         )
         db.execute("INSERT INTO daily_logs (date, energy, notes) VALUES ('2026-02-19', 7, 'ZZ day before')")
-        db.execute("INSERT INTO oura_daily (date, sleep_score, readiness_score) VALUES (?, 81, 77)", (day,))
+        db.execute(
+            "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score) VALUES (?, 'oura', 81, 77)", (day,)
+        )
         # Why: one relapse five days before the day and one after, so as of the day the streak is 5.
         db.executemany(
             "INSERT INTO pmo_events (habit_id, date, event_type, notes) VALUES (?, ?, 'relapse', 'ZZ briefing')",
@@ -335,7 +337,7 @@ def test_a_briefing_run_after_its_day_describes_that_day(monkeypatch):
         try:
             db.execute("DELETE FROM pmo_events WHERE notes = 'ZZ briefing'")
             db.execute("DELETE FROM daily_logs WHERE date = '2026-02-19'")
-            db.execute("DELETE FROM oura_daily WHERE date = ?", (day,))
+            db.execute("DELETE FROM wearable_daily WHERE date = ?", (day,))
             db.execute("DELETE FROM experiments WHERE title = 'ZZ briefing experiment'")
             if flag:
                 db.execute("UPDATE app_settings SET value = ? WHERE key = 'feature_freedom'", (flag[0][0],))

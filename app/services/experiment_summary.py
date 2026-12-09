@@ -66,7 +66,7 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
     week_cfg = dict(week_cfg[0]) if week_cfg else {"target_min": 0, "target_max": 0, "label": ""}
 
     oura = await db.execute_fetchall(
-        "SELECT * FROM oura_daily WHERE date >= ? AND date <= ? ORDER BY date",
+        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date >= ? AND date <= ? ORDER BY date",
         (week_start.isoformat(), week_end.isoformat()),
     )
     oura = [dict(r) for r in oura]
@@ -112,7 +112,7 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
     oura_text = (
         "\n".join(
             f"  {o['date']} | Sleep:{o.get('sleep_score', '?')} Readiness:{o.get('readiness_score', '?')} "
-            f"HRV:{o.get('avg_hrv', '?')} RHR:{o.get('resting_hr', '?')} Steps:{o.get('steps', '?')} "
+            f"HRV:{o.get('hrv_avg', '?')} RHR:{o.get('resting_hr', '?')} Steps:{o.get('steps', '?')} "
             f"Deep:{o.get('deep_sleep_hours', '?')}h"
             for o in oura
         )

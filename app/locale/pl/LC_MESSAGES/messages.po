@@ -2168,16 +2168,20 @@ msgid "Freedom events"
 msgstr "Zdarzenia Freedom"
 
 #: app/services/data_transfer.py
-msgid "Oura days"
-msgstr "Dni Oura"
+msgid "Wearable days"
+msgstr "Dni z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
-msgid "Oura months"
-msgstr "Miesiące Oura"
+msgid "Wearable fitness readings"
+msgstr "Odczyty kondycji z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
-msgid "Oura workouts"
-msgstr "Treningi Oura"
+msgid "Wearable workouts"
+msgstr "Treningi z urządzeń do noszenia"
+
+#: app/services/data_transfer.py
+msgid "Wearable months"
+msgstr "Miesiące z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
 msgid "Experiment metrics"
@@ -6042,16 +6046,16 @@ msgid "Lowest HR (bpm)"
 msgstr "Najniższe tętno (bpm)"
 
 #: app/templates/oura.html
-msgid "Stress Normal"
-msgstr "Stres: normalny"
+msgid "Stress Normal (min)"
+msgstr "Stres: normalny (min)"
 
 #: app/templates/oura.html
-msgid "Stress Stressful"
-msgstr "Stres: wysoki"
+msgid "Stress Stressful (min)"
+msgstr "Stres: wysoki (min)"
 
 #: app/templates/oura.html
-msgid "Stress Restored"
-msgstr "Stres: regeneracja"
+msgid "Stress Restored (min)"
+msgstr "Stres: regeneracja (min)"
 
 #: app/templates/partials/experiment_card.html
 #, python-format

@@ -32,17 +32,28 @@ METRICS = [
     ("hrv", "HRV", "ms"),
     ("cardiovascular_age", N_("Cardio Age"), ""),
 ]
+# Why: the metric names stay the page's URLs (/oura/readiness) while the columns took the wearable names.
+METRIC_COLUMNS = {
+    "readiness": "readiness_score",
+    "activity": "activity_score",
+    "sleep_duration": "sleep_hours",
+    "deep_sleep": "deep_sleep_hours",
+    "rem_sleep": "rem_sleep_hours",
+    "rhr": "resting_hr",
+    "hrv": "hrv_avg",
+}
 
 
 @router.get("/oura", response_class=HTMLResponse)
 @router.get("/oura/{metric}", response_class=HTMLResponse)
 async def oura_page(request: Request, metric: str = "sleep_score", job_id: int | None = Query(None, ge=1)):
     db = get_user_db_from_request(request)
-    rows = await db.execute_fetchall("SELECT * FROM oura_monthly ORDER BY month")
+    rows = await db.execute_fetchall("SELECT * FROM wearable_monthly WHERE source = 'oura' ORDER BY month")
     data = [dict(r) for r in rows]
 
     labels = [d["month"] for d in data]
-    values = [d.get(metric) for d in data]
+    column = METRIC_COLUMNS.get(metric, metric)
+    values = [d.get(column) for d in data]
 
     metric_info = next((m for m in METRICS if m[0] == metric), METRICS[0])
 
@@ -55,13 +66,15 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
 
     # Why: activity and steps are often missing early in the day, so they fall back to yesterday.
     today_str = date.today().isoformat()
-    today_row = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today_str,))
+    today_row = await db.execute_fetchall(
+        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date = ?", (today_str,)
+    )
     oura_today = dict(today_row[0]) if today_row else None
     yesterday_fallback = {}
     if oura_today and (oura_today.get("activity_score") is None or oura_today.get("steps") is None):
         yesterday_str = (date.today() - timedelta(days=1)).isoformat()
         yd_row = await db.execute_fetchall(
-            "SELECT activity_score, steps FROM oura_daily WHERE date = ?", (yesterday_str,)
+            "SELECT activity_score, steps FROM wearable_daily WHERE source = 'oura' AND date = ?", (yesterday_str,)
         )
         if yd_row:
             yd = dict(yd_row[0])
@@ -72,8 +85,8 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
 
     # Why: whatever window is chosen, the baseline is the latest scored days of the 30 before today.
     baseline_rows = await db.execute_fetchall(
-        "SELECT readiness_score FROM oura_daily WHERE date < ? AND date >= ? AND readiness_score IS NOT NULL "
-        "ORDER BY date DESC LIMIT ?",
+        "SELECT readiness_score FROM wearable_daily WHERE source = 'oura' AND date < ? AND date >= ? "
+        "AND readiness_score IS NOT NULL ORDER BY date DESC LIMIT ?",
         (today_str, (date.today() - timedelta(days=30)).isoformat(), BASELINE_DAYS),
     )
     baseline = readiness_baseline(
@@ -83,12 +96,16 @@ async def oura_page(request: Request, metric: str = "sleep_score", job_id: int |
 
     oura_range = range_context(request, "compare-metrics")
     since = range_start(oura_range["range_weeks"], date.today()).isoformat()
-    daily_rows = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date >= ? ORDER BY date DESC", (since,))
+    daily_rows = await db.execute_fetchall(
+        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date >= ? ORDER BY date DESC", (since,)
+    )
     daily_data = [dict(r) for r in daily_rows]
-    has_daily = bool(daily_data) or bool(await db.execute_fetchall("SELECT 1 FROM oura_daily LIMIT 1"))
+    has_daily = bool(daily_data) or bool(
+        await db.execute_fetchall("SELECT 1 FROM wearable_daily WHERE source = 'oura' LIMIT 1")
+    )
     trend_data = daily_data[::-1]
     trend_labels = [r["date"][5:] for r in trend_data]
-    trend_hrv = [r.get("avg_hrv") for r in trend_data]
+    trend_hrv = [r.get("hrv_avg") for r in trend_data]
     trend_sleep = [r.get("sleep_score") for r in trend_data]
     trend_readiness = [r.get("readiness_score") for r in trend_data]
     trend_rhr = [r.get("resting_hr") for r in trend_data]
@@ -149,18 +166,18 @@ async def save_oura(
     db = get_user_db_from_request(request)
     await db.execute(
         """
-        INSERT INTO oura_monthly (month, sleep_score, readiness, activity, steps,
-            sleep_duration, deep_sleep, rem_sleep, rhr, lowest_hr, hrv,
-            cardiovascular_age, stress_normal, stress_stressful, stress_restored, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(month) DO UPDATE SET
-            sleep_score=excluded.sleep_score, readiness=excluded.readiness,
-            activity=excluded.activity, steps=excluded.steps,
-            sleep_duration=excluded.sleep_duration, deep_sleep=excluded.deep_sleep,
-            rem_sleep=excluded.rem_sleep, rhr=excluded.rhr, lowest_hr=excluded.lowest_hr,
-            hrv=excluded.hrv, cardiovascular_age=excluded.cardiovascular_age,
-            stress_normal=excluded.stress_normal, stress_stressful=excluded.stress_stressful,
-            stress_restored=excluded.stress_restored, notes=excluded.notes
+        INSERT INTO wearable_monthly (month, source, sleep_score, readiness_score, activity_score, steps,
+            sleep_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, hrv_avg,
+            cardiovascular_age, stress_low_min, stress_high_min, stress_rest_min, notes)
+        VALUES (?, 'oura', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(month, source) DO UPDATE SET
+            sleep_score=excluded.sleep_score, readiness_score=excluded.readiness_score,
+            activity_score=excluded.activity_score, steps=excluded.steps,
+            sleep_hours=excluded.sleep_hours, deep_sleep_hours=excluded.deep_sleep_hours,
+            rem_sleep_hours=excluded.rem_sleep_hours, resting_hr=excluded.resting_hr, lowest_hr=excluded.lowest_hr,
+            hrv_avg=excluded.hrv_avg, cardiovascular_age=excluded.cardiovascular_age,
+            stress_low_min=excluded.stress_low_min, stress_high_min=excluded.stress_high_min,
+            stress_rest_min=excluded.stress_rest_min, notes=excluded.notes
     """,
         (
             month,
@@ -190,7 +207,7 @@ async def delete_oura(request: Request, month: str = Form(...)):
     if not valid_month(month):
         return error_redirect(request, "/oura", _("Invalid Oura month."))
     db = get_user_db_from_request(request)
-    cursor = await db.execute("DELETE FROM oura_monthly WHERE month = ?", (month,))
+    cursor = await db.execute("DELETE FROM wearable_monthly WHERE source = 'oura' AND month = ?", (month,))
     if cursor.rowcount != 1:
         await db.rollback()
         return error_redirect(request, "/oura", _("Oura month not found."))

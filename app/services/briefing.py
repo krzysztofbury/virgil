@@ -40,7 +40,7 @@ async def _gather_context(db, today: date) -> str:
         if log.get("notes"):
             parts.append(f"  Notes: {log['notes']}")
 
-    oura = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date = ?", (today_iso,))
+    oura = await db.execute_fetchall("SELECT * FROM wearable_daily WHERE source = 'oura' AND date = ?", (today_iso,))
     if oura:
         o = dict(oura[0])
         metrics = []
@@ -48,8 +48,8 @@ async def _gather_context(db, today: date) -> str:
             metrics.append(f"sleep={o['sleep_score']}")
         if o.get("readiness_score"):
             metrics.append(f"readiness={o['readiness_score']}")
-        if o.get("avg_hrv"):
-            metrics.append(f"HRV={o['avg_hrv']:.0f}")
+        if o.get("hrv_avg"):
+            metrics.append(f"HRV={o['hrv_avg']:.0f}")
         if o.get("resting_hr"):
             metrics.append(f"RHR={o['resting_hr']:.0f}")
         if metrics:
