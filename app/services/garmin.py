@@ -5,10 +5,11 @@ code, the pending sign-in (Garmin session cookies, no password) waits in this
 process's memory for `PENDING_MFA_SECONDS`, never in a database, cookie, log or
 job, and a restart simply asks the person to sign in again.
 
-Garmin calls run on their own small thread pool, one per account and at most
-`GARMIN_WORKERS` at once; a call that would wait for a worker is refused
-instead, so a slow or throttling Garmin never holds the default pool that
-password checks use.
+Garmin calls run on their own small thread pool of `GARMIN_WORKERS`, so a slow
+or throttling Garmin never holds the default pool that password checks use.
+Sign-in and code checks run one per account and at most `GARMIN_WORKERS` at
+once; one that would wait for a worker is refused instead. `open_session`
+takes no such slot and waits for a free worker.
 """
 
 import asyncio

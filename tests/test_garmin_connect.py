@@ -301,6 +301,8 @@ def test_a_refreshed_bundle_replaces_the_stored_one(auth_client, fake):
     assert session.token_bundle == fake.refreshed_bundle
     assert decrypt(_garmin_row()["access_token_enc"]) == fake.refreshed_bundle
     assert not fake.ran_on_event_loop
+    assert [call[0] for call in fake.calls] == ["start", "open"]
+    assert all(name.startswith("garmin") for name in fake.threads), fake.threads
 
 
 def test_sign_in_submissions_are_limited_per_account(auth_client, fake):
@@ -494,6 +496,47 @@ def test_cancel_during_a_code_check_connects_nothing(auth_client, fake):
     assert _garmin_row() is None
 
 
+def test_cancel_during_a_check_of_a_wrong_code_reports_the_cancel(fake):
+    fake.needs_mfa = True
+
+    async def scenario():
+        await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD)
+
+        async def cancel():
+            garmin.forget_pending_sign_in("account-a")
+
+        return await _while_garmin_answers(fake, garmin.finish_sign_in(None, "account-a", "000000"), cancel())
+
+    outcome, _ = asyncio.run(scenario())
+
+    assert outcome == garmin.Outcome.CANCELLED
+    assert garmin._pending == {}
+
+
+@pytest.mark.parametrize(
+    ("mfa_error", "code", "expected"),
+    [
+        (GarminUnavailable("x"), "123456", garmin.Outcome.UNAVAILABLE),
+        (GarminRateLimited("x"), "123456", garmin.Outcome.THROTTLED),
+        (None, "000000", garmin.Outcome.EXPIRED),
+    ],
+    ids=["unavailable", "throttled", "wrong-code"],
+)
+def test_a_code_step_that_expires_during_its_check_is_dropped(fake, monkeypatch, mfa_error, code, expected):
+    fake.needs_mfa = True
+    fake.mfa_error = mfa_error
+    monkeypatch.setattr(garmin, "PENDING_MFA_SECONDS", 0.05)
+
+    async def scenario():
+        await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD)
+        return await _while_garmin_answers(fake, garmin.finish_sign_in(None, "account-a", code), asyncio.sleep(0.2))
+
+    outcome, _ = asyncio.run(scenario())
+
+    assert outcome == expected
+    assert garmin._pending == {}, "the Garmin cookies stay in memory after the code step expired"
+
+
 def test_disconnect_during_a_sign_in_connects_nothing(auth_client, fake):
     _connect(auth_client)
     user_id = "user-in-flight"
@@ -582,7 +625,9 @@ class TestLibraryAdapter:
         from app.services.garmin_client import LibraryGarminClient
 
         def refuse(self, tokenstore=None):
-            raise GarminConnectAuthenticationError(f"401 for {self.username} {self.password}")
+            raise GarminConnectAuthenticationError(
+                f"Widget authentication failed: 'Invalid sign-in {self.username} {self.password}'"
+            )
 
         monkeypatch.setattr(Garmin, "login", refuse)
 
@@ -661,10 +706,10 @@ class TestLibraryAdapter:
 class _Answer:
     """A Garmin SSO response: `body` is the JSON, or the error that parsing a non-JSON page raises."""
 
-    def __init__(self, status_code, body):
+    def __init__(self, status_code, body, text=""):
         self.status_code = status_code
         self.body = body
-        self.text = ""
+        self.text = text
 
     def json(self):
         if isinstance(self.body, Exception):
@@ -684,6 +729,52 @@ def _pending_portal_state() -> dict:
         "impersonate": None,
         "cookies": [],
     }
+
+
+def _pending_widget_state() -> dict:
+    return {**_pending_portal_state(), "flow": "widget", "csrf_token": "synthetic-csrf"}
+
+
+def _page(title: str) -> _Answer:
+    return _Answer(200, ValueError("not JSON"), text=f"<html><head><title>{title}</title></head></html>")
+
+
+ACCEPTED = _Answer(200, {"responseStatus": {"type": "SUCCESSFUL"}, "serviceTicketId": "ST-synthetic-1"})
+
+
+def _garmin_accepts_then_fails(monkeypatch, failure):
+    """Garmin accepts the password or code; then `failure` breaks what the library does after that verdict.
+
+    The password step runs the library's mobile strategy over plain `requests`
+    (its curl_cffi twin needs the native session) with the anti-bot delay at 0.
+    """
+    import types
+
+    import requests
+    from garminconnect.client import Client, sso
+
+    monkeypatch.setattr(sso, "random", types.SimpleNamespace(uniform=lambda low, high: 0))
+    monkeypatch.setattr(
+        Client, "_mobile_login_cffi", lambda self, e, p: self._do_mobile_login(requests.Session(), e, p)
+    )
+    monkeypatch.setattr(requests.Session, "post", lambda self, url, **kwargs: ACCEPTED)
+    monkeypatch.setattr(requests.Session, "get", lambda self, url, **kwargs: _Answer(200, {}))
+    monkeypatch.setattr(Client, "_verify_token", lambda self: True)
+
+    def no_di_token(self, ticket, service_url=None):
+        raise RuntimeError("DI token exchange rate limited")
+
+    def di_token(self, ticket, service_url=None):
+        self.di_token, self.di_refresh_token, self.di_client_id = "synthetic-di-token-41", "synthetic-refresh-41", "x"
+
+    def settings_without_user_data(self, path, **kwargs):
+        return {"displayName": "runner"} if "socialProfile" in path else {}
+
+    if failure == "di-exchange-without-cookie":
+        monkeypatch.setattr(Client, "_exchange_service_ticket", no_di_token)
+    else:
+        monkeypatch.setattr(Client, "_exchange_service_ticket", di_token)
+        monkeypatch.setattr(Client, "connectapi", settings_without_user_data)
 
 
 WRONG = _Answer(200, {"responseStatus": {"type": "INVALID_MFA_CODE"}})
@@ -767,3 +858,66 @@ class TestLibraryCodeStep:
 
         with pytest.raises(GarminUnavailable):
             LibraryGarminClient().start_sign_in("runner@example.com", PASSWORD)
+
+    @pytest.mark.parametrize(
+        "title",
+        ["503 Service Unavailable", "502 Bad Gateway", "Just a moment...", "Attention Required! | Cloudflare", ""],
+        ids=["503", "502", "challenge", "blocked", "no-title"],
+    )
+    def test_a_widget_error_page_is_not_a_wrong_code(self, monkeypatch, title):
+        import requests
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        monkeypatch.setattr(requests.Session, "post", lambda self, url, **kwargs: _page(title))
+
+        with pytest.raises(GarminUnavailable):
+            LibraryGarminClient().finish_sign_in(_pending_widget_state(), "123456")
+
+    def test_the_widget_code_page_again_is_a_wrong_code(self, monkeypatch):
+        import requests
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        monkeypatch.setattr(
+            requests.Session, "post", lambda self, url, **kwargs: _page("GARMIN Authentication Application")
+        )
+
+        with pytest.raises(GarminSignInRefused):
+            LibraryGarminClient().finish_sign_in(_pending_widget_state(), "123456")
+
+    @pytest.mark.parametrize("failure", ["di-exchange-without-cookie", "settings-without-user-data"])
+    def test_an_accepted_code_that_cannot_finish_is_not_a_wrong_code(self, monkeypatch, failure):
+        from app.services.garmin_client import LibraryGarminClient
+
+        _garmin_accepts_then_fails(monkeypatch, failure)
+
+        with pytest.raises(GarminUnavailable):
+            LibraryGarminClient().finish_sign_in(_pending_portal_state(), "123456")
+
+
+class TestLibraryPasswordStep:
+    """`start_sign_in` against the library's real strategy chain, with only HTTP and the slow parts replaced."""
+
+    @pytest.mark.parametrize("failure", ["di-exchange-without-cookie", "settings-without-user-data"])
+    def test_an_accepted_password_that_cannot_finish_is_not_a_refusal(self, monkeypatch, failure):
+        from app.services.garmin_client import LibraryGarminClient
+
+        _garmin_accepts_then_fails(monkeypatch, failure)
+
+        with pytest.raises(GarminUnavailable):
+            LibraryGarminClient().start_sign_in("runner@example.com", PASSWORD)
+
+    def test_a_wrong_password_is_a_refusal(self, monkeypatch):
+        import requests
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        _garmin_accepts_then_fails(monkeypatch, "di-exchange-without-cookie")
+        wrong = _Answer(200, {"responseStatus": {"type": "INVALID_USERNAME_PASSWORD"}})
+        monkeypatch.setattr(requests.Session, "post", lambda self, url, **kwargs: wrong)
+
+        with pytest.raises(GarminSignInRefused) as raised:
+            LibraryGarminClient().start_sign_in("runner@example.com", PASSWORD)
+
+        assert PASSWORD not in str(raised.value)

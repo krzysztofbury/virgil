@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memory for 5 minutes and three codes. Sign-in and code submissions are
   limited to 8 per account per 15 minutes and share the per-IP sign-in limit;
   Garmin calls run on their own two-thread pool, one per account at a time,
-  so a slow Garmin never holds up password checks.
+  so a slow Garmin never holds up password checks. A password or code counts
+  as wrong only when Garmin itself says so; an unreachable, blocked or
+  failing Garmin reports "could not be reached" and costs no code.
   Disconnect deletes the tokens and keeps synced data, and tokens Garmin
   refuses show the same reconnect prompt as Oura. No data syncs yet.
 - `deploy.py release` ends its "Evidence for the release record" block with

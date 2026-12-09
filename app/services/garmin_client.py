@@ -4,7 +4,8 @@ Garmin offers no self-serve API, so this adapter signs in as the person through
 the unofficial `garminconnect` library. The rest of Virgil sees only
 `GarminClient`, its results and its errors, so another client (the official
 Health API, say) can replace this module alone. Every call blocks on the
-network; callers run it with `asyncio.to_thread`.
+network; `app/services/garmin.py` runs it on its own Garmin thread pool, never
+on asyncio's default one, which password checks use.
 """
 
 import ast
@@ -75,7 +76,7 @@ class LibraryGarminClient:
             raise GarminUnavailable("GARMINTOKENS is set in the environment; unset it to sign in per account")
         garmin = Garmin(email=email, password=password, return_on_mfa=True)
         try:
-            status, pending_state = _translated(garmin.login, refusal=GarminSignInRefused)
+            status, pending_state = _translated(garmin.login, refusal=GarminSignInRefused, judged=_refused_the_password)
             if status == "needs_mfa":
                 return NeedsMfa(pending_state=pending_state)
             return _signed_in(garmin)
@@ -86,9 +87,7 @@ class LibraryGarminClient:
         from garminconnect import Garmin
 
         garmin = Garmin()
-        _translated(
-            garmin.resume_login, pending_state, code, refusal=GarminSignInRefused, judged=_garmin_judged_the_code
-        )
+        _translated(garmin.resume_login, pending_state, code, refusal=GarminSignInRefused, judged=_refused_the_code)
         return _signed_in(garmin)
 
     def open_session(self, token_bundle: str) -> GarminSession:
@@ -106,23 +105,48 @@ def _signed_in(garmin) -> SignedIn:
     return SignedIn(token_bundle=garmin.client.dumps())
 
 
+_PASSWORD_VERDICT = re.compile(
+    r"401 Unauthorized \(Invalid Username or Password\)|Widget authentication failed: .*", re.DOTALL
+)
 _NO_VERDICT = re.compile(r"connection error.*|HTTP \d+( non-JSON)?|429 in JSON body|unknown", re.DOTALL)
+_ERROR_PAGE_TITLE = re.compile(
+    r"bad gateway|service unavailable|gateway time-?out|internal server error|cloudflare|just a moment|"
+    r"attention required|access denied|too many requests|\b5\d\d\b",
+    re.IGNORECASE,
+)
 
 
-def _garmin_judged_the_code(message: str) -> bool:
+def _refused_the_password(message: str) -> bool:
+    """Whether a failed sign-in is Garmin's verdict on the email and password.
+
+    `garminconnect` 0.3.22 raises the same authentication error after Garmin
+    accepted the password (a failed token exchange, an invalid profile), so
+    only its invalid-credentials messages count.
+    """
+    return _PASSWORD_VERDICT.fullmatch(message) is not None
+
+
+def _refused_the_code(message: str) -> bool:
     """Whether a failed MFA step had at least one answer from Garmin about the code itself.
 
-    `garminconnect` 0.3.22 raises the same authentication error for a wrong code
-    and for endpoints that could not be reached, were blocked or answered a page
-    instead of JSON; its message lists one `"<url>: <reason>"` per endpoint.
+    `garminconnect` 0.3.22 raises the same authentication error for a wrong
+    code, for endpoints that could not be reached, were blocked or answered a
+    page instead of JSON (its message lists one `"<url>: <reason>"` per
+    endpoint), for an error page in the widget flow, and after Garmin accepted
+    the code. Only the endpoint list with a verdict and a widget page that is
+    not an error page count.
     """
-    prefix = "MFA verification failed: "
-    if not message.startswith(prefix):
-        return True
+    widget = "Widget MFA failed: "
+    if message.startswith(widget):
+        title = message.removeprefix(widget).strip()
+        return bool(title) and not _ERROR_PAGE_TITLE.search(title)
+    endpoints = "MFA verification failed: "
+    if not message.startswith(endpoints):
+        return False
     try:
-        failures = ast.literal_eval(message.removeprefix(prefix))
+        failures = ast.literal_eval(message.removeprefix(endpoints))
     except ValueError, SyntaxError:
-        return True
+        return False
     reasons = [str(failure).partition(": ")[2] for failure in failures]
     return any(not _NO_VERDICT.fullmatch(reason) for reason in reasons)
 
@@ -132,6 +156,7 @@ def _translated(call, *args, refusal: type[GarminError], judged=lambda message: 
 
     `judged` reads the library's authentication error and says whether Garmin
     actually refused; when it did not, the error is `GarminUnavailable`.
+    Stored tokens have no such check: any authentication error is a refusal.
     """
     from garminconnect import (
         GarminConnectAuthenticationError,
