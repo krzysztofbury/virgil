@@ -239,7 +239,10 @@ def test_disconnect_deletes_only_the_garmin_tokens(auth_client, fake):
             "VALUES ('oura', 'oura-client', ?, ?, 'connected')",
             (encrypt("oura-secret"), encrypt("oura-access")),
         )
-        db.execute("INSERT INTO oura_daily (date, sleep_score) VALUES ('2026-12-01', 81)")
+        db.execute(
+            "INSERT INTO wearable_daily (date, source, sleep_score) "
+            "VALUES ('2026-12-01', 'oura', 81), ('2026-12-01', 'garmin', 77)"
+        )
     _connect(auth_client)
 
     response = _post(auth_client, "/settings/garmin/disconnect")
@@ -248,7 +251,8 @@ def test_disconnect_deletes_only_the_garmin_tokens(auth_client, fake):
     assert _garmin_row() is None
     with sqlite3.connect(user_db_path()) as db:
         assert db.execute("SELECT status FROM integrations WHERE provider = 'oura'").fetchone() == ("connected",)
-        assert db.execute("SELECT sleep_score FROM oura_daily").fetchall() == [(81,)]
+        kept = db.execute("SELECT source, sleep_score FROM wearable_daily ORDER BY source").fetchall()
+        assert kept == [("garmin", 77), ("oura", 81)]
     assert 'name="password"' in _garmin_card(auth_client)
     again = _post(auth_client, "/settings/garmin/disconnect")
     assert "err=Garmin+is+not+connected" in again.headers["location"]
@@ -781,6 +785,10 @@ WRONG = _Answer(200, {"responseStatus": {"type": "INVALID_MFA_CODE"}})
 DOWN = ConnectionError("network down")
 PAGE = _Answer(503, ValueError("not JSON"))
 BLOCKED = _Answer(429, {})
+JSON_503 = _Answer(200, {"error": {"status-code": "503"}})
+JSON_500 = _Answer(200, {"error": {"status-code": "500"}})
+JSON_403 = _Answer(200, {"error": {"status-code": "403"}})
+CAPTCHA = _Answer(200, {"responseStatus": {"type": "CAPTCHA_REQUIRED"}})
 
 
 class TestLibraryCodeStep:
@@ -795,8 +803,25 @@ class TestLibraryCodeStep:
             ((PAGE, PAGE), GarminUnavailable),
             ((DOWN, BLOCKED), GarminUnavailable),
             ((BLOCKED, BLOCKED), GarminRateLimited),
+            ((JSON_503, JSON_503), GarminUnavailable),
+            ((JSON_500, DOWN), GarminUnavailable),
+            ((JSON_403, JSON_403), GarminUnavailable),
+            ((CAPTCHA, CAPTCHA), GarminUnavailable),
+            ((CAPTCHA, WRONG), GarminSignInRefused),
         ],
-        ids=["wrong-code", "wrong-code-and-down", "down", "html-page", "down-and-blocked", "blocked"],
+        ids=[
+            "wrong-code",
+            "wrong-code-and-down",
+            "down",
+            "html-page",
+            "down-and-blocked",
+            "blocked",
+            "json-503",
+            "json-500-and-down",
+            "json-403",
+            "captcha",
+            "captcha-and-wrong-code",
+        ],
     )
     def test_only_a_verdict_from_garmin_counts_as_a_wrong_code(self, monkeypatch, answers, expected):
         import requests
@@ -861,10 +886,36 @@ class TestLibraryCodeStep:
 
     @pytest.mark.parametrize(
         "title",
-        ["503 Service Unavailable", "502 Bad Gateway", "Just a moment...", "Attention Required! | Cloudflare", ""],
-        ids=["503", "502", "challenge", "blocked", "no-title"],
+        [
+            "503 Service Unavailable",
+            "502 Bad Gateway",
+            "sso.garmin.com | 522: Connection timed out",
+            "403 Forbidden",
+            "404 Not Found",
+            "Request Rejected",
+            "Site Maintenance",
+            "Error",
+            "ERROR: The request could not be satisfied",
+            "Just a moment...",
+            "Attention Required! | Cloudflare",
+            "",
+        ],
+        ids=[
+            "503",
+            "502",
+            "522",
+            "403",
+            "404",
+            "rejected",
+            "maintenance",
+            "error",
+            "cloudfront",
+            "challenge",
+            "blocked",
+            "no-title",
+        ],
     )
-    def test_a_widget_error_page_is_not_a_wrong_code(self, monkeypatch, title):
+    def test_a_widget_page_other_than_the_code_page_is_not_a_wrong_code(self, monkeypatch, title):
         import requests
 
         from app.services.garmin_client import LibraryGarminClient
@@ -874,14 +925,13 @@ class TestLibraryCodeStep:
         with pytest.raises(GarminUnavailable):
             LibraryGarminClient().finish_sign_in(_pending_widget_state(), "123456")
 
-    def test_the_widget_code_page_again_is_a_wrong_code(self, monkeypatch):
+    @pytest.mark.parametrize("title", ["GARMIN Authentication Application", "Enter MFA code"], ids=["app", "mfa"])
+    def test_the_widget_code_page_again_is_a_wrong_code(self, monkeypatch, title):
         import requests
 
         from app.services.garmin_client import LibraryGarminClient
 
-        monkeypatch.setattr(
-            requests.Session, "post", lambda self, url, **kwargs: _page("GARMIN Authentication Application")
-        )
+        monkeypatch.setattr(requests.Session, "post", lambda self, url, **kwargs: _page(title))
 
         with pytest.raises(GarminSignInRefused):
             LibraryGarminClient().finish_sign_in(_pending_widget_state(), "123456")

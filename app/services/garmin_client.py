@@ -108,12 +108,10 @@ def _signed_in(garmin) -> SignedIn:
 _PASSWORD_VERDICT = re.compile(
     r"401 Unauthorized \(Invalid Username or Password\)|Widget authentication failed: .*", re.DOTALL
 )
-_NO_VERDICT = re.compile(r"connection error.*|HTTP \d+( non-JSON)?|429 in JSON body|unknown", re.DOTALL)
-_ERROR_PAGE_TITLE = re.compile(
-    r"bad gateway|service unavailable|gateway time-?out|internal server error|cloudflare|just a moment|"
-    r"attention required|access denied|too many requests|\b5\d\d\b",
-    re.IGNORECASE,
+_NO_VERDICT = re.compile(
+    r"connection error.*|HTTP \d+( non-JSON)?|429 in JSON body|403|5\d\d|CAPTCHA_REQUIRED|unknown", re.DOTALL
 )
+_CODE_PAGE_TITLE = re.compile(r"authentication application|mfa", re.IGNORECASE)
 
 
 def _refused_the_password(message: str) -> bool:
@@ -130,16 +128,16 @@ def _refused_the_code(message: str) -> bool:
     """Whether a failed MFA step had at least one answer from Garmin about the code itself.
 
     `garminconnect` 0.3.22 raises the same authentication error for a wrong
-    code, for endpoints that could not be reached, were blocked or answered a
-    page instead of JSON (its message lists one `"<url>: <reason>"` per
-    endpoint), for an error page in the widget flow, and after Garmin accepted
-    the code. Only the endpoint list with a verdict and a widget page that is
-    not an error page count.
+    code, for endpoints that could not be reached, were blocked, failed or
+    answered a page instead of JSON (its message lists one `"<url>: <reason>"`
+    per endpoint), for any other page in the widget flow, and after Garmin
+    accepted the code. Only an endpoint answer outside the no-verdict list, or
+    the widget's code page shown again, count: the same title markers the
+    library uses to recognize that page.
     """
     widget = "Widget MFA failed: "
     if message.startswith(widget):
-        title = message.removeprefix(widget).strip()
-        return bool(title) and not _ERROR_PAGE_TITLE.search(title)
+        return _CODE_PAGE_TITLE.search(message.removeprefix(widget)) is not None
     endpoints = "MFA verification failed: "
     if not message.startswith(endpoints):
         return False
