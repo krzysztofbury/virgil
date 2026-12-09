@@ -2,5 +2,5 @@
   "board": {"owner": "krzysztofbury", "number": 2},
   "repos": ["krzysztofbury/virgil"],
   "runner": "~/.local/bin/agent-run",
-  "max_parallel": 2
+  "max_parallel": 1
 }
