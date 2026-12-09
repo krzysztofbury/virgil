@@ -197,6 +197,31 @@ def test_a_day_only_the_other_device_has_is_shown_and_named_as_a_fallback(two_de
     assert "Today's Vitals Garmin From Garmin: Oura has no data for this. Sleep 10 Score" in page
 
 
+def test_a_device_filter_shows_that_devices_day_without_the_fallback_note(two_devices):
+    _execute(
+        ("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'oura')", ()),
+        ("DELETE FROM wearable_daily WHERE source = 'oura' AND date = ?", (_day(0),)),
+    )
+    page = _text(two_devices.get("/wearables?source=garmin").text)
+
+    assert "Today's Vitals Sleep 10 Score" in page
+    assert "has no data for this" not in page
+
+
+def test_missing_steps_fall_back_to_the_same_devices_yesterday_and_garmin_has_no_activity_score(two_devices):
+    _execute(
+        ("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()),
+        ("UPDATE wearable_daily SET steps = NULL WHERE source = 'garmin' AND date = ?", (_day(0),)),
+        ("UPDATE wearable_daily SET steps = 4321 WHERE source = 'garmin' AND date = ?", (_day(1),)),
+        ("UPDATE wearable_daily SET steps = 8765, activity_score = 77 WHERE source = 'oura' AND date = ?", (_day(1),)),
+    )
+    html = two_devices.get("/wearables").text
+    vitals = _text(html[html.index('id="todays-vitals"') : html.index('id="metric-content"')])
+
+    assert "Activity 4,321 Steps (yesterday)" in vitals
+    assert "8,765" not in vitals
+
+
 def test_the_month_form_offers_the_devices_with_the_primary_one_chosen(two_devices):
     _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', 'garmin')", ()))
     html = two_devices.get("/wearables").text
