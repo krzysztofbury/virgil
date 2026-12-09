@@ -6,7 +6,7 @@ an account had before the move, and is then migrated to head. Most then get
 primary-source rule exists. The answers the pages, the API, the briefing and
 the summaries give are the ones the pre-041 code gave for the same rows. The
 Markdown export's monthly stress line is the one exception: it prints whole
-minutes where the pre-041 export printed Oura's seconds.
+minutes, labelled `min`, where the pre-041 export printed Oura's seconds.
 """
 
 import asyncio
@@ -75,8 +75,8 @@ MARKDOWN_OURA = f"""## Oura Ring Data
 * 2025-01: 33
 
 ### Stress
-* 2025-01: 10 normal, 5 stressful, 3 restored
-* {MONTH}: 17 normal, 80 stressful, 570 restored
+* 2025-01: 10 min normal, 5 min stressful, 3 min restored
+* {MONTH}: 17 min normal, 80 min stressful, 570 min restored
 
 """
 
@@ -208,7 +208,8 @@ async def _pre_041(path: Path, *, upgrade: bool = True) -> None:
         )
         await db.execute(
             "INSERT INTO experiments (id, title, description, start_date, num_weeks) VALUES (1, 'Run more', '', ?, 4)",
-            (_day(3),),
+            # Why: weeks start on Monday, so a start a week ago puts week 1 in last week and week 2 in this one.
+            (_day(7),),
         )
         await db.execute(
             "INSERT INTO experiment_activity_types (id, experiment_id, name, source_match, kind) "
@@ -315,24 +316,96 @@ def test_migration_moves_every_oura_row_into_source_oura_and_drops_the_old_table
         90.5,
     )
 
-    monthly = {row["month"]: row for row in _rows(migrated, "SELECT * FROM wearable_monthly")}
-    assert {row["source"] for row in monthly.values()} == {"oura"}
-    assert monthly["2025-01"]["readiness_score"] == 74.0
-    assert monthly["2025-01"]["resting_hr"] == 54.0
-    assert monthly["2025-01"]["notes"] == "synthetic"
-    # Why: a month with no synced daily stress was typed in by hand, in units the migration cannot know.
-    assert (monthly["2025-01"]["stress_low_min"], monthly["2025-01"]["stress_high_min"]) == (10, 5)
-    assert (
-        monthly[MONTH]["stress_low_min"],
-        monthly[MONTH]["stress_high_min"],
-        monthly[MONTH]["stress_rest_min"],
-    ) == pytest.approx((1000 / 60, 4810 / 60, 34201 / 60))
+    assert _rows(migrated, "SELECT * FROM wearable_monthly ORDER BY id") == [
+        {
+            "id": 1,
+            "month": "2025-01",
+            "source": "oura",
+            "sleep_score": 78.5,
+            "readiness_score": 74.0,
+            "activity_score": 80.0,
+            "steps": 9100,
+            "sleep_hours": 7.2,
+            "deep_sleep_hours": 1.3,
+            "rem_sleep_hours": 1.6,
+            "resting_hr": 54.0,
+            "lowest_hr": 49.0,
+            "hrv_avg": 41.0,
+            "cardiovascular_age": 33,
+            # Why: a month with no synced daily stress was typed in by hand, in units the migration cannot know.
+            "stress_low_min": 10,
+            "stress_high_min": 5,
+            "stress_rest_min": 3,
+            "notes": "synthetic",
+            "created_at": CREATED,
+        },
+        {
+            "id": 2,
+            "month": MONTH,
+            "source": "oura",
+            "sleep_score": 76.0,
+            "readiness_score": 75.5,
+            "activity_score": 66.0,
+            "steps": 8400,
+            "sleep_hours": 7.1,
+            "deep_sleep_hours": 1.25,
+            "rem_sleep_hours": 1.55,
+            "resting_hr": 54.3,
+            "lowest_hr": 49.5,
+            "hrv_avg": 44.2,
+            "cardiovascular_age": None,
+            "stress_low_min": 1000 / 60,
+            "stress_high_min": 4810 / 60,
+            "stress_rest_min": 34201 / 60,
+            "notes": "",
+            "created_at": CREATED,
+        },
+    ]
 
-    workouts = {row["source_id"]: row for row in _rows(migrated, "SELECT * FROM wearable_workouts")}
-    assert set(workouts) == {"oura-w-1", "oura-w-2"}
-    assert {row["source"] for row in workouts.values()} == {"oura"}
-    assert workouts["oura-w-1"]["duration_minutes"] == 42
-    assert workouts["oura-w-2"]["distance_meters"] is None
+    assert _rows(migrated, "SELECT * FROM wearable_workouts ORDER BY id") == [
+        {
+            "id": 1,
+            "source": "oura",
+            "source_id": "oura-w-1",
+            "date": _day(1),
+            "activity": "running",
+            "start_datetime": f"{_day(1)}T07:00:00",
+            "end_datetime": f"{_day(1)}T07:42:00",
+            "duration_minutes": 42,
+            "distance_meters": 7200.0,
+            "calories": 410.0,
+            "intensity": "moderate",
+            "avg_hr": None,
+            "max_hr": None,
+            "aerobic_effect": None,
+            "anaerobic_effect": None,
+            "training_load": None,
+            "perceived_effort": None,
+            "feel": None,
+            "created_at": CREATED,
+        },
+        {
+            "id": 2,
+            "source": "oura",
+            "source_id": "oura-w-2",
+            "date": _day(0),
+            "activity": "cycling",
+            "start_datetime": f"{_day(0)}T18:00:00",
+            "end_datetime": f"{_day(0)}T18:30:00",
+            "duration_minutes": 30,
+            "distance_meters": None,
+            "calories": 250.0,
+            "intensity": "easy",
+            "avg_hr": None,
+            "max_hr": None,
+            "aerobic_effect": None,
+            "anaerobic_effect": None,
+            "training_load": None,
+            "perceived_effort": None,
+            "feel": None,
+            "created_at": CREATED,
+        },
+    ]
 
 
 def test_running_migration_041_again_changes_nothing(migrated):
@@ -373,16 +446,27 @@ def test_dashboard_without_an_oura_day_today_shows_the_latest_oura_month(oura_ac
 
 
 def test_oura_page_shows_the_pre_041_days_months_and_baseline(oura_account):
-    page = _text(oura_account.get("/oura").text)
+    html = oura_account.get("/oura").text
+    page = _text(html)
     for fragment in (
         "Readiness 77 7-day baseline 74 +3 versus baseline &middot; above",
         "Sleep 81 Score 7.4 h Total 1.3 h Deep 1.6 h REM Activity 61 Score (yesterday) 8,100 Steps (yesterday)",
         "Recovery 77 Readiness 46 HRV (ms) 52 RHR (bpm) Stress: 30min Recovery: 90min",
         "Daily Trends",
+        f"{_day(0)} 81 77 - 46 52 7.4 h -",
+        f"{_day(1)} 71 71 61 41 55 7.0 h 8,100",
+        f"{MONTH} 76 75 66 8,400 7.1 h 44 54",
+        "2025-01 78 74 80 9,100 7.2 h 41 54",
     ):
         assert fragment in page
-    trend_readiness = [70 + i for i in range(8, 0, -1)] + [77]
-    assert f"data: {json.dumps(trend_readiness)}," in oura_account.get("/oura").text
+    older = range(8, 0, -1)
+    for trend in (
+        [40.0 + i for i in older] + [45.6],
+        [70 + i for i in older] + [81],
+        [70 + i for i in older] + [77],
+        [55.0 for _ in older] + [52.4],
+    ):
+        assert f"data: {json.dumps(trend)}," in html
 
 
 @pytest.mark.parametrize(
@@ -407,6 +491,11 @@ def test_oura_page_without_oura_days_shows_no_daily_trends(auth_client):
         conn.execute("INSERT INTO wearable_daily (date, source, readiness_score) VALUES ('2020-01-01', 'garmin', 50)")
         conn.commit()
     assert "Daily Trends" not in auth_client.get("/oura").text
+
+
+def test_the_monthly_form_names_minutes_as_the_stress_unit(auth_client):
+    page = _text(auth_client.get("/oura").text)
+    assert "Stress Normal (min) Stress Stressful (min) Stress Restored (min)" in page
 
 
 def _post(client, path: str, data: dict):
@@ -456,6 +545,55 @@ def test_the_monthly_form_stores_each_field_in_its_oura_column(oura_account):
             "notes": "typed",
         }
     ]
+
+
+def test_saving_an_existing_month_corrects_the_oura_row_only(oura_account):
+    garmin_before = _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE source = 'garmin' ORDER BY month")
+    form = {
+        "month": "2025-01",
+        "sleep_score": "61.5",
+        "readiness": "62.5",
+        "activity": "63.5",
+        "steps": "6400",
+        "sleep_duration": "6.5",
+        "deep_sleep": "0.6",
+        "rem_sleep": "0.7",
+        "rhr": "68.5",
+        "lowest_hr": "69.5",
+        "hrv": "70.5",
+        "cardiovascular_age": "71",
+        "stress_normal": "72",
+        "stress_stressful": "73",
+        "stress_restored": "74",
+        "notes": "corrected",
+    }
+    assert _post(oura_account, "/oura/save", form).status_code == 303
+    assert _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE source = 'oura' AND month = '2025-01'") == [
+        {
+            "id": 1,
+            "month": "2025-01",
+            "source": "oura",
+            "sleep_score": 61.5,
+            "readiness_score": 62.5,
+            "activity_score": 63.5,
+            "steps": 6400,
+            "sleep_hours": 6.5,
+            "deep_sleep_hours": 0.6,
+            "rem_sleep_hours": 0.7,
+            "resting_hr": 68.5,
+            "lowest_hr": 69.5,
+            "hrv_avg": 70.5,
+            "cardiovascular_age": 71,
+            "stress_low_min": 72,
+            "stress_high_min": 73,
+            "stress_rest_min": 74,
+            "notes": "corrected",
+            "created_at": CREATED,
+        }
+    ]
+    assert (
+        _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE source = 'garmin' ORDER BY month") == garmin_before
+    )
 
 
 def test_deleting_an_oura_month_keeps_the_garmin_month(oura_account):
@@ -508,6 +646,26 @@ def test_briefing_summary_and_markdown_export_read_the_pre_041_values(mixed, mon
         assert oura_dates
     section = markdown[markdown.index("## Oura Ring Data") : markdown.index("## Experiments")]
     assert section == MARKDOWN_OURA
+
+
+def test_markdown_export_prints_a_stress_value_that_is_not_a_finite_number_as_it_is(migrated):
+    from app.services.markdown_export import export_markdown
+
+    with closing(sqlite3.connect(migrated)) as conn:
+        conn.execute(
+            "INSERT INTO wearable_monthly (month, source, sleep_score, stress_low_min, stress_high_min, "
+            "stress_rest_min) VALUES ('2024-06', 'oura', 70, 'about 5', 1e999, NULL)"
+        )
+        conn.commit()
+
+    async def scenario():
+        db = await _open(migrated)
+        try:
+            return await export_markdown(db, "all", None)
+        finally:
+            await db.close()
+
+    assert "* 2024-06: about 5 min normal, inf min stressful,  restored" in asyncio.run(scenario())
 
 
 def test_a_pre_041_export_imports_into_source_oura_rows(tmp_path):

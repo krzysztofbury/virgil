@@ -1,3 +1,4 @@
+import math
 from datetime import date, timedelta
 
 from app.db import get_setting
@@ -33,8 +34,12 @@ def _fmt_val(val) -> str:
 
 
 def _fmt_minutes(val) -> str:
-    """Format a minute total as whole minutes, as the Oura page shows them."""
-    return "" if val is None else str(round(val))
+    """Format a minute total as whole minutes with its unit, as the Oura page shows them."""
+    if val is None:
+        return ""
+    if isinstance(val, int | float) and math.isfinite(val):
+        return f"{round(val)} min"
+    return f"{_fmt_val(val)} min"
 
 
 def _date_range_for_scope(scope: str) -> tuple[str, str]:
