@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is one-way. Pages, the briefing, baselines, experiment summaries and
   `/api/oura/today` give the same answers. Stress is stored in minutes rather
   than Oura's seconds, so the Markdown export's monthly stress totals of a
-  synced month read in minutes; a month typed in by hand keeps its numbers.
+  synced month read in whole minutes; a month typed in by hand keeps its numbers.
   The data export names the new tables (Polish labels included), and an
   export made before the migration still imports into `source = 'oura'` rows.
 - The escalation policy lets the approver merge additive migrations, read-only

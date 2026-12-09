@@ -32,6 +32,11 @@ def _fmt_val(val) -> str:
     return str(val)
 
 
+def _fmt_minutes(val) -> str:
+    """Format a minute total as whole minutes, as the Oura page shows them."""
+    return "" if val is None else str(round(val))
+
+
 def _date_range_for_scope(scope: str) -> tuple[str, str]:
     """Return (start_date, end_date) ISO strings for the given scope."""
     today = date.today()
@@ -261,9 +266,9 @@ async def _section_oura(db, start: str, end: str) -> list[str]:
         lines.append("### Stress")
         for d in stress_data:
             lines.append(
-                f"* {d['month']}: {_fmt_val(d['stress_low_min'])} normal, "
-                f"{_fmt_val(d['stress_high_min'])} stressful, "
-                f"{_fmt_val(d['stress_rest_min'])} restored"
+                f"* {d['month']}: {_fmt_minutes(d['stress_low_min'])} normal, "
+                f"{_fmt_minutes(d['stress_high_min'])} stressful, "
+                f"{_fmt_minutes(d['stress_rest_min'])} restored"
             )
         lines.append("")
 

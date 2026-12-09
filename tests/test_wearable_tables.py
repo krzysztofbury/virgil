@@ -1,9 +1,12 @@
 """Oura data moves into the source-neutral wearable tables (migration 041) and reads the same.
 
 Every database here starts at migration 040 with synthetic Oura rows, the shape
-an account had before the move, and is then migrated to head. The answers the
-pages, the API, the briefing, the summaries and the exports give are the ones
-the pre-041 code gave for the same rows.
+an account had before the move, and is then migrated to head. Most then get
+`garmin` rows with other values beside them, which no reader may show until the
+primary-source rule exists. The answers the pages, the API, the briefing and
+the summaries give are the ones the pre-041 code gave for the same rows. The
+Markdown export's monthly stress line is the one exception: it prints whole
+minutes where the pre-041 export printed Oura's seconds.
 """
 
 import asyncio
@@ -18,10 +21,11 @@ from pathlib import Path
 import aiosqlite
 import pytest
 
-from tests.helpers import user_db_path
+from tests.helpers import csrf_token, user_db_path
 
 TODAY = date.today()
 MONTH = TODAY.isoformat()[:7]
+NEXT_MONTH = (TODAY.replace(day=1) + timedelta(days=32)).isoformat()[:7]
 CREATED = "2026-01-02 03:04:05"
 
 
@@ -72,7 +76,7 @@ MARKDOWN_OURA = f"""## Oura Ring Data
 
 ### Stress
 * 2025-01: 10 normal, 5 stressful, 3 restored
-* {MONTH}: 80 normal, 150 stressful, 570 restored
+* {MONTH}: 17 normal, 80 stressful, 570 restored
 
 """
 
@@ -162,9 +166,9 @@ async def _pre_041(path: Path, *, upgrade: bool = True) -> None:
                     49.5,
                     44.2,
                     None,
-                    4800,
-                    9000,
-                    34200,
+                    1000,
+                    4810,
+                    34201,
                     "",
                     CREATED,
                 ),
@@ -229,11 +233,46 @@ def migrated(tmp_path) -> Path:
     return path
 
 
+def _add_garmin(path: Path) -> None:
+    """Garmin rows on every Oura date and one newer, a month beside each Oura month and one newer, a run."""
+    with closing(sqlite3.connect(path)) as conn:
+        conn.executemany(
+            "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, activity_score, steps, "
+            "sleep_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, hrv_avg, stress_high_min, "
+            "stress_medium_min, stress_low_min, stress_rest_min) "
+            "VALUES (?, 'garmin', 11, 12, 13, 14, 2.0, 0.2, 0.3, 99, 98, 9, 1, 2, 3, 4)",
+            [(_day(i),) for i in range(-1, 9)],
+        )
+        conn.executemany(
+            "INSERT INTO wearable_monthly (month, source, sleep_score, readiness_score, activity_score, steps, "
+            "sleep_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, hrv_avg, cardiovascular_age, "
+            "stress_high_min, stress_low_min, stress_rest_min, notes) "
+            "VALUES (?, 'garmin', 11, 12, 13, 14, 2.0, 0.2, 0.3, 99, 98, 9, 70, 1, 3, 4, 'garmin')",
+            [("2025-01",), (MONTH,), (NEXT_MONTH,)],
+        )
+        conn.execute(
+            "INSERT INTO wearable_workouts (source, source_id, date, activity, duration_minutes) "
+            "VALUES ('garmin', 'garmin-w-1', ?, 'running', 55)",
+            (_day(0),),
+        )
+        conn.commit()
+
+
 @pytest.fixture
-def oura_account(auth_client, migrated):
-    """The signed-in test account, its database replaced by the migrated pre-041 one."""
-    with closing(sqlite3.connect(migrated)) as source, closing(sqlite3.connect(user_db_path())) as target:
+def mixed(migrated) -> Path:
+    _add_garmin(migrated)
+    return migrated
+
+
+def _replace_account_db(path: Path) -> None:
+    with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(user_db_path())) as target:
         source.backup(target)
+
+
+@pytest.fixture
+def oura_account(auth_client, mixed):
+    """The signed-in test account, its database replaced by the migrated pre-041 one with Garmin rows added."""
+    _replace_account_db(mixed)
     return auth_client
 
 
@@ -283,11 +322,11 @@ def test_migration_moves_every_oura_row_into_source_oura_and_drops_the_old_table
     assert monthly["2025-01"]["notes"] == "synthetic"
     # Why: a month with no synced daily stress was typed in by hand, in units the migration cannot know.
     assert (monthly["2025-01"]["stress_low_min"], monthly["2025-01"]["stress_high_min"]) == (10, 5)
-    assert (monthly[MONTH]["stress_low_min"], monthly[MONTH]["stress_high_min"], monthly[MONTH]["stress_rest_min"]) == (
-        80.0,
-        150.0,
-        570.0,
-    )
+    assert (
+        monthly[MONTH]["stress_low_min"],
+        monthly[MONTH]["stress_high_min"],
+        monthly[MONTH]["stress_rest_min"],
+    ) == pytest.approx((1000 / 60, 4810 / 60, 34201 / 60))
 
     workouts = {row["source_id"]: row for row in _rows(migrated, "SELECT * FROM wearable_workouts")}
     assert set(workouts) == {"oura-w-1", "oura-w-2"}
@@ -326,25 +365,117 @@ def test_dashboard_shows_the_pre_041_oura_card(oura_account):
         assert fragment in page
 
 
+def test_dashboard_without_an_oura_day_today_shows_the_latest_oura_month(oura_account):
+    with closing(sqlite3.connect(user_db_path())) as conn:
+        conn.execute("DELETE FROM wearable_daily WHERE source = 'oura' AND date = ?", (_day(0),))
+        conn.commit()
+    assert f"76 Sleep 75 Readiness 44 HRV 8400 Steps {MONTH}" in _text(oura_account.get("/").text)
+
+
 def test_oura_page_shows_the_pre_041_days_months_and_baseline(oura_account):
     page = _text(oura_account.get("/oura").text)
     for fragment in (
         "Readiness 77 7-day baseline 74 +3 versus baseline &middot; above",
         "Sleep 81 Score 7.4 h Total 1.3 h Deep 1.6 h REM Activity 61 Score (yesterday) 8,100 Steps (yesterday)",
         "Recovery 77 Readiness 46 HRV (ms) 52 RHR (bpm) Stress: 30min Recovery: 90min",
+        "Daily Trends",
     ):
         assert fragment in page
-    readiness = oura_account.get("/oura/readiness").text
-    assert "[74.0, 75.5]" in readiness
+    trend_readiness = [70 + i for i in range(8, 0, -1)] + [77]
+    assert f"data: {json.dumps(trend_readiness)}," in oura_account.get("/oura").text
+
+
+@pytest.mark.parametrize(
+    ("metric", "values"),
+    [
+        ("sleep_score", [78.5, 76.0]),
+        ("readiness", [74.0, 75.5]),
+        ("activity", [80.0, 66.0]),
+        ("sleep_duration", [7.2, 7.1]),
+        ("deep_sleep", [1.3, 1.25]),
+        ("rem_sleep", [1.6, 1.55]),
+        ("rhr", [54.0, 54.3]),
+        ("hrv", [41.0, 44.2]),
+    ],
+)
+def test_each_oura_metric_page_charts_the_oura_months(oura_account, metric, values):
+    assert json.dumps(values) in oura_account.get(f"/oura/{metric}").text
+
+
+def test_oura_page_without_oura_days_shows_no_daily_trends(auth_client):
+    with closing(sqlite3.connect(user_db_path())) as conn:
+        conn.execute("INSERT INTO wearable_daily (date, source, readiness_score) VALUES ('2020-01-01', 'garmin', 50)")
+        conn.commit()
+    assert "Daily Trends" not in auth_client.get("/oura").text
+
+
+def _post(client, path: str, data: dict):
+    token = csrf_token(client, "/oura")
+    return client.post(path, data={**data, "_csrf_token": token}, follow_redirects=False)
+
+
+def test_the_monthly_form_stores_each_field_in_its_oura_column(oura_account):
+    form = {
+        "month": "2024-03",
+        "sleep_score": "81.5",
+        "readiness": "72.5",
+        "activity": "63.5",
+        "steps": "9321",
+        "sleep_duration": "7.25",
+        "deep_sleep": "1.15",
+        "rem_sleep": "1.45",
+        "rhr": "53.5",
+        "lowest_hr": "47.5",
+        "hrv": "42.5",
+        "cardiovascular_age": "31",
+        "stress_normal": "101",
+        "stress_stressful": "202",
+        "stress_restored": "303",
+        "notes": "typed",
+    }
+    assert _post(oura_account, "/oura/save", form).status_code == 303
+    row = _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE month = '2024-03'")
+    assert [{key: value for key, value in r.items() if key not in ("id", "created_at")} for r in row] == [
+        {
+            "month": "2024-03",
+            "source": "oura",
+            "sleep_score": 81.5,
+            "readiness_score": 72.5,
+            "activity_score": 63.5,
+            "steps": 9321,
+            "sleep_hours": 7.25,
+            "deep_sleep_hours": 1.15,
+            "rem_sleep_hours": 1.45,
+            "resting_hr": 53.5,
+            "lowest_hr": 47.5,
+            "hrv_avg": 42.5,
+            "cardiovascular_age": 31,
+            "stress_low_min": 101,
+            "stress_high_min": 202,
+            "stress_rest_min": 303,
+            "notes": "typed",
+        }
+    ]
+
+
+def test_deleting_an_oura_month_keeps_the_garmin_month(oura_account):
+    response = _post(oura_account, "/oura/delete", {"month": "2025-01"})
+    assert response.status_code == 303
+    assert "error" not in response.headers["location"]
+    assert _rows(user_db_path(), "SELECT source FROM wearable_monthly WHERE month = '2025-01'") == [
+        {"source": "garmin"}
+    ]
 
 
 def test_api_oura_today_returns_the_pre_041_row(oura_account):
     headers = {"Authorization": "Bearer test-key-123"}
-    assert oura_account.get("/api/oura/today", headers=headers).json() == TODAY_ROW
-    assert oura_account.get("/api/summary", headers=headers).json()["oura_latest"] == TODAY_ROW
+    expected = json.dumps(TODAY_ROW, sort_keys=True)
+    assert json.dumps(oura_account.get("/api/oura/today", headers=headers).json(), sort_keys=True) == expected
+    summary = oura_account.get("/api/summary", headers=headers).json()
+    assert json.dumps(summary["oura_latest"], sort_keys=True) == expected
 
 
-def test_briefing_summary_and_markdown_export_read_the_pre_041_values(migrated, monkeypatch):
+def test_briefing_summary_and_markdown_export_read_the_pre_041_values(mixed, monkeypatch):
     from app.services import experiment_summary
     from app.services.briefing import _gather_context
     from app.services.markdown_export import export_markdown
@@ -358,7 +489,7 @@ def test_briefing_summary_and_markdown_export_read_the_pre_041_values(migrated, 
     monkeypatch.setattr(experiment_summary, "call_llm", capture)
 
     async def scenario():
-        db = await _open(migrated)
+        db = await _open(mixed)
         try:
             context = await _gather_context(db, TODAY)
             for week in (1, 2):
@@ -371,6 +502,10 @@ def test_briefing_summary_and_markdown_export_read_the_pre_041_values(migrated, 
     context, markdown = asyncio.run(scenario())
     assert "Today's Oura: sleep=81, readiness=77, HRV=46, RHR=52" in context
     assert f"  {_day(0)} | Sleep:81 Readiness:77 HRV:45.6 RHR:52.4 Steps:None Deep:1.31h" in "".join(prompts)
+    for prompt in prompts:
+        oura_dates = [line.split(" | ")[0] for line in prompt.splitlines() if re.match(r"  \S+ \| Sleep:", line)]
+        assert oura_dates == sorted(set(oura_dates))
+        assert oura_dates
     section = markdown[markdown.index("## Oura Ring Data") : markdown.index("## Experiments")]
     assert section == MARKDOWN_OURA
 
@@ -405,14 +540,14 @@ def test_a_pre_041_export_imports_into_source_oura_rows(tmp_path):
     }
 
 
-def test_an_oura_sync_after_the_migration_adds_no_duplicate_experiment_entries(migrated, monkeypatch):
+def test_an_oura_sync_after_the_migration_adds_no_duplicate_experiment_entries(mixed, monkeypatch):
     from app.services import oura_api
 
     async def token(_db):
         return "token"
 
     async def daily(_token, _start, _end):
-        return {}, {"daily_sleep"}
+        return {_day(0): {"sleep_score": 81}}, {"daily_sleep"}
 
     async def workouts(_token, _start, _end):
         return [
@@ -445,7 +580,7 @@ def test_an_oura_sync_after_the_migration_adds_no_duplicate_experiment_entries(m
     monkeypatch.setattr(oura_api, "fetch_oura_workouts", workouts)
 
     async def scenario():
-        db = await _open(migrated)
+        db = await _open(mixed)
         try:
             for _ in range(2):
                 await oura_api.sync_oura_from_api(db, days_back=3)
@@ -453,9 +588,13 @@ def test_an_oura_sync_after_the_migration_adds_no_duplicate_experiment_entries(m
             await db.close()
 
     asyncio.run(scenario())
-    entries = _rows(migrated, "SELECT source, source_ref, value FROM experiment_entries ORDER BY source_ref")
+    entries = _rows(mixed, "SELECT source, source_ref, value FROM experiment_entries ORDER BY source_ref")
     assert entries == [
         {"source": "oura", "source_ref": "oura-w-1", "value": 42},
         {"source": "oura", "source_ref": "oura-w-3", "value": 25},
     ]
-    assert len(_rows(migrated, "SELECT id FROM wearable_workouts")) == 3
+    assert len(_rows(mixed, "SELECT id FROM wearable_workouts WHERE source = 'oura'")) == 3
+    month_scores = [81] + [70 + i for i in range(1, 9) if _day(i)[:7] == MONTH]
+    assert _rows(mixed, f"SELECT sleep_score FROM wearable_monthly WHERE source = 'oura' AND month = '{MONTH}'") == [  # noqa: S608
+        {"sleep_score": round(sum(month_scores) / len(month_scores), 1)}
+    ]
