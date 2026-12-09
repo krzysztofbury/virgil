@@ -876,6 +876,19 @@ Daily data is stored in `wearable_daily` with `source = 'oura'` (per-day) and ag
 - Resting HR, lowest HR, HRV
 - Stress (high) and Recovery (rest) — displayed in minutes
 
+### Reading wearable data over REST and MCP
+Both take the same credential and scope (`read`) as the rest of the API:
+
+- `get_wearable_stats` → `GET /api/wearables/today?source=oura|garmin`: the
+  newest synced day as one device's whole row, with the neutral column names of
+  `wearable_daily` (stress in minutes) and `source` naming the device. Without
+  `source`, the newest date answers with the account's main device's row, or
+  the other device's row when only it has that date. With `source`, that
+  device's newest row, and 404 when it has none. Any other `source` is refused
+  with 422.
+- `get_oura_stats` → `GET /api/oura/today`: Oura rows only, with the pre-041
+  field names and stress in seconds, as before Garmin existed.
+
 ## Markdown Export
 
 Settings > Data downloads a readable markdown summary, for reading or pasting into an AI assistant. It is built on request and nothing is written on the server. Choose the sections and the time range:
