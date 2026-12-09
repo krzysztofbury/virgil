@@ -659,7 +659,9 @@ def test_the_wearables_page_filters_by_device_and_draws_garmin_body_battery(site
         page.goto(f"{base}/oura/hrv")
         page.wait_for_load_state("networkidle")
         assert page.url == f"{base}/wearables/hrv"
-        monthly = page.evaluate("() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.map(d => d.label)")
+        monthly = page.evaluate(
+            "() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.map(d => d.label)"
+        )
         assert monthly == ["Oura - HRV", "Garmin - HRV"]
         assert _painted_share(page, "bodyBatteryChart") > 0.005
         for canvas in ("dailyTrendChart-oura", "dailyTrendChart-garmin", "bodyBatteryChart", "monthlyChart"):

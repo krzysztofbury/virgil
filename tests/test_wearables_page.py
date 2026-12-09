@@ -56,7 +56,12 @@ def two_devices(auth_client):
     _execute(
         (
             "INSERT INTO wearable_monthly (month, source, sleep_score) VALUES (?, ?, ?)",
-            [(_month(2), "oura", 80.0), (_month(1), "oura", 82.0), (_month(1), "garmin", 21.0), (_month(0), "garmin", 23.0)],
+            [
+                (_month(2), "oura", 80.0),
+                (_month(1), "oura", 82.0),
+                (_month(1), "garmin", 21.0),
+                (_month(0), "garmin", 23.0),
+            ],
         ),
         (
             "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, hrv_avg, resting_hr, steps) "
@@ -202,9 +207,7 @@ def test_the_month_form_offers_the_devices_with_the_primary_one_chosen(two_devic
 
 
 def _post(client, path: str, data: dict):
-    return client.post(
-        path, data={**data, "_csrf_token": csrf_token(client, "/wearables")}, follow_redirects=False
-    )
+    return client.post(path, data={**data, "_csrf_token": csrf_token(client, "/wearables")}, follow_redirects=False)
 
 
 def test_a_month_typed_in_goes_to_the_chosen_device_only(two_devices):

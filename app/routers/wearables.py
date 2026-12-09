@@ -108,7 +108,9 @@ async def _yesterday_fallback(db, today: date, row: dict | None) -> dict:
     )
     if not rows:
         return {}
-    return {key: rows[0][key] for key in ("activity_score", "steps") if row.get(key) is None and rows[0][key] is not None}
+    return {
+        key: rows[0][key] for key in ("activity_score", "steps") if row.get(key) is None and rows[0][key] is not None
+    }
 
 
 def _in(shown: list[str]) -> tuple[str, tuple]:
@@ -127,10 +129,7 @@ async def wearables_page(
     primary = await effective_primary_source(db)
     present = [s for s in source_order(primary) if s in await _sources_with_data(db)]
     selected = source if source in SOURCES else ALL_SOURCES
-    if selected == ALL_SOURCES:
-        shown = present or [primary]
-    else:
-        shown = [selected]
+    shown = (present or [primary]) if selected == ALL_SOURCES else [selected]
     in_shown, shown_args = _in(shown)
     several = len(present) > 1
 
@@ -198,9 +197,7 @@ async def wearables_page(
     garmin = None
     if "garmin" in shown and "garmin" in present:
         days = [r for r in reversed(daily_rows) if r["source"] == "garmin"]
-        battery = {
-            key: [r.get(f"body_battery_{key}") for r in days] for key in ("morning", "high", "low")
-        }
+        battery = {key: [r.get(f"body_battery_{key}") for r in days] for key in ("morning", "high", "low")}
         latest = {
             r["metric"]: dict(r)
             for r in await db.execute_fetchall(

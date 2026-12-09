@@ -372,10 +372,10 @@ from app.routers import (  # noqa: E402
     life_scores,
     onboarding,
     oura,
-    wearables,
     oura_webhook,
     settings,
     training,
+    wearables,
 )
 
 app.include_router(admin.router)
