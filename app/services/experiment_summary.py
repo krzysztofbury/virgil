@@ -2,6 +2,7 @@ import logging
 from datetime import date, timedelta
 
 from app.services.llm import call_llm, llm_available
+from app.services.wearable_source import SOURCE_NAMES, day_rows, effective_primary_source
 
 SUMMARY_JOB_KIND = "experiment_summary"
 SUMMARY_MAX_CHARS = 8000
@@ -65,11 +66,8 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
     )
     week_cfg = dict(week_cfg[0]) if week_cfg else {"target_min": 0, "target_max": 0, "label": ""}
 
-    oura = await db.execute_fetchall(
-        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date >= ? AND date <= ? ORDER BY date",
-        (week_start.isoformat(), week_end.isoformat()),
-    )
-    oura = [dict(r) for r in oura]
+    oura = await day_rows(db, week_start.isoformat(), week_end.isoformat())
+    primary = await effective_primary_source(db)
 
     daily_logs = await db.execute_fetchall(
         "SELECT * FROM daily_logs WHERE date >= ? AND date <= ? ORDER BY date",
@@ -114,9 +112,10 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
             f"  {o['date']} | Sleep:{o.get('sleep_score', '?')} Readiness:{o.get('readiness_score', '?')} "
             f"HRV:{o.get('hrv_avg', '?')} RHR:{o.get('resting_hr', '?')} Steps:{o.get('steps', '?')} "
             f"Deep:{o.get('deep_sleep_hours', '?')}h"
+            + ("" if o["source"] == primary else f" ({SOURCE_NAMES[o['source']]})")
             for o in oura
         )
-        or "  No Oura data."
+        or "  No wearable data."
     )
 
     energy_text = (
@@ -162,7 +161,7 @@ async def build_week_summary(db, experiment_id: int, week_number: int) -> str:
 {entries_heading}
 {entries_text}
 
-### Oura Ring Data
+### Wearable Data
 {oura_text}
 
 ### Daily Logs

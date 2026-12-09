@@ -42,8 +42,10 @@ have data for the same day.
 
 ## Consequences
 
-- Until the primary-source change lands, every reader asks for
-  `source = 'oura'`, which is all an account holds.
+- The setting is `wearable_primary_source` (#330). While it is unset, Oura
+  comes first, so an account with one device sees no change and no choice.
+  A date that already holds experiment entries from one device is not fed
+  by the other after a switch, so the switch cannot double those minutes.
 - `/api/oura/today` and `/api/summary` keep the pre-041 Oura field names and
   stress seconds for existing API and MCP callers.
 - An export made before migration 041 still imports: its `oura_*` tables load

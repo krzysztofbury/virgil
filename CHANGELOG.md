@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Settings > Integrations lets an account with data from two wearables pick
+  its main device (#330). The dashboard card, the briefing, baselines and
+  experiment summaries show the main device's whole row for a day, or the
+  other device's row when the main one has none, and the dashboard card then
+  says which device it shows. A baseline compares only days of the same
+  device. Only the main device's workouts feed experiments, and switching the
+  main device neither rewrites nor doubles the entries already added. The
+  choice travels in data exports. An account with one device sees no change.
 - ADR 0047 records the wearable data decisions for Garmin support (#57):
   source-neutral tables, the primary-source rule, and signing in to Garmin
   through the unofficial `python-garminconnect` library, with its risks.

@@ -2,9 +2,10 @@
 
 Every database here starts at migration 040 with synthetic Oura rows, the shape
 an account had before the move, and is then migrated to head. Most then get
-`garmin` rows with other values beside them, which no reader may show until the
-primary-source rule exists. The answers the pages, the API, the briefing and
-the summaries give are the ones the pre-041 code gave for the same rows. The
+`garmin` rows with other values beside them, which no reader shows while an
+Oura row exists for the same date and no primary source is chosen. The answers
+the pages, the API, the briefing and the summaries give are the ones the
+pre-041 code gave for the same rows. The
 Markdown export's monthly stress line is the one exception: it prints whole
 minutes, labelled `min`, where the pre-041 export printed Oura's seconds.
 """
@@ -438,9 +439,9 @@ def test_dashboard_shows_the_pre_041_oura_card(oura_account):
         assert fragment in page
 
 
-def test_dashboard_without_an_oura_day_today_shows_the_latest_oura_month(oura_account):
+def test_dashboard_without_a_wearable_day_today_shows_the_latest_oura_month(oura_account):
     with closing(sqlite3.connect(user_db_path())) as conn:
-        conn.execute("DELETE FROM wearable_daily WHERE source = 'oura' AND date = ?", (_day(0),))
+        conn.execute("DELETE FROM wearable_daily WHERE date = ?", (_day(0),))
         conn.commit()
     assert f"76 Sleep 75 Readiness 44 HRV 8400 Steps {MONTH}" in _text(oura_account.get("/").text)
 

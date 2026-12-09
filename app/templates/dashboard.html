@@ -95,8 +95,11 @@
 <h2 class="section-title section-group-title">{{ _("Insights") }}</h2>
 
 <div class="section">
-    <div class="section-title">Oura</div>
+    <div class="section-title">{{ wearable_name }}</div>
     <div class="card">
+        {% if wearable_fallback %}
+        <p class="wearable-fallback">{% trans source=wearable_fallback.source, primary=wearable_fallback.primary %}From {{ source }}: {{ primary }} has no data for this.{% endtrans %}</p>
+        {% endif %}
         {% if oura_today %}
         <div class="stat-grid">
             <div class="stat-card">

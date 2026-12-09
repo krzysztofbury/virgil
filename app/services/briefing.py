@@ -6,6 +6,7 @@ from app.services.experiment_weeks import experiment_week_number
 from app.services.habits import list_habits
 from app.services.llm import call_llm
 from app.services.streak import get_streak
+from app.services.wearable_source import SOURCE_NAMES, day_row
 
 logger = logging.getLogger(__name__)
 
@@ -40,9 +41,8 @@ async def _gather_context(db, today: date) -> str:
         if log.get("notes"):
             parts.append(f"  Notes: {log['notes']}")
 
-    oura = await db.execute_fetchall("SELECT * FROM wearable_daily WHERE source = 'oura' AND date = ?", (today_iso,))
-    if oura:
-        o = dict(oura[0])
+    o = await day_row(db, today_iso)
+    if o:
         metrics = []
         if o.get("sleep_score"):
             metrics.append(f"sleep={o['sleep_score']}")
@@ -53,7 +53,7 @@ async def _gather_context(db, today: date) -> str:
         if o.get("resting_hr"):
             metrics.append(f"RHR={o['resting_hr']:.0f}")
         if metrics:
-            parts.append(f"Today's Oura: {', '.join(metrics)}")
+            parts.append(f"Today's {SOURCE_NAMES[o['source']]}: {', '.join(metrics)}")
 
     exps = await db.execute_fetchall(
         "SELECT title, num_weeks, start_date FROM experiments WHERE status = 'active' LIMIT 3"

@@ -117,23 +117,22 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             latest_meas = dict(ls_meas[0])
             prev_meas = dict(ls_meas[1]) if len(ls_meas) > 1 else None
 
-    oura_daily_row = await db.execute_fetchall(
-        "SELECT * FROM wearable_daily WHERE source = 'oura' AND date = ?", (today.isoformat(),)
-    )
-    oura_today = dict(oura_daily_row[0]) if oura_daily_row else None
-    # Why: a 74 says little until it is "+4 vs 7-day avg", as the Oura page shows readiness.
     from app.services.oura_baseline import baselines_for
+    from app.services.wearable_source import SOURCE_NAMES, day_row, fallback_note, latest_month_row
 
+    oura_today = await day_row(db, today.isoformat())
+    # Why: a 74 says little until it is "+4 vs 7-day avg", as the Oura page shows readiness.
     oura_versus = await baselines_for(
         db, today, oura_today, ("sleep_score", "readiness_score", "hrv_avg", "resting_hr")
     )
 
-    # Why: activity and steps are often missing early in the day, so they fall back to yesterday.
+    # Why: activity and steps are often missing early in the day, so they fall back to the same device's yesterday.
     yesterday_fallback = {}
     if oura_today and (oura_today.get("activity_score") is None or oura_today.get("steps") is None):
         yesterday_str = (today - timedelta(days=1)).isoformat()
         yd_row = await db.execute_fetchall(
-            "SELECT activity_score, steps FROM wearable_daily WHERE source = 'oura' AND date = ?", (yesterday_str,)
+            "SELECT activity_score, steps FROM wearable_daily WHERE source = ? AND date = ?",
+            (oura_today["source"], yesterday_str),
         )
         if yd_row:
             yd = dict(yd_row[0])
@@ -142,8 +141,10 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             if oura_today.get("steps") is None and yd.get("steps") is not None:
                 yesterday_fallback["steps"] = yd["steps"]
 
-    oura = await db.execute_fetchall("SELECT * FROM wearable_monthly WHERE source = 'oura' ORDER BY month DESC LIMIT 1")
-    latest_oura = dict(oura[0]) if oura else None
+    latest_oura = None if oura_today else await latest_month_row(db)
+    wearable_row = oura_today or latest_oura
+    wearable_name = SOURCE_NAMES[wearable_row["source"]] if wearable_row else SOURCE_NAMES["oura"]
+    wearable_fallback = await fallback_note(db, wearable_row)
 
     # Why: the second scored assessment is what changes and the dashed outline compare to; a note stays in History.
     score_rows = await db.execute_fetchall(
@@ -326,6 +327,8 @@ async def dashboard(request: Request, job_id: int | None = Query(None, ge=1)):
             "oura_today": oura_today,
             "yesterday_fallback": yesterday_fallback,
             "latest_oura": latest_oura,
+            "wearable_name": wearable_name,
+            "wearable_fallback": wearable_fallback,
             "oura_freshness": await oura_sync_freshness(db),
             "latest_score": latest_score,
             "previous_score": previous_score,
