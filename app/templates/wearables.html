@@ -226,8 +226,9 @@
     <div class="stat-grid">
         {% for reading in garmin.fitness %}
         <div class="stat-card" title="{{ reading.date }}">
-            <div class="stat-value">{{ reading.display }}{% if reading.unit and not reading.label %}<small> {{ reading.unit }}</small>{% endif %}</div>
-            <div class="stat-label">{{ _(reading.name) }} <small class="text-muted">{{ reading.date }}</small></div>
+            <div class="stat-value{{ ' is-text' if reading.label else '' }}">{{ reading.display }}{% if reading.unit and not reading.label %}<small> {{ reading.unit }}</small>{% endif %}</div>
+            <div class="stat-label">{{ _(reading.name) }}</div>
+            <small class="text-muted">{{ reading.date }}</small>
         </div>
         {% endfor %}
     </div>
