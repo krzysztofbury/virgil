@@ -22,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failing Garmin reports "could not be reached" and costs no code.
   Disconnect deletes the tokens and keeps synced data, and tokens Garmin
   refuses show the same reconnect prompt as Oura. No data syncs yet.
+- Settings > Integrations lets an account with data from two wearables pick
+  its main device (#330). The dashboard card, the briefing, baselines and
+  experiment summaries show the main device's whole row for a day, or the
+  other device's row when the main one has none, and the dashboard card then
+  says which device it shows. A baseline compares only days of the same
+  device. Only the main device's workouts feed experiments, and switching the
+  main device neither rewrites nor doubles the entries already added. The
+  choice travels in data exports. An account with one device sees no change.
+- ADR 0047 records the wearable data decisions for Garmin support (#57):
+  source-neutral tables, the primary-source rule, and signing in to Garmin
+  through the unofficial `python-garminconnect` library, with its risks.
 - `deploy.py release` ends its "Evidence for the release record" block with
   `Service images:`, the image and digest each Compose service's running
   container uses (`virgil`, `cloudflared`), read in the same host session as
@@ -34,6 +45,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Migration 041 moves Oura data into source-neutral tables (#329):
+  `wearable_daily`, `wearable_monthly` and `wearable_workouts` take every
+  `oura_daily`, `oura_monthly` and `oura_workouts` row with `source = 'oura'`,
+  `wearable_fitness` is added empty, and the old tables are dropped. The move
+  is one-way. Pages, the briefing, baselines, experiment summaries and
+  `/api/oura/today` give the same answers. Stress is stored in minutes rather
+  than Oura's seconds, so the Markdown export's monthly stress totals of a
+  synced month read in whole minutes; a month typed in by hand keeps its numbers.
+  The export's stress line and the monthly form's stress fields now name the
+  unit (`min`).
+  The data export names the new tables (Polish labels included), and an
+  export made before the migration still imports into `source = 'oura'` rows.
 - The escalation policy lets the approver merge additive migrations, read-only
   API endpoints and MCP tools behind their neighbours' scope, and minor or
   patch updates of already locked packages when every review passed and CI is
@@ -42,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential and scope handling, third-party credentials, new dependencies,
   other `pyproject.toml` changes, check baselines, backup and import code, and
   legal copy go to the owner.
+- The chief of staff runs one agent at a time on this board (`max_parallel`
+  1 in `.agents/cos.json`), so two long runs no longer share the usage limit.
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
   smoke test still cannot skip there (#317). Only pull request runs share a

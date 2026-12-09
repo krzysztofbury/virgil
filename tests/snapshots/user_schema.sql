@@ -64,6 +64,9 @@ CREATE UNIQUE INDEX idx_training_exercises_name_nocase ON training_exercises(nam
 -- index idx_training_sessions_date_id
 CREATE INDEX idx_training_sessions_date_id ON training_sessions(date, id DESC);
 
+-- index idx_wearable_workouts_date
+CREATE INDEX idx_wearable_workouts_date ON wearable_workouts(date);
+
 -- index uq_entry_source
 CREATE UNIQUE INDEX uq_entry_source ON experiment_entries(experiment_id, source, source_ref) WHERE source != 'manual';
 
@@ -547,64 +550,6 @@ CREATE TABLE llm_publications (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- table oura_daily
-CREATE TABLE oura_daily (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL UNIQUE,
-    sleep_score INTEGER,
-    readiness_score INTEGER,
-    activity_score INTEGER,
-    steps INTEGER,
-    sleep_duration_hours REAL,
-    deep_sleep_hours REAL,
-    rem_sleep_hours REAL,
-    resting_hr REAL,
-    lowest_hr REAL,
-    avg_hrv REAL,
-    stress_high INTEGER,
-    stress_medium INTEGER,
-    stress_low INTEGER,
-    stress_rest INTEGER,
-    created_at TEXT DEFAULT (datetime('now'))
-);
-
--- table oura_monthly
-CREATE TABLE oura_monthly (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    month TEXT NOT NULL UNIQUE,
-    sleep_score REAL,
-    readiness REAL,
-    activity REAL,
-    steps INTEGER,
-    sleep_duration REAL,
-    deep_sleep REAL,
-    rem_sleep REAL,
-    rhr REAL,
-    lowest_hr REAL,
-    hrv REAL,
-    cardiovascular_age INTEGER,
-    stress_normal INTEGER,
-    stress_stressful INTEGER,
-    stress_restored INTEGER,
-    notes TEXT DEFAULT '',
-    created_at TEXT DEFAULT (datetime('now'))
-);
-
--- table oura_workouts
-CREATE TABLE oura_workouts (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL,
-    activity TEXT NOT NULL,
-    duration_minutes INTEGER NOT NULL DEFAULT 0,
-    calories REAL,
-    distance_meters REAL,
-    intensity TEXT DEFAULT '',
-    start_datetime TEXT,
-    end_datetime TEXT,
-    oura_id TEXT NOT NULL UNIQUE,
-    created_at TEXT DEFAULT (datetime('now'))
-);
-
 -- table pmo_events
 CREATE TABLE "pmo_events" (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -678,4 +623,107 @@ CREATE TABLE user_profiles (
             onboarding_step INTEGER DEFAULT 0,
             created_at TEXT DEFAULT (datetime('now')),
             updated_at TEXT DEFAULT (datetime('now'))
+        );
+
+-- table wearable_daily
+CREATE TABLE wearable_daily (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            source TEXT NOT NULL CHECK(source IN ('oura', 'garmin')),
+            sleep_score INTEGER,
+            sleep_hours REAL,
+            deep_sleep_hours REAL,
+            rem_sleep_hours REAL,
+            light_sleep_hours REAL,
+            awake_hours REAL,
+            bedtime TEXT,
+            wake_time TEXT,
+            sleep_respiration REAL,
+            spo2_avg REAL,
+            spo2_low REAL,
+            resting_hr REAL,
+            lowest_hr REAL,
+            hrv_avg REAL,
+            hrv_status TEXT,
+            readiness_score INTEGER,
+            body_battery_morning INTEGER,
+            body_battery_high INTEGER,
+            body_battery_low INTEGER,
+            body_battery_charged INTEGER,
+            body_battery_drained INTEGER,
+            recovery_hours REAL,
+            activity_score INTEGER,
+            steps INTEGER,
+            active_calories REAL,
+            total_calories REAL,
+            floors REAL,
+            intensity_minutes_moderate INTEGER,
+            intensity_minutes_vigorous INTEGER,
+            stress_high_min REAL,
+            stress_medium_min REAL,
+            stress_low_min REAL,
+            stress_rest_min REAL,
+            stress_avg REAL,
+            created_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(date, source)
+        );
+
+-- table wearable_fitness
+CREATE TABLE wearable_fitness (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            source TEXT NOT NULL CHECK(source IN ('oura', 'garmin')),
+            metric TEXT NOT NULL CHECK(metric IN ('vo2max', 'fitness_age', 'training_status', 'acute_load', 'chronic_load', 'load_balance', 'endurance_score', 'hill_score', 'lactate_threshold_hr', 'lactate_threshold_pace', 'cycling_ftp')),
+            value REAL,
+            label TEXT,
+            created_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(date, source, metric)
+        );
+
+-- table wearable_monthly
+CREATE TABLE wearable_monthly (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            month TEXT NOT NULL,
+            source TEXT NOT NULL CHECK(source IN ('oura', 'garmin')),
+            sleep_score REAL,
+            readiness_score REAL,
+            activity_score REAL,
+            steps INTEGER,
+            sleep_hours REAL,
+            deep_sleep_hours REAL,
+            rem_sleep_hours REAL,
+            resting_hr REAL,
+            lowest_hr REAL,
+            hrv_avg REAL,
+            cardiovascular_age INTEGER,
+            stress_high_min REAL,
+            stress_low_min REAL,
+            stress_rest_min REAL,
+            notes TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(month, source)
+        );
+
+-- table wearable_workouts
+CREATE TABLE wearable_workouts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source TEXT NOT NULL CHECK(source IN ('oura', 'garmin')),
+            source_id TEXT NOT NULL,
+            date TEXT NOT NULL,
+            activity TEXT NOT NULL,
+            start_datetime TEXT,
+            end_datetime TEXT,
+            duration_minutes INTEGER NOT NULL DEFAULT 0,
+            distance_meters REAL,
+            calories REAL,
+            intensity TEXT DEFAULT '',
+            avg_hr REAL,
+            max_hr REAL,
+            aerobic_effect REAL,
+            anaerobic_effect REAL,
+            training_load REAL,
+            perceived_effort INTEGER,
+            feel INTEGER,
+            created_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(source, source_id)
         );

@@ -1,3 +1,4 @@
+import math
 from datetime import date, timedelta
 
 from app.db import get_setting
@@ -30,6 +31,15 @@ def _fmt_val(val) -> str:
     if isinstance(val, float) and val.is_integer():
         return str(int(val))
     return str(val)
+
+
+def _fmt_minutes(val) -> str:
+    """Format a minute total as whole minutes with its unit, as the Oura page shows them."""
+    if val is None:
+        return ""
+    if isinstance(val, int | float) and math.isfinite(val):
+        return f"{round(val)} min"
+    return f"{_fmt_val(val)} min"
 
 
 def _date_range_for_scope(scope: str) -> tuple[str, str]:
@@ -227,7 +237,7 @@ async def _section_oura(db, start: str, end: str) -> list[str]:
     start_month = start[:7]
     end_month = end[:7]
     rows = await db.execute_fetchall(
-        "SELECT * FROM oura_monthly WHERE month BETWEEN ? AND ? ORDER BY month",
+        "SELECT * FROM wearable_monthly WHERE source = 'oura' AND month BETWEEN ? AND ? ORDER BY month",
         (start_month, end_month),
     )
     data = [dict(r) for r in rows]
@@ -237,15 +247,15 @@ async def _section_oura(db, start: str, end: str) -> list[str]:
     lines = ["## Oura Ring Data", ""]
     metrics = [
         ("sleep_score", "Sleep Score", ""),
-        ("readiness", "Readiness", ""),
-        ("activity", "Activity", ""),
+        ("readiness_score", "Readiness", ""),
+        ("activity_score", "Activity", ""),
         ("steps", "Steps", ""),
-        ("sleep_duration", "Sleep Duration", " h"),
-        ("deep_sleep", "Deep Sleep", " h"),
-        ("rem_sleep", "REM Sleep", " h"),
-        ("rhr", "Resting HR", " bpm"),
+        ("sleep_hours", "Sleep Duration", " h"),
+        ("deep_sleep_hours", "Deep Sleep", " h"),
+        ("rem_sleep_hours", "REM Sleep", " h"),
+        ("resting_hr", "Resting HR", " bpm"),
         ("lowest_hr", "Lowest HR", " bpm"),
-        ("hrv", "HRV", " ms"),
+        ("hrv_avg", "HRV", " ms"),
         ("cardiovascular_age", "Cardio Age", ""),
     ]
     for key, title, unit in metrics:
@@ -256,14 +266,14 @@ async def _section_oura(db, start: str, end: str) -> list[str]:
                 lines.append(f"* {month}: {_fmt_val(val)}{unit}")
             lines.append("")
 
-    stress_data = [d for d in data if d.get("stress_normal") is not None]
+    stress_data = [d for d in data if d.get("stress_low_min") is not None]
     if stress_data:
         lines.append("### Stress")
         for d in stress_data:
             lines.append(
-                f"* {d['month']}: {d.get('stress_normal', 0)} normal, "
-                f"{d.get('stress_stressful', 0)} stressful, "
-                f"{d.get('stress_restored', 0)} restored"
+                f"* {d['month']}: {_fmt_minutes(d['stress_low_min'])} normal, "
+                f"{_fmt_minutes(d['stress_high_min'])} stressful, "
+                f"{_fmt_minutes(d['stress_rest_min'])} restored"
             )
         lines.append("")
 

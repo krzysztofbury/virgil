@@ -194,6 +194,18 @@ async def sensitive_db(request: Request, db: ApiDb):
 SensitiveDb = Annotated[aiosqlite.Connection, Depends(sensitive_db)]
 
 
+# Why: API callers read the Oura row by its pre-wearable names, with stress in Oura's seconds.
+OURA_LATEST_SQL = """SELECT id, date, sleep_score, readiness_score, activity_score, steps,
+    sleep_hours AS sleep_duration_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr,
+    hrv_avg AS avg_hrv,
+    CAST(ROUND(stress_high_min * 60) AS INTEGER) AS stress_high,
+    CAST(ROUND(stress_medium_min * 60) AS INTEGER) AS stress_medium,
+    CAST(ROUND(stress_low_min * 60) AS INTEGER) AS stress_low,
+    CAST(ROUND(stress_rest_min * 60) AS INTEGER) AS stress_rest,
+    created_at
+FROM wearable_daily WHERE source = 'oura' ORDER BY date DESC LIMIT 1"""
+
+
 @router.get("/summary")
 async def api_summary(request: Request, db: ApiDb):
     """Today's snapshot: daily habits, the first Freedom habit's streak (key "freedom"; null
@@ -222,7 +234,7 @@ async def api_summary(request: Request, db: ApiDb):
             streak_days, last_relapse = 0, None
         freedom = {"streak_days": streak_days, "last_relapse": last_relapse.isoformat() if last_relapse else None}
 
-    oura_rows = await db.execute_fetchall("SELECT * FROM oura_daily ORDER BY date DESC LIMIT 1")
+    oura_rows = await db.execute_fetchall(OURA_LATEST_SQL)
 
     week_start = (today - timedelta(days=today.weekday())).isoformat()
     sess = await db.execute_fetchall(
@@ -247,7 +259,7 @@ async def api_summary(request: Request, db: ApiDb):
 @router.get("/oura/today")
 async def api_oura_today(db: ApiDb):
     """Latest synced Oura vitals (may lag today by one sync interval)."""
-    rows = await db.execute_fetchall("SELECT * FROM oura_daily ORDER BY date DESC LIMIT 1")
+    rows = await db.execute_fetchall(OURA_LATEST_SQL)
     if not rows:
         raise HTTPException(status_code=404, detail="No Oura data")
     return dict(rows[0])

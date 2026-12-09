@@ -95,8 +95,11 @@
 <h2 class="section-title section-group-title">{{ _("Insights") }}</h2>
 
 <div class="section">
-    <div class="section-title">Oura</div>
+    <div class="section-title">{{ wearable_name }}</div>
     <div class="card">
+        {% if wearable_fallback %}
+        <p class="wearable-fallback">{% trans source=wearable_fallback.source, primary=wearable_fallback.primary %}From {{ source }}: {{ primary }} has no data for this.{% endtrans %}</p>
+        {% endif %}
         {% if oura_today %}
         <div class="stat-grid">
             <div class="stat-card">
@@ -110,9 +113,9 @@
                 {{ versus('readiness_score') }}
             </div>
             <div class="stat-card">
-                <div class="stat-value">{{ oura_today.avg_hrv|round|int if oura_today.avg_hrv else '-' }}</div>
+                <div class="stat-value">{{ oura_today.hrv_avg|round|int if oura_today.hrv_avg else '-' }}</div>
                 <div class="stat-label">{{ _("HRV") }}</div>
-                {{ versus('avg_hrv') }}
+                {{ versus('hrv_avg') }}
             </div>
             <div class="stat-card">
                 <div class="stat-value">{{ oura_today.resting_hr|round|int if oura_today.resting_hr else '-' }}</div>
@@ -142,10 +145,10 @@
             </div>
             {% endif %}
         </div>
-        {% if oura_today.stress_high is not none or oura_today.stress_rest is not none %}
+        {% if oura_today.stress_high_min is not none or oura_today.stress_rest_min is not none %}
         <div style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;">
-            {% if oura_today.stress_high %}<small>{{ _("Stress:") }} <strong>{{ (oura_today.stress_high / 60)|round|int }}min</strong></small>{% endif %}
-            {% if oura_today.stress_rest %}<small>{{ _("Recovery:") }} <strong>{{ (oura_today.stress_rest / 60)|round|int }}min</strong></small>{% endif %}
+            {% if oura_today.stress_high_min %}<small>{{ _("Stress:") }} <strong>{{ oura_today.stress_high_min|round|int }}min</strong></small>{% endif %}
+            {% if oura_today.stress_rest_min %}<small>{{ _("Recovery:") }} <strong>{{ oura_today.stress_rest_min|round|int }}min</strong></small>{% endif %}
         </div>
         {% endif %}
         <small>{{ _("Today") }}{% if oura_freshness %} &middot;{% endif %}</small> {% include "partials/oura_freshness.html" %}
@@ -156,11 +159,11 @@
                 <div class="stat-label">{{ _("Sleep") }}</div>
             </div>
             <div class="stat-card">
-                <div class="stat-value">{{ latest_oura.readiness|int if latest_oura.readiness else '-' }}</div>
+                <div class="stat-value">{{ latest_oura.readiness_score|int if latest_oura.readiness_score else '-' }}</div>
                 <div class="stat-label">{{ _("Readiness") }}</div>
             </div>
             <div class="stat-card">
-                <div class="stat-value">{{ latest_oura.hrv|int if latest_oura.hrv else '-' }}</div>
+                <div class="stat-value">{{ latest_oura.hrv_avg|int if latest_oura.hrv_avg else '-' }}</div>
                 <div class="stat-label">{{ _("HRV") }}</div>
             </div>
             <div class="stat-card">

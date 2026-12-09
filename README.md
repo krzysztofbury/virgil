@@ -827,9 +827,10 @@ Central registry migrations:
 - `feniks_daily`, `feniks_bricks` - Freedom day logs and bricks, keyed by habit
 - `pmo_events` - relapse/reset events, keyed by habit
 - `feniks_journal`, `feniks_pleasures` - the No Porn program's journal and pleasures, read by the Porn habit's `/api/freedom/porn/history` and the markdown download
-- `oura_daily` — Oura Ring per-day data (from API or webhook)
-- `oura_monthly` — Oura Ring monthly averages (computed from daily or manual)
-- `oura_workouts` — Oura workout data
+- `wearable_daily` - one row per day and wearable source (`oura` today), from API or webhook ([ADR 0047](docs/adr/0047-source-neutral-wearable-data.md))
+- `wearable_monthly` - monthly averages per source (computed from daily or entered by hand)
+- `wearable_workouts` - workouts per source; `source_id` is the device's own workout id
+- `wearable_fitness` - sparse fitness readings per day, source and metric (filled by no source yet)
 - `blood_markers` + `blood_results` — lab results
 - `life_scores` — periodic assessments
 - `goal_areas` + `goals` — life goals
@@ -876,7 +877,7 @@ partially registered webhook as fully active.
 Supported data types: `daily_sleep`, `daily_readiness`, `daily_activity`, `daily_stress`, `sleep`, `workout` (event types `create` + `update`).
 
 ### What Gets Synced
-Daily data is stored in `oura_daily` (per-day) and aggregated into `oura_monthly` (averages):
+Daily data is stored in `wearable_daily` with `source = 'oura'` (per-day) and aggregated into `wearable_monthly` (averages):
 - Sleep score, readiness score, activity score
 - Steps, sleep duration, deep sleep, REM sleep
 - Resting HR, lowest HR, HRV

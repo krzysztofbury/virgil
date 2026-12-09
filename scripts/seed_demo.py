@@ -75,9 +75,9 @@ async def _seed(db) -> None:
             )
         )
     await db.executemany(
-        "INSERT INTO oura_daily (date, sleep_score, readiness_score, activity_score, steps, "
-        "sleep_duration_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, avg_hrv) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, activity_score, steps, "
+        "sleep_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, hrv_avg) "
+        "VALUES (?,'oura',?,?,?,?,?,?,?,?,?,?)",
         oura,
     )
 
@@ -104,8 +104,9 @@ async def _seed(db) -> None:
             )
         )
     await db.executemany(
-        "INSERT INTO oura_monthly (month, sleep_score, readiness, activity, steps, "
-        "sleep_duration, deep_sleep, rem_sleep, rhr, lowest_hr, hrv) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO wearable_monthly (month, source, sleep_score, readiness_score, activity_score, steps, "
+        "sleep_hours, deep_sleep_hours, rem_sleep_hours, resting_hr, lowest_hr, hrv_avg) "
+        "VALUES (?,'oura',?,?,?,?,?,?,?,?,?,?)",
         months,
     )
 

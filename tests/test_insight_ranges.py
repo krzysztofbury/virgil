@@ -121,10 +121,12 @@ def test_personal_bests_follow_the_window(auth_client, user_rows, logged, shown_
 
 
 def test_oura_history_follows_the_window_but_the_baseline_does_not(auth_client, user_rows):
-    conn = user_rows("oura_daily")
+    conn = user_rows("wearable_daily")
     days = [(TODAY, 88)] + [(TODAY - timedelta(days=n), 70) for n in range(1, 8)] + [(TODAY - timedelta(weeks=5), 50)]
     for day, score in days:
-        conn.execute("INSERT INTO oura_daily (date, readiness_score) VALUES (?, ?)", (day.isoformat(), score))
+        conn.execute(
+            "INSERT INTO wearable_daily (date, source, readiness_score) VALUES (?, 'oura', ?)", (day.isoformat(), score)
+        )
     conn.commit()
 
     four = auth_client.get("/oura?weeks=4").text

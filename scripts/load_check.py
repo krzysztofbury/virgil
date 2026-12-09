@@ -116,8 +116,8 @@ async def _seed(users: int) -> list[str]:
                 today = date.today()
                 days = [(today - timedelta(days=i)).isoformat() for i in range(365)]
                 await db.executemany(
-                    "INSERT OR IGNORE INTO oura_daily (date, sleep_score, readiness_score, activity_score, steps, "
-                    "sleep_duration_hours, resting_hr, avg_hrv) VALUES (?,?,?,?,?,?,?,?)",
+                    "INSERT OR IGNORE INTO wearable_daily (date, source, sleep_score, readiness_score, activity_score, "
+                    "steps, sleep_hours, resting_hr, hrv_avg) VALUES (?,'oura',?,?,?,?,?,?,?)",
                     [
                         (d, 70 + i % 20, 72 + i % 15, 75 + i % 10, 6000 + i * 7 % 6000, 7.1, 55, 48)
                         for i, d in enumerate(days)

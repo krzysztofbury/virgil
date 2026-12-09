@@ -192,18 +192,18 @@ ENDPOINT_COLUMNS: dict[str, tuple[str, ...]] = {
     "daily_sleep": ("sleep_score",),
     "daily_readiness": ("readiness_score",),
     "daily_activity": ("activity_score", "steps"),
-    "daily_stress": ("stress_high", "stress_medium", "stress_low", "stress_rest"),
-    "sleep": ("sleep_duration_hours", "deep_sleep_hours", "rem_sleep_hours", "lowest_hr", "avg_hrv"),
+    "daily_stress": ("stress_high_min", "stress_medium_min", "stress_low_min", "stress_rest_min"),
+    "sleep": ("sleep_hours", "deep_sleep_hours", "rem_sleep_hours", "lowest_hr", "hrv_avg"),
     "heartrate": ("resting_hr",),
 }
 DAILY_ENDPOINT_ORDER = ("daily_sleep", "daily_readiness", "daily_activity", "daily_stress", "sleep", "heartrate")
 MONTHLY_ENDPOINT_COLUMNS: dict[str, tuple[str, ...]] = {
     "daily_sleep": ("sleep_score",),
-    "daily_readiness": ("readiness",),
-    "daily_activity": ("activity", "steps"),
-    "daily_stress": ("stress_normal", "stress_stressful", "stress_restored"),
-    "sleep": ("sleep_duration", "deep_sleep", "rem_sleep", "lowest_hr", "hrv"),
-    "heartrate": ("rhr",),
+    "daily_readiness": ("readiness_score",),
+    "daily_activity": ("activity_score", "steps"),
+    "daily_stress": ("stress_high_min", "stress_low_min", "stress_rest_min"),
+    "sleep": ("sleep_hours", "deep_sleep_hours", "rem_sleep_hours", "lowest_hr", "hrv_avg"),
+    "heartrate": ("resting_hr",),
 }
 _ALL_MONTHLY_COLUMNS = tuple(
     column for endpoint in DAILY_ENDPOINT_ORDER for column in MONTHLY_ENDPOINT_COLUMNS[endpoint]
@@ -350,6 +350,11 @@ async def _fetch_heartrate(client: httpx.AsyncClient, token: str, start: str, en
     return samples
 
 
+def _minutes(seconds: float | None) -> float | None:
+    """Oura counts stress time in seconds; the wearable tables hold minutes."""
+    return None if seconds is None else seconds / 60
+
+
 async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) -> tuple[dict[str, dict], set[str]]:
     """Fetch multiple Oura endpoints and merge into per-day dicts.
 
@@ -388,16 +393,10 @@ async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) ->
         for item in stress_data:
             d = item.get("day", "")
             if d:
-                summary = (
-                    item.get("stress_high", 0),
-                    item.get("stress_medium", 0),
-                    item.get("stress_low", 0),
-                    item.get("recovery_high", 0),
-                )
-                daily[d]["stress_high"] = summary[0]
-                daily[d]["stress_medium"] = summary[1]
-                daily[d]["stress_low"] = summary[2]
-                daily[d]["stress_rest"] = summary[3]
+                daily[d]["stress_high_min"] = _minutes(item.get("stress_high", 0))
+                daily[d]["stress_medium_min"] = _minutes(item.get("stress_medium", 0))
+                daily[d]["stress_low_min"] = _minutes(item.get("stress_low", 0))
+                daily[d]["stress_rest_min"] = _minutes(item.get("recovery_high", 0))
 
         # Why: Oura dates a sleep period by its start, so the evening before start_date is fetched too, and not stored.
         sleep_from = (date.fromisoformat(start_date) - timedelta(days=1)).isoformat()
@@ -415,11 +414,11 @@ async def fetch_oura_daily(access_token: str, start_date: str, end_date: str) ->
             total_sec = item.get("total_sleep_duration", 0) or 0
             deep_sec = item.get("deep_sleep_duration", 0) or 0
             rem_sec = item.get("rem_sleep_duration", 0) or 0
-            daily[d]["sleep_duration_hours"] = round(total_sec / 3600, 2) if total_sec else None
+            daily[d]["sleep_hours"] = round(total_sec / 3600, 2) if total_sec else None
             daily[d]["deep_sleep_hours"] = round(deep_sec / 3600, 2) if deep_sec else None
             daily[d]["rem_sleep_hours"] = round(rem_sec / 3600, 2) if rem_sec else None
             daily[d]["lowest_hr"] = item.get("lowest_heart_rate")
-            daily[d]["avg_hrv"] = item.get("average_hrv")
+            daily[d]["hrv_avg"] = item.get("average_hrv")
 
         hr_data = await _fetch_heartrate(client, access_token, start_date, end_date, ok_endpoints)
         hr_by_day: dict[str, list] = defaultdict(list)
@@ -475,14 +474,22 @@ async def fetch_oura_workouts(access_token: str, start_date: str, end_date: str)
 
 
 async def _auto_populate_experiments(db):
-    """Push oura_workouts into experiment_entries for active experiments with source_match configured."""
+    """Push the primary source's workouts into experiment_entries for active experiments with source_match configured.
+
+    A date that already holds an entry from another wearable keeps it alone, so switching the
+    primary source neither rewrites nor doubles the days fed before the switch.
+    """
+    from app.services.wearable_source import SOURCE_NAMES, SOURCES, effective_primary_source
+
+    source = await effective_primary_source(db)
+    (other,) = (candidate for candidate in SOURCES if candidate != source)
     exp_rows = await db.execute_fetchall("SELECT * FROM experiments WHERE status = 'active'")
     for row in exp_rows:
         exp = dict(row)
         start = date.fromisoformat(exp["start_date"])
         _, end = experiment_calendar(start, exp["num_weeks"])
 
-        # Why: Oura workouts carry minutes, so only duration metrics may auto-import.
+        # Why: wearable workouts carry minutes, so only duration metrics may auto-import.
         type_rows = await db.execute_fetchall(
             "SELECT * FROM experiment_activity_types "
             "WHERE experiment_id = ? AND source_match != '' AND kind = 'duration'",
@@ -500,24 +507,31 @@ async def _auto_populate_experiments(db):
                     match_map[name] = at["id"]
 
         workout_rows = await db.execute_fetchall(
-            "SELECT * FROM oura_workouts WHERE date >= ? AND date <= ?",
-            (start.isoformat(), end.isoformat()),
+            "SELECT * FROM wearable_workouts WHERE source = ? AND date >= ? AND date <= ?",
+            (source, start.isoformat(), end.isoformat()),
         )
+        fed_by_other = {
+            entry["date"]
+            for entry in await db.execute_fetchall(
+                "SELECT DISTINCT date FROM experiment_entries WHERE experiment_id = ? AND source = ?",
+                (exp["id"], other),
+            )
+        }
 
         for wr in workout_rows:
             w = dict(wr)
             activity_lower = w["activity"].lower()
             type_id = match_map.get(activity_lower)
-            if type_id is None:
+            if type_id is None or w["date"] in fed_by_other:
                 continue
-            notes = f"Oura: {w['activity']}"
+            notes = f"{SOURCE_NAMES[source]}: {w['activity']}"
             if w.get("intensity"):
                 notes += f" ({w['intensity']})"
             await db.execute(
                 "INSERT OR IGNORE INTO experiment_entries "
                 "(experiment_id, date, activity_type_id, value, notes, source, source_ref) "
-                "VALUES (?, ?, ?, ?, ?, 'oura', ?)",
-                (exp["id"], w["date"], type_id, w["duration_minutes"], notes, w["oura_id"]),
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (exp["id"], w["date"], type_id, w["duration_minutes"], notes, source, w["source_id"]),
             )
 
 
@@ -530,16 +544,17 @@ def _daily_upsert_sql_cached(ok_key: tuple[str, ...]) -> str:
     update_columns = [col for ep in DAILY_ENDPOINT_ORDER if ep in ok_key for col in ENDPOINT_COLUMNS[ep]]
     assert update_columns, f"No known endpoints in {ok_key}"
 
-    insert_cols = ", ".join(["date", *_ALL_DAILY_COLUMNS])
-    placeholders = ", ".join("?" * (len(_ALL_DAILY_COLUMNS) + 1))
+    insert_cols = ", ".join(["date", "source", *_ALL_DAILY_COLUMNS])
+    placeholders = ", ".join("?" * len(_ALL_DAILY_COLUMNS))
     set_clause = ", ".join(f"{col}=excluded.{col}" for col in update_columns)
     return (
-        f"INSERT INTO oura_daily ({insert_cols}) VALUES ({placeholders}) ON CONFLICT(date) DO UPDATE SET {set_clause}"
+        f"INSERT INTO wearable_daily ({insert_cols}) VALUES (?, 'oura', {placeholders}) "
+        f"ON CONFLICT(date, source) DO UPDATE SET {set_clause}"
     )
 
 
 def _daily_upsert_sql(ok_endpoints: set[str]) -> str:
-    """Build the oura_daily upsert restricted to columns whose endpoints succeeded.
+    """Build the Oura wearable_daily upsert restricted to columns whose endpoints succeeded.
 
     All identifiers come from the hardcoded ENDPOINT_COLUMNS whitelist — values
     are still bound via ? placeholders. Cached per endpoint subset so the sync
@@ -556,7 +571,7 @@ async def _upsert_daily(db, day_str: str, data: dict, ok_endpoints: set[str]) ->
 
 
 async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
-    """Full sync pipeline: ensure token → fetch → upsert oura_daily → recompute oura_monthly.
+    """Full sync pipeline: ensure token → fetch → upsert Oura's wearable_daily → recompute its wearable_monthly.
 
     Partial endpoint failures update only the successfully fetched columns;
     a total failure raises instead of committing destructive NULLs.
@@ -606,7 +621,9 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
         affected_months.add(day_str[:7])
 
     for month in affected_months:
-        rows = await db.execute_fetchall("SELECT * FROM oura_daily WHERE date LIKE ?", (f"{month}%",))
+        rows = await db.execute_fetchall(
+            "SELECT * FROM wearable_daily WHERE source = 'oura' AND date LIKE ?", (f"{month}%",)
+        )
         if not rows:
             continue
         days = [dict(r) for r in rows]
@@ -623,18 +640,18 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
         steps_average = avg("steps")
         monthly_values = {
             "sleep_score": avg("sleep_score"),
-            "readiness": avg("readiness_score"),
-            "activity": avg("activity_score"),
+            "readiness_score": avg("readiness_score"),
+            "activity_score": avg("activity_score"),
             "steps": round(steps_average) if steps_average is not None else None,
-            "sleep_duration": avg("sleep_duration_hours"),
-            "deep_sleep": avg("deep_sleep_hours"),
-            "rem_sleep": avg("rem_sleep_hours"),
-            "rhr": avg("resting_hr"),
+            "sleep_hours": avg("sleep_hours"),
+            "deep_sleep_hours": avg("deep_sleep_hours"),
+            "rem_sleep_hours": avg("rem_sleep_hours"),
+            "resting_hr": avg("resting_hr"),
             "lowest_hr": avg("lowest_hr"),
-            "hrv": avg("avg_hrv"),
-            "stress_normal": total("stress_low"),
-            "stress_stressful": total("stress_high"),
-            "stress_restored": total("stress_rest"),
+            "hrv_avg": avg("hrv_avg"),
+            "stress_low_min": total("stress_low_min"),
+            "stress_high_min": total("stress_high_min"),
+            "stress_rest_min": total("stress_rest_min"),
         }
         update_columns = tuple(
             column
@@ -643,22 +660,22 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
             for column in MONTHLY_ENDPOINT_COLUMNS[endpoint]
         )
         assert update_columns, "Monthly aggregation requires at least one successful endpoint"
-        insert_columns = ", ".join(("month", *_ALL_MONTHLY_COLUMNS))
-        placeholders = ", ".join("?" for _ in range(len(_ALL_MONTHLY_COLUMNS) + 1))
+        insert_columns = ", ".join(("month", "source", *_ALL_MONTHLY_COLUMNS))
+        placeholders = ", ".join("?" for _ in _ALL_MONTHLY_COLUMNS)
         update_clause = ", ".join(f"{column}=excluded.{column}" for column in update_columns)
         await db.execute(
-            f"INSERT INTO oura_monthly ({insert_columns}) VALUES ({placeholders}) "
-            f"ON CONFLICT(month) DO UPDATE SET {update_clause}",
+            f"INSERT INTO wearable_monthly ({insert_columns}) VALUES (?, 'oura', {placeholders}) "
+            f"ON CONFLICT(month, source) DO UPDATE SET {update_clause}",
             (month, *(monthly_values[column] for column in _ALL_MONTHLY_COLUMNS)),
         )
 
     # Why: every fetch ends before the first write, so no transaction is held across network I/O.
     for workout in workouts:
         await db.execute(
-            """INSERT INTO oura_workouts (date, activity, duration_minutes, calories,
-                distance_meters, intensity, start_datetime, end_datetime, oura_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(oura_id) DO UPDATE SET
+            """INSERT INTO wearable_workouts (date, activity, duration_minutes, calories,
+                distance_meters, intensity, start_datetime, end_datetime, source, source_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'oura', ?)
+            ON CONFLICT(source, source_id) DO UPDATE SET
                 date=excluded.date, activity=excluded.activity,
                 duration_minutes=excluded.duration_minutes, calories=excluded.calories,
                 distance_meters=excluded.distance_meters, intensity=excluded.intensity,

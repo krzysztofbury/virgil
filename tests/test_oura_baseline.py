@@ -36,19 +36,19 @@ def test_baseline_uses_at_most_the_window_and_skips_gaps():
 
 @pytest.fixture
 def only_these_oura_days():
-    """Replace every stored oura_daily row with the given readiness scores, by days ago."""
+    """Replace every stored wearable_daily row with the given readiness scores, by days ago."""
     import sqlite3
     from datetime import date, timedelta
 
     from tests.helpers import user_db_path
 
     conn = sqlite3.connect(user_db_path())
-    saved = conn.execute("SELECT * FROM oura_daily").fetchall()
+    saved = conn.execute("SELECT * FROM wearable_daily").fetchall()
 
     def store(scores_by_days_ago: dict[int, int]):
-        conn.execute("DELETE FROM oura_daily")
+        conn.execute("DELETE FROM wearable_daily")
         conn.executemany(
-            "INSERT INTO oura_daily (date, readiness_score) VALUES (?, ?)",
+            "INSERT INTO wearable_daily (date, source, readiness_score) VALUES (?, 'oura', ?)",
             [((date.today() - timedelta(days=ago)).isoformat(), score) for ago, score in scores_by_days_ago.items()],
         )
         conn.commit()
@@ -56,9 +56,9 @@ def only_these_oura_days():
     try:
         yield store
     finally:
-        conn.execute("DELETE FROM oura_daily")
+        conn.execute("DELETE FROM wearable_daily")
         if saved:
-            conn.executemany(f"INSERT INTO oura_daily VALUES ({','.join('?' * len(saved[0]))})", saved)
+            conn.executemany(f"INSERT INTO wearable_daily VALUES ({','.join('?' * len(saved[0]))})", saved)
         conn.commit()
         conn.close()
 
@@ -96,8 +96,8 @@ def test_page_orders_the_baseline_above_the_charts(auth_client):
             day = (date.today() - timedelta(days=offset)).isoformat()
             score = 88 if offset == 0 else 70
             conn.execute(
-                "INSERT OR REPLACE INTO oura_daily (date, sleep_score, readiness_score, activity_score, steps, "
-                "resting_hr, avg_hrv) VALUES (?, 80, ?, 75, 8000, 52.0, 45.0)",
+                "INSERT OR REPLACE INTO wearable_daily (date, source, sleep_score, readiness_score, activity_score, steps, "
+                "resting_hr, hrv_avg) VALUES (?, 'oura', 80, ?, 75, 8000, 52.0, 45.0)",
                 (day, score),
             )
         conn.commit()
@@ -127,24 +127,24 @@ def test_the_dashboard_states_each_oura_number_against_its_week(auth_client):
     today = date.today()
     days = [(today - timedelta(days=n)).isoformat() for n in range(0, 8)]
     conn = sqlite3.connect(user_db_path())
-    saved = conn.execute(f"SELECT * FROM oura_daily WHERE date IN ({','.join('?' * len(days))})", days).fetchall()
-    conn.execute(f"DELETE FROM oura_daily WHERE date IN ({','.join('?' * len(days))})", days)
+    saved = conn.execute(f"SELECT * FROM wearable_daily WHERE date IN ({','.join('?' * len(days))})", days).fetchall()
+    conn.execute(f"DELETE FROM wearable_daily WHERE date IN ({','.join('?' * len(days))})", days)
     conn.execute(
-        "INSERT INTO oura_daily (date, sleep_score, readiness_score, avg_hrv, resting_hr) VALUES (?, 80, 75, 40, 52)",
+        "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, hrv_avg, resting_hr) VALUES (?, 'oura', 80, 75, 40, 52)",
         (days[0],),
     )
     conn.executemany(
-        "INSERT INTO oura_daily (date, sleep_score, readiness_score, avg_hrv, resting_hr) VALUES (?, 80, 70, 45, 52)",
+        "INSERT INTO wearable_daily (date, source, sleep_score, readiness_score, hrv_avg, resting_hr) VALUES (?, 'oura', 80, 70, 45, 52)",
         [(day,) for day in days[1:]],
     )
     conn.commit()
     try:
         page = auth_client.get("/").text
     finally:
-        conn.execute(f"DELETE FROM oura_daily WHERE date IN ({','.join('?' * len(days))})", days)
+        conn.execute(f"DELETE FROM wearable_daily WHERE date IN ({','.join('?' * len(days))})", days)
         if saved:
             columns = len(saved[0])
-            conn.executemany(f"INSERT INTO oura_daily VALUES ({','.join('?' * columns)})", saved)
+            conn.executemany(f"INSERT INTO wearable_daily VALUES ({','.join('?' * columns)})", saved)
         conn.commit()
         conn.close()
     oura = page[page.index('<div class="section-title">Oura</div>') :]

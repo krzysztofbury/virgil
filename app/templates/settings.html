@@ -448,6 +448,21 @@
 
 {% elif active_tab == 'integrations' %}
 {% set oura_state = oura_integration.status if oura_integration else 'none' %}
+{% if wearable_sources %}
+<section class="card settings-card" id="wearable-primary">
+    <div class="card-header">
+        <h3 id="wearable-primary-title">{{ _("Main device") }}</h3>
+    </div>
+    <p class="settings-lead">{{ _("When two devices have data for the same day, the dashboard, the briefing and experiments use this one. A day it has no data for shows the other device and says so.") }}</p>
+    <form method="POST" action="/settings/wearables/primary" class="thinking-level-scale" role="group" aria-labelledby="wearable-primary-title">
+        {% for source, name in wearable_sources %}
+        <button type="submit" name="primary_source" value="{{ source }}"
+                class="level-chip {{ 'selected' if source == wearable_primary else '' }}"
+                aria-pressed="{{ 'true' if source == wearable_primary else 'false' }}">{{ name }}</button>
+        {% endfor %}
+    </form>
+</section>
+{% endif %}
 <section class="card settings-card integration-card">
     <div class="card-header">
         <h3>{{ _("Oura Ring") }}</h3>

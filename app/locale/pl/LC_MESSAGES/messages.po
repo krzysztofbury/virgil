@@ -1685,6 +1685,15 @@ msgid "Thinking level saved."
 msgstr "Poziom myślenia zapisany."
 
 #: app/routers/settings.py
+msgid "Choose one of the listed devices."
+msgstr "Wybierz jedno z wymienionych urządzeń."
+
+#: app/routers/settings.py
+#, python-brace-format
+msgid "Main device: {name}."
+msgstr "Główne urządzenie: {name}."
+
+#: app/routers/settings.py
 msgid "Sign in again before resetting data."
 msgstr "Zaloguj się ponownie, zanim zresetujesz dane."
 
@@ -2228,16 +2237,20 @@ msgid "Freedom events"
 msgstr "Zdarzenia Freedom"
 
 #: app/services/data_transfer.py
-msgid "Oura days"
-msgstr "Dni Oura"
+msgid "Wearable days"
+msgstr "Dni z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
-msgid "Oura months"
-msgstr "Miesiące Oura"
+msgid "Wearable fitness readings"
+msgstr "Odczyty kondycji z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
-msgid "Oura workouts"
-msgstr "Treningi Oura"
+msgid "Wearable workouts"
+msgstr "Treningi z urządzeń do noszenia"
+
+#: app/services/data_transfer.py
+msgid "Wearable months"
+msgstr "Miesiące z urządzeń do noszenia"
 
 #: app/services/data_transfer.py
 msgid "Experiment metrics"
@@ -3902,6 +3915,11 @@ msgstr "%(delta)s względem średniej z %(days)s dni"
 #: app/templates/dashboard.html
 msgid "Insights"
 msgstr "Wnioski"
+
+#: app/templates/dashboard.html
+#, python-format
+msgid "From %(source)s: %(primary)s has no data for this."
+msgstr "Dane z urządzenia %(source)s: %(primary)s nie ma tu danych."
 
 #: app/templates/dashboard.html app/templates/oura.html
 msgid "Sleep"
@@ -6103,16 +6121,16 @@ msgid "Lowest HR (bpm)"
 msgstr "Najniższe tętno (bpm)"
 
 #: app/templates/oura.html
-msgid "Stress Normal"
-msgstr "Stres: normalny"
+msgid "Stress Normal (min)"
+msgstr "Stres: normalny (min)"
 
 #: app/templates/oura.html
-msgid "Stress Stressful"
-msgstr "Stres: wysoki"
+msgid "Stress Stressful (min)"
+msgstr "Stres: wysoki (min)"
 
 #: app/templates/oura.html
-msgid "Stress Restored"
-msgstr "Stres: regeneracja"
+msgid "Stress Restored (min)"
+msgstr "Stres: regeneracja (min)"
 
 #: app/templates/partials/experiment_card.html
 #, python-format
@@ -7129,6 +7147,14 @@ msgstr[2] "%(count)s ukrytych ćwiczeń"
 #: app/templates/settings.html
 msgid "Hidden exercises are not matched when Virgil reads your notes."
 msgstr "Ukryte ćwiczenia nie są rozpoznawane, gdy Virgil czyta Twoje notatki."
+
+#: app/templates/settings.html
+msgid "Main device"
+msgstr "Główne urządzenie"
+
+#: app/templates/settings.html
+msgid "When two devices have data for the same day, the dashboard, the briefing and experiments use this one. A day it has no data for shows the other device and says so."
+msgstr "Gdy dwa urządzenia mają dane z tego samego dnia, pulpit, poranny briefing i eksperymenty korzystają z tego urządzenia. Dzień, z którego nie ma ono danych, pokazuje drugie urządzenie i mówi o tym."
 
 #: app/templates/settings.html
 msgid "Oura Ring"
