@@ -844,6 +844,29 @@ class TestLibraryCodeStep:
         assert "123456" not in str(raised.value)
         assert raised.value.__cause__ is None
 
+    def test_a_failing_garmin_costs_no_code(self, monkeypatch):
+        import requests
+
+        from app.services.garmin_client import LibraryGarminClient
+
+        class PendingThenLibrary(LibraryGarminClient):
+            def start_sign_in(self, email, password):
+                return NeedsMfa(pending_state=_pending_portal_state())
+
+        monkeypatch.setattr(garmin, "garmin_client", PendingThenLibrary)
+        monkeypatch.setattr(requests.Session, "post", lambda self, url, **kwargs: JSON_503)
+
+        async def scenario():
+            await garmin.start_sign_in(None, "account-a", "a@example.com", PASSWORD)
+            return [
+                await garmin.finish_sign_in(None, "account-a", "123456") for _ in range(garmin.MAX_CODE_ATTEMPTS + 1)
+            ]
+
+        outcomes = asyncio.run(scenario())
+
+        assert outcomes == [garmin.Outcome.UNAVAILABLE] * (garmin.MAX_CODE_ATTEMPTS + 1)
+        assert garmin.has_pending_sign_in("account-a")
+
     def test_a_cookie_only_session_is_not_a_connection(self, monkeypatch):
         import requests
         from garminconnect import Garmin
