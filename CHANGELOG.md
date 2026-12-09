@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credential and scope handling, third-party credentials, new dependencies,
   other `pyproject.toml` changes, check baselines, backup and import code, and
   legal copy go to the owner.
+- The chief of staff runs one agent at a time on this board (`max_parallel`
+  1 in `.agents/cos.json`), so two long runs no longer share the usage limit.
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
   smoke test still cannot skip there (#317). Only pull request runs share a
