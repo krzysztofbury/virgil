@@ -2599,6 +2599,7 @@ input.flatpickr-input[readonly] {
 
 .integration-card .card-header h3 { margin: 0; }
 .beta-badge { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid currentColor; border-radius: var(--radius-full); color: var(--accent); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle; }
+[data-theme="light"] .beta-badge { color: var(--job-success); }
 
 .shortcut-overlay {
   position: fixed;
