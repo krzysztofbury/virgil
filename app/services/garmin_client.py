@@ -258,14 +258,20 @@ def read_workouts(session: GarminSession, start: str, end: str) -> list[dict[str
     return [workout for item in activities if (workout := _workout(item)) is not None]
 
 
-def read_fitness(session: GarminSession, day: str) -> tuple[dict[str, FitnessReading], bool]:
-    """The slow-moving readings as of `day`, and whether every reading call was answered.
+@dataclass(frozen=True)
+class FitnessRead:
+    """The slow-moving readings Garmin gave, and how many of the reading calls it answered."""
 
-    A metric the account has no reading for is left out.
-    """
+    readings: dict[str, FitnessReading]
+    answered: int
+    unanswered: int
+
+
+def read_fitness(session: GarminSession, day: str) -> FitnessRead:
+    """The slow-moving readings as of `day`. A metric the account has no reading for is left out."""
     api = session.api
     readings: dict[str, FitnessReading] = {}
-    complete = True
+    unanswered = 0
     readers = (
         lambda: _training_status_readings(_read(api.get_training_status, day)),
         lambda: _fitness_age_readings(_read(api.get_fitnessage_data, day)),
@@ -278,8 +284,12 @@ def read_fitness(session: GarminSession, day: str) -> tuple[dict[str, FitnessRea
         try:
             readings.update(reader())
         except GarminUnavailable:
-            complete = False
-    return {metric: reading for metric, reading in readings.items() if reading != FitnessReading(None, None)}, complete
+            unanswered += 1
+    return FitnessRead(
+        readings={metric: reading for metric, reading in readings.items() if reading != FitnessReading(None, None)},
+        answered=len(readers) - unanswered,
+        unanswered=unanswered,
+    )
 
 
 def _read(call, *args):

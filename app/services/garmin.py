@@ -233,16 +233,14 @@ async def open_session(db) -> GarminSession | None:
     A refusal sets the integration to `error`, which shows the reconnect prompt.
     `GarminRateLimited` and `GarminUnavailable` reach the caller and change nothing.
     """
-    rows = await db.execute_fetchall(
-        "SELECT access_token_enc FROM integrations WHERE provider = ? AND status = 'connected'", (PROVIDER,)
-    )
-    if not rows or not rows[0]["access_token_enc"]:
+    stored_enc = await connected_tokens(db)
+    if stored_enc is None:
         return None
-    stored = decrypt(rows[0]["access_token_enc"])
+    stored = decrypt(stored_enc)
     try:
         session = await on_garmin_pool(garmin_client().open_session, stored)
     except GarminTokenRefused:
-        await mark_needs_reconnect(db)
+        await mark_needs_reconnect(db, stored_enc)
         return None
     if session.token_bundle != stored:
         await db.execute(
@@ -258,8 +256,18 @@ async def on_garmin_pool(call, *args):
     return await asyncio.get_running_loop().run_in_executor(_executor, call, *args)
 
 
-async def mark_needs_reconnect(db) -> None:
-    """Garmin refused the stored tokens: stop syncing and show the reconnect prompt."""
+async def mark_needs_reconnect(db, token_enc: str) -> None:
+    """Garmin refused `token_enc`: stop syncing and show the reconnect prompt, unless the account connected again."""
     logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
-    await db.execute("UPDATE integrations SET status = 'error' WHERE provider = ?", (PROVIDER,))
+    await db.execute(
+        "UPDATE integrations SET status = 'error' WHERE provider = ? AND access_token_enc = ?", (PROVIDER, token_enc)
+    )
     await db.commit()
+
+
+async def connected_tokens(db) -> str | None:
+    """The encrypted token bundle of a connected Garmin integration, or None."""
+    rows = await db.execute_fetchall(
+        "SELECT access_token_enc FROM integrations WHERE provider = ? AND status = 'connected'", (PROVIDER,)
+    )
+    return rows[0]["access_token_enc"] if rows and rows[0]["access_token_enc"] else None

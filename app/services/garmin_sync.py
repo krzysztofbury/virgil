@@ -1,10 +1,15 @@
 """Garmin data into the wearable tables (ADR 0047): the work of one `garmin_sync` job.
 
-Each day is read on the Garmin pool and written before the next one is read,
-newest first, so a throttle halfway through a backfill keeps the days already
-read and no write waits on the network. A group Garmin could not answer keeps
-the columns it already filled. Fitness readings are read at most once a
-calendar day and stored only when they are new or changed.
+Workouts are read first, then each day newest first, then the fitness
+readings. Everything is written as soon as it is read, its month included, so
+a throttle or a timeout halfway through a backfill keeps what was already read
+and no write waits on the network. A group Garmin could not answer keeps the
+columns it already filled. Fitness readings are read at most once a calendar
+day and stored only when they are new or changed.
+
+Before and after every Garmin call the sync checks that the integration is
+still connected with the tokens it started from, so a disconnect or a
+reconnect stops it at the next call.
 """
 
 import logging
@@ -13,9 +18,10 @@ from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
 from app.db import get_setting, set_setting
-from app.services.garmin import mark_needs_reconnect, on_garmin_pool, open_session
+from app.services.garmin import connected_tokens, mark_needs_reconnect, on_garmin_pool, open_session
 from app.services.garmin_client import (
     DAILY_GROUPS,
+    GarminSession,
     GarminTokenRefused,
     GarminUnavailable,
     read_day,
@@ -92,6 +98,7 @@ async def _write_day(db, day) -> bool:
         return False
     ok_groups = tuple(group for group in DAILY_GROUPS if group in day.ok_groups)
     await db.execute(_daily_upsert_sql(ok_groups), (day.date, *(day.values.get(c) for c in _DAILY_COLUMNS)))
+    await _write_month(db, day.date[:7])
     await db.commit()
     return True
 
@@ -106,6 +113,7 @@ async def _write_workouts(db, workouts: list[dict]) -> None:
             f"ON CONFLICT(source, source_id) DO UPDATE SET {updates}",
             (workout["source_id"], *(workout[column] for column in _WORKOUT_COLUMNS)),
         )
+    await db.commit()
 
 
 async def _write_fitness(db, day: str, readings) -> int:
@@ -127,80 +135,110 @@ async def _write_fitness(db, day: str, readings) -> int:
     return stored
 
 
-async def _write_months(db, months: set[str]) -> None:
-    for month in sorted(months):
-        rows = [
-            dict(row)
-            for row in await db.execute_fetchall(
-                "SELECT * FROM wearable_daily WHERE source = 'garmin' AND date LIKE ?", (f"{month}%",)
-            )
-        ]
-        if not rows:
-            continue
-        values: dict[str, float | None] = {}
-        for column in _AVERAGED_MONTHLY:
-            present = [row[column] for row in rows if row[column] is not None]
-            values[column] = round(sum(present) / len(present), 1) if present else None
-        for column in _SUMMED_MONTHLY:
-            present = [row[column] for row in rows if row[column] is not None]
-            values[column] = round(sum(present), 1) if present else None
-        steps = [row["steps"] for row in rows if row["steps"] is not None]
-        values["steps"] = round(sum(steps) / len(steps)) if steps else None
-        columns = tuple(values)
-        await db.execute(
-            f"INSERT INTO wearable_monthly (month, source, {', '.join(columns)}) "
-            f"VALUES (?, 'garmin', {', '.join('?' for _ in columns)}) "
-            f"ON CONFLICT(month, source) DO UPDATE SET {', '.join(f'{c}=excluded.{c}' for c in columns)}",
-            (month, *values.values()),
+async def _write_month(db, month: str) -> None:
+    rows = [
+        dict(row)
+        for row in await db.execute_fetchall(
+            "SELECT * FROM wearable_daily WHERE source = 'garmin' AND date LIKE ?", (f"{month}%",)
         )
+    ]
+    values: dict[str, float | None] = {}
+    for column in _AVERAGED_MONTHLY:
+        present = [row[column] for row in rows if row[column] is not None]
+        values[column] = round(sum(present) / len(present), 1) if present else None
+    for column in _SUMMED_MONTHLY:
+        present = [row[column] for row in rows if row[column] is not None]
+        values[column] = round(sum(present), 1) if present else None
+    steps = [row["steps"] for row in rows if row["steps"] is not None]
+    values["steps"] = round(sum(steps) / len(steps)) if steps else None
+    columns = tuple(values)
+    await db.execute(
+        f"INSERT INTO wearable_monthly (month, source, {', '.join(columns)}) "
+        f"VALUES (?, 'garmin', {', '.join('?' for _ in columns)}) "
+        f"ON CONFLICT(month, source) DO UPDATE SET {', '.join(f'{c}=excluded.{c}' for c in columns)}",
+        (month, *values.values()),
+    )
+
+
+@dataclass(frozen=True)
+class _Connection:
+    db: object
+    session: GarminSession
+    tokens: str
+
+    async def read(self, call, *args):
+        """Run one Garmin read, only while the integration still holds the tokens this sync started from."""
+        await self._still_connected()
+        result = await on_garmin_pool(call, self.session, *args)
+        await self._still_connected()
+        return result
+
+    async def _still_connected(self) -> None:
+        if await connected_tokens(self.db) != self.tokens:
+            raise GarminNotConnected(GarminNotConnected.__doc__)
 
 
 async def sync_garmin(db, days_back: int, *, today: date | None = None) -> GarminSyncResult:
-    """Read the last `days_back` days, today included, plus workouts and today's fitness readings."""
-    from app.services.oura_api import _auto_populate_experiments
+    """Read the last `days_back` days, today included, plus workouts and today's fitness readings.
 
+    Raises `GarminUnavailable` when Garmin answered none of the reads, so the job is retried.
+    """
     session = await open_session(db)
-    if session is None:
+    tokens = await connected_tokens(db) if session is not None else None
+    if session is None or tokens is None:
         raise GarminNotConnected(GarminNotConnected.__doc__)
     today = today or date.today()
     days = [(today - timedelta(days=offset)).isoformat() for offset in range(days_back)]
     try:
-        written: list[str] = []
-        failed: set[str] = set()
-        for day in days:
-            result = await on_garmin_pool(read_day, session, day)
-            failed |= set(DAILY_GROUPS) - result.ok_groups
-            if await _write_day(db, result):
-                written.append(day)
-
-        workouts_synced = True
-        try:
-            workouts = await on_garmin_pool(read_workouts, session, days[-1], days[0])
-        except GarminUnavailable as error:
-            logger.warning("Garmin workouts not synced: %s", error)
-            workouts, workouts_synced = [], False
-
-        fitness = "skipped"
-        if await get_setting(db, FITNESS_DAY_SETTING, "") != days[0]:
-            readings, answered = await on_garmin_pool(read_fitness, session, days[0])
-            await _write_fitness(db, days[0], readings)
-            await set_setting(db, FITNESS_DAY_SETTING, days[0])
-            fitness = "fetched" if answered else "partial"
+        return await _sync(_Connection(db, session, tokens), days)
     except GarminTokenRefused:
-        await mark_needs_reconnect(db)
+        await mark_needs_reconnect(db, tokens)
         raise GarminNotConnected(GarminNotConnected.__doc__) from None
 
+
+async def _sync(garmin: _Connection, days: list[str]) -> GarminSyncResult:
+    from app.services.oura_api import _auto_populate_experiments
+
+    db = garmin.db
+    answered = False
+    try:
+        workouts = await garmin.read(read_workouts, days[-1], days[0])
+    except GarminUnavailable as error:
+        logger.warning("Garmin workouts not synced: %s", error)
+        workouts_synced = False
+    else:
+        answered = workouts_synced = True
+        await _write_workouts(db, workouts)
+        await _auto_populate_experiments(db)
+        await db.commit()
+
+    written = 0
+    failed: set[str] = set()
+    for day in days:
+        result = await garmin.read(read_day, day)
+        answered = answered or bool(result.ok_groups)
+        failed |= set(DAILY_GROUPS) - result.ok_groups
+        written += await _write_day(db, result)
+
+    fitness = "skipped"
+    if await get_setting(db, FITNESS_DAY_SETTING, "") != days[0]:
+        read = await garmin.read(read_fitness, days[0])
+        if read.answered:
+            answered = True
+            await _write_fitness(db, days[0], read.readings)
+            await set_setting(db, FITNESS_DAY_SETTING, days[0])
+        fitness = "partial" if read.unanswered else "fetched"
+
+    if not answered:
+        raise GarminUnavailable(f"{GarminUnavailable.__doc__} (no read was answered; nothing synced)")
     if failed:
         logger.warning("Garmin sync partial: groups unanswered on some days: %s", sorted(failed))
-    await _write_workouts(db, workouts)
-    await _write_months(db, {day[:7] for day in written})
-    await _auto_populate_experiments(db)
     await db.execute(
         "UPDATE integrations SET last_sync_at = ? WHERE provider = 'garmin'", (datetime.now(UTC).isoformat(),)
     )
     await db.commit()
     return GarminSyncResult(
-        days=len(written),
+        days=written,
         failed_groups=tuple(sorted(failed)),
         workouts_synced=workouts_synced,
         fitness=fitness,

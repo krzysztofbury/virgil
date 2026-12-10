@@ -534,6 +534,136 @@ def test_a_throttle_keeps_the_days_already_read(tmp_path, api):
     assert rows == [{"date": "2026-12-09"}]
 
 
+def test_an_interrupted_sync_keeps_the_months_and_workouts_already_read(tmp_path, api):
+    for day in ("2026-12-02", "2026-12-01", "2026-11-30", "2026-11-29"):
+        api.add_day(day)
+    api.activities = [_activity(9001, "2026-11-30 18:00:00")]
+    original = api.get_user_summary
+
+    def throttled(day):
+        if day == "2026-11-29":
+            raise GarminConnectTooManyRequestsError("429")
+        return original(day)
+
+    api.get_user_summary = throttled
+
+    async def scenario(db):
+        from app.services.garmin_client import GarminRateLimited
+
+        with pytest.raises(GarminRateLimited):
+            await sync_garmin(db, 4, today=date(2026, 12, 2))
+        months = await _rows(db, "SELECT month, steps FROM wearable_monthly ORDER BY month")
+        workouts = await _rows(db, "SELECT source_id FROM wearable_workouts")
+        return months, workouts
+
+    months, workouts = _run(tmp_path, scenario)
+
+    assert months == [{"month": "2026-11", "steps": 10234}, {"month": "2026-12", "steps": 10234}]
+    assert workouts == [{"source_id": "9001"}]
+
+
+def test_a_throttle_on_the_last_fitness_read_keeps_the_workouts_and_reads_fitness_again(tmp_path, api):
+    api.add_day("2026-12-09")
+    api.activities = [_activity(9001, "2026-12-09 06:15:00")]
+    api.fail["get_cycling_ftp"] = GarminConnectTooManyRequestsError("429")
+
+    async def scenario(db):
+        from app.db import get_setting
+        from app.services.garmin_client import GarminRateLimited
+
+        with pytest.raises(GarminRateLimited):
+            await sync_garmin(db, 1, today=TODAY)
+        workouts = await _rows(db, "SELECT source_id FROM wearable_workouts")
+        months = await _rows(db, "SELECT month FROM wearable_monthly")
+        return workouts, months, await get_setting(db, "garmin_fitness_last_day", "")
+
+    workouts, months, fitness_day = _run(tmp_path, scenario)
+
+    assert workouts == [{"source_id": "9001"}]
+    assert months == [{"month": "2026-12"}]
+    assert fitness_day == "", "a throttled fitness read is tried again on the next sync"
+
+
+def test_a_garmin_that_answers_nothing_fails_the_sync_and_stamps_nothing(tmp_path, api):
+    for name in (
+        "get_user_summary",
+        "get_sleep_data",
+        "get_hrv_data",
+        "get_training_readiness",
+        "get_activities_by_date",
+        "get_training_status",
+        "get_fitnessage_data",
+        "get_endurance_score",
+        "get_hill_score",
+        "get_lactate_threshold",
+        "get_cycling_ftp",
+    ):
+        api.fail[name] = GarminConnectConnectionError("Connection refused")
+    api.add_day("2026-12-09")
+
+    async def scenario(db):
+        from app.db import get_setting
+        from app.services.garmin_client import GarminUnavailable
+
+        with pytest.raises(GarminUnavailable):
+            await sync_garmin(db, 2, today=TODAY)
+        integration = (await _rows(db, "SELECT status, last_sync_at FROM integrations"))[0]
+        return integration, await get_setting(db, "garmin_fitness_last_day", "")
+
+    integration, fitness_day = _run(tmp_path, scenario)
+
+    assert integration == {"status": "connected", "last_sync_at": ""}
+    assert fitness_day == ""
+
+
+def test_a_disconnect_stops_a_running_sync_at_the_next_call(tmp_path, api):
+    for day in ("2026-12-09", "2026-12-08", "2026-12-07"):
+        api.add_day(day)
+    original = api.get_user_summary
+
+    def disconnect_while_reading(day):
+        with sqlite3.connect(tmp_path / "garmin.db") as other:
+            other.execute("DELETE FROM integrations WHERE provider = 'garmin'")
+        return original(day)
+
+    api.get_user_summary = disconnect_while_reading
+
+    async def scenario(db):
+        with pytest.raises(GarminNotConnected):
+            await sync_garmin(db, 3, today=TODAY)
+        return await _rows(db, "SELECT date FROM wearable_daily")
+
+    rows = _run(tmp_path, scenario)
+
+    daily = {"get_user_summary", "get_sleep_data", "get_hrv_data", "get_training_readiness"}
+    assert {call[1] for call in api.calls if call[0] in daily} == {"2026-12-09"}
+    assert not any(call[0] == "get_training_status" for call in api.calls)
+    assert rows == [], "a day read after the disconnect is not written"
+
+
+def test_a_refusal_of_old_tokens_leaves_a_new_connection_alone(tmp_path, api):
+    api.add_day("2026-12-09")
+    original = api.get_user_summary
+
+    def reconnect_while_reading(day):
+        with sqlite3.connect(tmp_path / "garmin.db") as other:
+            other.execute(
+                "UPDATE integrations SET access_token_enc = ? WHERE provider = 'garmin'",
+                (encrypt('{"di_token": "synthetic-new-token"}'),),
+            )
+        return original(day)
+
+    api.get_user_summary = reconnect_while_reading
+    api.fail["get_hrv_data"] = GarminConnectAuthenticationError("401")
+
+    async def scenario(db):
+        with pytest.raises(GarminNotConnected):
+            await sync_garmin(db, 1, today=TODAY)
+        return (await _rows(db, "SELECT status FROM integrations"))[0]["status"]
+
+    assert _run(tmp_path, scenario) == "connected"
+
+
 def _post(client, path, data=None):
     token = csrf_token(client, TAB)
     return client.post(path, data={"_csrf_token": token, **(data or {})}, follow_redirects=False)
@@ -581,6 +711,32 @@ def test_connecting_queues_a_90_day_backfill(auth_client, clean, signs_in):
         ("garmin_sync", {"days_back": 90, "trigger": "manual"})
     ]
     assert PASSWORD not in repr(_jobs())
+
+
+def test_connecting_with_a_code_queues_a_90_day_backfill(auth_client, clean, monkeypatch):
+    from app.services.garmin_client import NeedsMfa, SignedIn
+
+    class SignInWithCode:
+        def start_sign_in(self, email, password):
+            return NeedsMfa(pending_state={"synthetic": "pending"})
+
+        def finish_sign_in(self, pending_state, code):
+            return SignedIn(token_bundle=BUNDLE)
+
+    monkeypatch.setattr(garmin, "garmin_client", lambda: SignInWithCode())
+    garmin._attempts.clear()
+    try:
+        _post(auth_client, "/settings/garmin/connect", {"email": "runner@example.com", "password": PASSWORD})
+        assert _jobs() == []
+        response = _post(auth_client, "/settings/garmin/mfa", {"code": "123456"})
+    finally:
+        garmin._attempts.clear()
+        garmin.forget_pending_sign_in("")
+
+    assert "job_id=" in response.headers["location"]
+    assert [(job["kind"], json.loads(job["payload_json"])) for job in _jobs()] == [
+        ("garmin_sync", {"days_back": 90, "trigger": "manual"})
+    ]
 
 
 def test_sync_now_queues_the_last_3_days_once(auth_client, clean, signs_in):
@@ -636,6 +792,49 @@ def test_one_queued_garmin_sync_waits_behind_a_running_one(tmp_path):
     assert covered.job_id == first.job_id
     assert coalesced.job_id == successor.job_id
     assert [row["status"] for row in rows] == ["running", "queued"]
+
+
+def test_sync_now_behind_a_running_backfill_queues_one_that_covers_it(tmp_path):
+    from app.services.job_producers import enqueue_garmin_sync_job
+    from app.services.jobs import claim_next_job, fail_job, get_job
+
+    async def scenario():
+        db = await _db(tmp_path / "queue.db")
+        try:
+            await enqueue_garmin_sync_job(db, trigger="manual", days_back=90, idempotency_key="garmin:backfill")
+            running = await claim_next_job(db, "worker")
+            successor = await enqueue_garmin_sync_job(db, trigger="manual", days_back=3, idempotency_key="garmin:now")
+            failed = await fail_job(db, running["id"], running["claim_token"], "Garmin throttled")
+            return (
+                json.loads((await get_job(db, successor.job_id))["payload_json"]),
+                failed,
+                await get_job(db, successor.job_id),
+            )
+        finally:
+            await db.close()
+
+    payload, failed, successor = asyncio.run(scenario())
+
+    assert payload == {"days_back": 90, "trigger": "manual"}, "the successor covers the running backfill"
+    assert failed == "failed", "the failed backfill leaves its retry to the successor that covers it"
+    assert successor["status"] == "queued"
+
+
+def test_a_partial_sync_shows_as_partial_in_the_jobs_list(tmp_path):
+    from app.services.job_producers import enqueue_garmin_sync_job
+    from app.services.jobs import claim_next_job, complete_job, get_job_status
+
+    async def scenario():
+        db = await _db(tmp_path / "queue.db")
+        try:
+            await enqueue_garmin_sync_job(db, trigger="manual", days_back=3, idempotency_key="garmin:1")
+            running = await claim_next_job(db, "worker")
+            await complete_job(db, running["id"], running["claim_token"], {"complete": False, "days": 2})
+            return await get_job_status(db, running["id"])
+        finally:
+            await db.close()
+
+    assert asyncio.run(scenario())["outcome"] == "partial"
 
 
 def test_the_job_reports_counts_and_a_reconnect_in_plain_words(tmp_path, api):
