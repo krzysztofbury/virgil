@@ -102,6 +102,29 @@ def test_the_privacy_policy_names_garmin_as_a_source_and_a_recipient(public, lan
     assert "Garmin" in _section(page, 10).split("</h2>")[0], "the device section's heading"
 
 
+@pytest.mark.parametrize(
+    ("language", "stated"),
+    [
+        ("en", ("is never stored", "stored encrypted", "garminconnect", "lowest heart rate", "recovery time")),
+        (
+            "pl",
+            (
+                "nie jest nigdzie zapisywane",
+                "przechowywane zaszyfrowane",
+                "garminconnect",
+                "najniższe",
+                "czas regeneracji",
+            ),
+        ),
+    ],
+)
+def test_the_privacy_policy_says_how_garmin_is_connected_and_what_is_read(public, language, stated):
+    public.cookies.set("virgil_lang", language)
+    body = _section(public.get("/privacy").text, 10).split("</h2>")[1]
+    garmin = " ".join(" ".join(part for part in body.split("<p>") if "Garmin" in part).split())
+    assert [phrase for phrase in stated if phrase not in garmin] == []
+
+
 @pytest.mark.parametrize(("language", "unofficial"), [("en", "unofficial"), ("pl", "nieoficjaln")])
 def test_the_terms_say_garmin_is_beta_through_an_unofficial_client(public, language, unofficial):
     public.cookies.set("virgil_lang", language)

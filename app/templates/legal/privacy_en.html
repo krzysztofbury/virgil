@@ -61,7 +61,7 @@
     <li>goals, experiments and their summaries,</li>
     <li>account balances and assumptions in the personal finance module,</li>
     <li>sleep, readiness, activity, heart rate and workout data from your Oura ring, if you connect it (section 10),</li>
-    <li>sleep, heart rate, HRV, stress, body battery, activity, fitness and workout data from your Garmin Connect account, if you connect it (section 10),</li>
+    <li>sleep, readiness, heart rate, HRV, stress, body battery, activity, fitness and workout data from your Garmin Connect account, if you connect it (section 10),</li>
     <li>your API keys for AI providers, your Oura application details and the tokens Garmin issues to your connection, encrypted with the instance key.</li>
 </ul>
 <p>Technical and security data:</p>
@@ -237,10 +237,11 @@
     Once you are signed in, Garmin issues tokens for your connection, which
     are stored encrypted with the instance key. With them Virgil reads data
     from your Garmin Connect account: sleep (score, phases, times, breathing
-    rate and SpO2), resting heart rate and HRV, stress, body battery, training
-    readiness, steps, floors, calories and intensity minutes, fitness readings
-    (such as VO2 max, fitness age, training status and training load) and
-    workouts. Virgil only reads; it changes nothing in your Garmin account.
+    rate and SpO2), resting and lowest heart rate, HRV, stress, body battery,
+    training readiness and recovery time, steps, floors, calories and intensity
+    minutes, fitness readings (such as VO2 max, fitness age, training status
+    and training load) and workouts. Virgil only reads; it changes nothing in
+    your Garmin account.
     It reaches Garmin through an unofficial client (the open-source
     garminconnect library), not through an interface Garmin offers to apps,
     so it may stop working at any time (<a href="/terms">terms of service</a>,
