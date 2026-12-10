@@ -32,7 +32,7 @@ BUNDLE = '{"di_token": "synthetic-di-token-77", "di_refresh_token": "synthetic-r
 PASSWORD = "Synthetic-Garmin-Pa55word-8R"  # pragma: allowlist secret - synthetic fixture
 TAB = "/settings?tab=integrations"
 
-# 2026-12-09 07:00 local wall time, written as Garmin writes `*TimestampLocal`: as if it were UTC.
+# Why: Garmin writes `*TimestampLocal` as local wall time read as UTC; this is 2026-12-09 07:00.
 WAKE_MILLIS = 1796886000000
 BED_MILLIS = WAKE_MILLIS - 8 * 3600 * 1000 - 30 * 60 * 1000
 
@@ -532,9 +532,6 @@ def test_a_throttle_keeps_the_days_already_read(tmp_path, api):
 
     assert status == "connected"
     assert rows == [{"date": "2026-12-09"}]
-
-
-# --- the job and its routes -------------------------------------------------------------------------------------
 
 
 def _post(client, path, data=None):
