@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The privacy policy and the terms, in Polish and English, name Garmin (#336,
+  part of #57), and take effect from 10 December 2026. The privacy policy
+  lists the Garmin data Virgil reads, says the password is never stored, the
+  pending code step stays in the server's memory for 5 minutes at most and
+  no cookie is set, and the tokens are encrypted; it names Garmin as a
+  recipient and its possible transfers outside the EEA, and says how long
+  the tokens are kept. Section 10 is now "Oura and Garmin". The terms say
+  Garmin is a Beta feature used through the person's own Garmin account and
+  an unofficial client that Garmin can block at any time.
 - Settings > Connections has a Garmin card, labelled Beta, for every account
   (#331, part of #57). It signs in with the Garmin email and password and,
   when Garmin asks, the code it sends, then keeps the token bundle of the new

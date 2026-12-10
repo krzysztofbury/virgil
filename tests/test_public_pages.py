@@ -86,3 +86,24 @@ def test_an_unlisted_provider_is_still_named(public, monkeypatch):
     monkeypatch.setattr(config, "INTERNAL_LLM_MODEL", "openrouter/anthropic/claude")
     monkeypatch.setattr(config, "INTERNAL_LLM_KEY", "env-key-0000")
     assert "currently openrouter" in public.get("/privacy").text
+
+
+def _section(page: str, number: int) -> str:
+    """The text of section `number` of a legal page, from its heading to the next one."""
+    return page.split(f"<h2>{number}. ")[1].split("<h2>")[0]
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_the_privacy_policy_names_garmin_as_a_source_and_a_recipient(public, language):
+    public.cookies.set("virgil_lang", language)
+    page = public.get("/privacy").text
+    assert "Garmin" in _section(page, 2), "what data we process"
+    assert "Garmin" in _section(page, 9), "recipients of data"
+    assert "Garmin" in _section(page, 10).split("</h2>")[0], "the device section's heading"
+
+
+@pytest.mark.parametrize(("language", "unofficial"), [("en", "unofficial"), ("pl", "nieoficjaln")])
+def test_the_terms_say_garmin_is_beta_through_an_unofficial_client(public, language, unofficial):
+    public.cookies.set("virgil_lang", language)
+    garmin = [item for item in _section(public.get("/terms").text, 6).split("<li>") if "Garmin" in item]
+    assert len(garmin) == 1 and "Beta" in garmin[0] and unofficial in garmin[0]

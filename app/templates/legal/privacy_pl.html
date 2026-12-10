@@ -61,7 +61,8 @@
     <li>cele, eksperymenty i ich podsumowania,</li>
     <li>salda kont i założenia w module finansów osobistych,</li>
     <li>dane snu, gotowości, aktywności, tętna i treningów z pierścienia Oura, jeśli go połączysz (punkt 10),</li>
-    <li>Twoje klucze API do dostawców AI i dane aplikacji Oura, zaszyfrowane kluczem instancji.</li>
+    <li>dane snu, tętna, HRV, stresu, body battery, aktywności, kondycji i treningów z Twojego konta Garmin Connect, jeśli je połączysz (punkt 10),</li>
+    <li>Twoje klucze API do dostawców AI, dane aplikacji Oura i tokeny, które Garmin wydaje dla Twojego połączenia, zaszyfrowane kluczem instancji.</li>
 </ul>
 <p>Dane techniczne i bezpieczeństwa:</p>
 <ul>
@@ -87,10 +88,10 @@
 <p>
     Zgodę wyrażasz, zaznaczając przy zakładaniu konta pole akceptacji
     regulaminu i tej polityki, a potem wpisując lub importując takie dane,
-    włączając moduł Freedom, łącząc pierścień Oura albo uruchamiając funkcję
+    włączając moduł Freedom, łącząc pierścień Oura lub Garmin albo uruchamiając funkcję
     AI, która z nich korzysta. Jest to wyraźna zgoda na ich przetwarzanie w opisanym tu zakresie
     (art. 9 ust. 2 lit. a RODO). Zgodę możesz w każdej chwili wycofać, usuwając
-    te wpisy, wyłączając moduł lub funkcję, odłączając Oura albo czyszcząc
+    te wpisy, wyłączając moduł lub funkcję, odłączając Oura lub Garmin albo czyszcząc
     wszystkie dane (punkt 15). Wycofanie zgody nie wpływa na zgodność z prawem
     przetwarzania przed jej wycofaniem.
 </p>
@@ -117,7 +118,8 @@
     bezpieczeństwa) jest osobną bazą na tym samym serwerze.
 </p>
 <ul>
-    <li>Klucze API do dostawców AI, dane i tokeny aplikacji Oura oraz sekrety uwierzytelniania dwuskładnikowego są szyfrowane kluczem instancji.</li>
+    <li>Klucze API do dostawców AI, dane i tokeny aplikacji Oura, tokeny Garmin oraz sekrety uwierzytelniania dwuskładnikowego są szyfrowane kluczem instancji.</li>
+    <li>Twoje hasło do Garmin nie jest nigdzie zapisywane (punkt 10).</li>
     <li>Hasła są zapisywane jako skróty bcrypt, a linki logowania, kody odzyskiwania i tokeny API jako skróty SHA-256.</li>
     <li>Połączenie z serwisem jest szyfrowane (HTTPS).</li>
     <li>Na tej instancji konto z hasłem musi mieć włączone uwierzytelnianie dwuskładnikowe.</li>
@@ -160,10 +162,10 @@
 </p>
 <ul>
     <li>podsumowanie profilu po wdrożeniu (dane profilu z punktu 2),</li>
-    <li>poranny briefing (domyślnie wyłączony; dane dnia, nawyki, w tym serie z modułu Freedom, jeśli jest włączony, oraz dzisiejsze dane Oura),</li>
+    <li>poranny briefing (domyślnie wyłączony; dane dnia, nawyki, w tym serie z modułu Freedom, jeśli jest włączony, oraz dzisiejsze dane z Oura lub Garmin),</li>
     <li>plan dnia A.N.D.Y. (cele, plan tygodnia, harmonogram treningów i zapisane treningi),</li>
     <li>rozpoznawanie notatek z treningu (tekst notatki),</li>
-    <li>podsumowania eksperymentów (wpisy eksperymentu i dane Oura z danego tygodnia),</li>
+    <li>podsumowania eksperymentów (wpisy eksperymentu i dane z Oura lub Garmin z danego tygodnia),</li>
     <li>import wyników badań (przesłany plik PDF lub wklejony tekst).</li>
 </ul>
 <p>
@@ -201,6 +203,7 @@
     <li>Poczta wychodząca: linki logowania, linki rejestracji i zaproszenia wysyłamy przez serwer SMTP firmy hostingowej zenbox.pl z Polski. Otrzymuje ona adres e-mail odbiorcy i treść wiadomości.</li>
     <li>Dostawca modelu językowego dla klucza serwera{% if server_ai_provider %} (obecnie {{ server_ai_provider }}){% endif %}, wyłącznie gdy korzystasz z funkcji AI na kluczu serwera (punkt 7).</li>
     <li>Oura Health Oy (Finlandia), jeśli połączysz pierścień Oura (punkt 10).</li>
+    <li>Garmin, przez swoją usługę Garmin Connect, jeśli połączysz Garmin (punkt 10).</li>
     <li>Plausible Insights OÜ (Estonia): statystyki odwiedzin stron publicznych (punkt 14).</li>
 </ul>
 <p>
@@ -212,7 +215,7 @@
     Dane możemy też udostępnić organom publicznym, jeśli wymaga tego prawo.
 </p>
 
-<h2>10. Oura</h2>
+<h2>10. Oura i Garmin</h2>
 <p>
     Jeśli połączysz pierścień Oura (Ustawienia &gt; Połączenia), podajesz dane
     własnej aplikacji Oura i logujesz się w Oura. Tokeny dostępu i
@@ -221,6 +224,33 @@
     powiadamia serwer o nowych danych przez webhook. Oura Health Oy
     przetwarza Twoje dane na podstawie Twojej umowy z Oura. Połączenie możesz w
     każdej chwili usunąć.
+</p>
+<p>
+    Garmin to funkcja w wersji Beta. Jeśli połączysz Garmin (Ustawienia &gt;
+    Połączenia), podajesz adres e-mail i hasło własnego konta Garmin Connect
+    oraz, jeśli Garmin o niego poprosi, kod logowania. Serwer przekazuje je do
+    Garmin, żeby się zalogować. Hasło służy tylko do tego żądania i nie jest
+    nigdzie zapisywane: ani w bazie danych, ani w logach, zadaniach w tle,
+    kopiach zapasowych czy eksportach. Gdy Garmin czeka na kod, rozpoczęte
+    logowanie (dane sesji Garmin, bez hasła) jest trzymane wyłącznie w pamięci
+    serwera, najwyżej 5 minut, a nie w pliku cookie ani na dysku.
+</p>
+<p>
+    Po zalogowaniu Garmin wydaje tokeny dla Twojego połączenia, które są
+    przechowywane zaszyfrowane kluczem instancji. Za ich pomocą Virgil odczytuje
+    dane z Twojego konta Garmin Connect: sen (ocena, fazy, godziny, częstość
+    oddechu i SpO2), tętno spoczynkowe i HRV, stres, body battery, gotowość
+    treningową (training readiness), kroki, piętra, kalorie i minuty
+    intensywności, odczyty kondycji (takie jak VO2 max, wiek sprawnościowy,
+    status i obciążenie treningowe) oraz treningi. Virgil tylko odczytuje dane
+    i niczego nie zmienia na Twoim koncie Garmin. Łączy się z Garmin przez
+    nieoficjalnego klienta (bibliotekę open source garminconnect), a nie przez
+    interfejs, który Garmin udostępnia aplikacjom, więc może w każdej chwili
+    przestać działać (<a href="/terms">regulamin</a>, punkt 6). Garmin widzi
+    zapytania jako wysyłane z serwera instancji, a nie z Twojego urządzenia, i
+    przetwarza Twoje dane na podstawie Twojej umowy z Garmin. Garmin możesz w
+    każdej chwili odłączyć: usuwa to tokeny, a pobrane już dane zostają w
+    Virgil, dopóki ich nie usuniesz.
 </p>
 
 <h2>11. Przekazywanie danych poza EOG</h2>
@@ -233,7 +263,8 @@
     albo standardowych klauzul umownych zatwierdzonych przez Komisję
     Europejską. Hosting, Oura i Plausible działają w Unii Europejskiej. Jeśli
     korzystasz z własnego dostawcy AI lub asystenta, transfer zależy od Twojej
-    umowy z nim.
+    umowy z nim. Garmin może przetwarzać dane Twojego konta Garmin poza
+    Europejskim Obszarem Gospodarczym na podstawie Twojej umowy z Garmin.
 </p>
 
 <h2>12. Jak długo przechowujemy dane</h2>
@@ -242,6 +273,7 @@
     <li>Zdarzenia bezpieczeństwa z adresem IP: 180 dni, potem są usuwane automatycznie.</li>
     <li>Kopie zapasowe: zgodnie z punktem 6.</li>
     <li>Przesłane pliki z wynikami badań: do zapisania wyników, najpóźniej 24 godziny.</li>
+    <li>Tokeny Garmin: do odłączenia Garmin lub wyczyszczenia danych; logowanie czekające na kod od Garmin: najwyżej 5 minut, w pamięci serwera.</li>
     <li>Linki logowania: ważne 15 minut; zaproszenia: ważne 7 dni.</li>
     <li>Dziennik żądań serwera: usuwany automatycznie po przekroczeniu limitu rozmiaru; dziennik systemowy serwera najdłużej 14 dni.</li>
     <li>Korespondencja: tak długo, jak trzeba do obsługi sprawy, a potem do upływu okresu potrzebnego do obrony przed roszczeniami.</li>
