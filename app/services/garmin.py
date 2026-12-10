@@ -240,11 +240,9 @@ async def open_session(db) -> GarminSession | None:
         return None
     stored = decrypt(rows[0]["access_token_enc"])
     try:
-        session = await asyncio.get_running_loop().run_in_executor(_executor, garmin_client().open_session, stored)
+        session = await on_garmin_pool(garmin_client().open_session, stored)
     except GarminTokenRefused:
-        logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
-        await db.execute("UPDATE integrations SET status = 'error' WHERE provider = ?", (PROVIDER,))
-        await db.commit()
+        await mark_needs_reconnect(db)
         return None
     if session.token_bundle != stored:
         await db.execute(
@@ -253,3 +251,15 @@ async def open_session(db) -> GarminSession | None:
         )
         await db.commit()
     return session
+
+
+async def on_garmin_pool(call, *args):
+    """Run a blocking Garmin call on the Garmin pool, waiting for a free worker."""
+    return await asyncio.get_running_loop().run_in_executor(_executor, call, *args)
+
+
+async def mark_needs_reconnect(db) -> None:
+    """Garmin refused the stored tokens: stop syncing and show the reconnect prompt."""
+    logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
+    await db.execute("UPDATE integrations SET status = 'error' WHERE provider = ?", (PROVIDER,))
+    await db.commit()

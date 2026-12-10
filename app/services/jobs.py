@@ -32,7 +32,8 @@ JOB_TERMINAL_HISTORY_MAX = 100
 _KIND_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _RETRY_POLICIES = {"automatic", "manual"}
 _EXPLICIT_RETRY_STATUSES = {"failed", "cancelled", "needs_attention"}
-_SINGLE_QUEUED_SUCCESSOR_KINDS = {"backup", "oura_sync"}
+_SINGLE_QUEUED_SUCCESSOR_KINDS = {"backup", "garmin_sync", "oura_sync"}
+_SYNC_RANGE_MAX_DAYS = {"garmin_sync": 90, "oura_sync": 30}
 _SINGLE_QUEUED_SUCCESSOR_INDEX = "idx_jobs_queued_workload_kind"
 _WORKLOAD_TRIGGERS = {"manual", "scheduled", "webhook"}
 
@@ -303,7 +304,7 @@ def _successor_covers_running(kind: str, running_json: str, successor_json: str)
             }
             and successor["trigger"] in {"manual", "scheduled"}
         )
-    if kind == "oura_sync":
+    if kind in _SYNC_RANGE_MAX_DAYS:
         running_days = running.get("days_back")
         successor_days = successor.get("days_back")
         return (
@@ -314,7 +315,7 @@ def _successor_covers_running(kind: str, running_json: str, successor_json: str)
             and not isinstance(running_days, bool)
             and isinstance(successor_days, int)
             and not isinstance(successor_days, bool)
-            and 1 <= running_days <= successor_days <= 30
+            and 1 <= running_days <= successor_days <= _SYNC_RANGE_MAX_DAYS[kind]
         )
     return False
 
@@ -573,7 +574,7 @@ def _job_status_projection(row: Mapping[str, Any]) -> dict[str, Any]:
     raw_result = projected.pop("result_json", "{}")
     projected["outcome"] = ""
     projected["skipped_future"] = projected["skipped_undated"] = 0
-    if projected["status"] != "succeeded" or projected["kind"] not in {"oura_sync", "medical_import"}:
+    if projected["status"] != "succeeded" or projected["kind"] not in {"garmin_sync", "oura_sync", "medical_import"}:
         return projected
     try:
         result = json.loads(raw_result)
@@ -581,7 +582,7 @@ def _job_status_projection(row: Mapping[str, Any]) -> dict[str, Any]:
         result = {}
     if not isinstance(result, dict):
         return projected
-    if projected["kind"] == "oura_sync" and result.get("complete") is False:
+    if projected["kind"] in {"garmin_sync", "oura_sync"} and result.get("complete") is False:
         projected["outcome"] = "partial"
     if projected["kind"] == "medical_import":
         for field in ("skipped_future", "skipped_undated"):
