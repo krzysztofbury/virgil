@@ -31,6 +31,7 @@ dependencies = [
     "pyrage>=1.4.0,<2",
     "boto3>=1.43.111,<2",
     "babel>=2.17,<3",
+    "garminconnect==0.3.22",
 ]
 
 [project.optional-dependencies]
@@ -53,8 +54,9 @@ exclude-newer = "2026-10-21T00:00:00Z"
 # and botocore 1.43.117; 1.109.0 drops fastuuid, which has no 3.15 wheel, on 3.15
 # (#203). opentelemetry-api 1.45.2 fixes CVE-2026-126360. pyyaml 6.0.4 ships the
 # cp315 wheels that 6.0.3 lacks (#299). filelock 4.3.0 fixes the 30 advisories
-# published against 4.2.4 in 2026-12.
-exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-12T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z", pyyaml = "2026-11-21T00:00:00Z", filelock = "2026-11-23T00:00:00Z" }
+# published against 4.2.4 in 2026-12. garminconnect 0.3.22 is the version the
+# Garmin sign-in check on the hosted image used (#57, #331).
+exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z", litellm = "2026-11-12T00:00:00Z", boto3 = "2026-10-22T00:00:00Z", botocore = "2026-10-22T00:00:00Z", opentelemetry-api = "2026-10-30T00:00:00Z", pyyaml = "2026-11-21T00:00:00Z", filelock = "2026-11-23T00:00:00Z", garminconnect = "2026-12-07T00:00:00Z" }
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI idioms: Form()/Query()/Depends() in parameter defaults are the framework's API.

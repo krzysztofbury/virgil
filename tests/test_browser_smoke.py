@@ -884,3 +884,34 @@ def test_the_day_jump_navigates_without_a_token_and_its_select_follows_the_theme
         assert "_csrf_token" not in page.url
     finally:
         context.close()
+
+
+_TEXT_CONTRAST = """el => {
+    const channels = color => color.match(/[0-9.]+/g).map(Number);
+    const over = (under, [r, g, b, a = 1]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+    const luminance = rgb => rgb
+        .map(c => c / 255)
+        .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const layers = [];
+    for (let node = el; node; node = node.parentElement) {
+        layers.unshift(channels(getComputedStyle(node).backgroundColor));
+    }
+    const background = layers.reduce(over, [255, 255, 255]);
+    const text = over(background, channels(getComputedStyle(el).color));
+    const [darker, lighter] = [luminance(text), luminance(background)].sort((a, b) => a - b);
+    return (lighter + 0.05) / (darker + 0.05);
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_the_beta_badge_is_readable_in_both_themes(site, theme):
+    context, page, _problems, base = _signed_in(site, WIDTHS["phone"])
+    try:
+        context.add_init_script(f"localStorage.setItem('virgil-theme', '{theme}')")
+        page.goto(f"{base}/settings?tab=integrations")
+        assert page.locator("html").get_attribute("data-theme") == theme
+        ratio = page.locator("#garmin .beta-badge").evaluate(_TEXT_CONTRAST)
+        assert ratio >= 4.5, f"the Beta badge text is {ratio:.2f}:1 on its card"
+    finally:
+        context.close()

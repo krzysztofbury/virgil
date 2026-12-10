@@ -186,6 +186,8 @@ def test_static_files_do_not_spend_the_page_budget():
         ("/settings/tokens", "password"),
         ("/settings/mfa/disable", "password"),
         ("/settings/factory-reset", "password"),
+        ("/settings/garmin/connect", "password"),
+        ("/settings/garmin/mfa", "code"),
     ],
 )
 def test_settings_forms_that_check_a_password_share_the_sign_in_limit(auth_client, path, field):
