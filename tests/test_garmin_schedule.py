@@ -7,8 +7,12 @@ real worker runs it through the real `garmin_sync` handler against
 """
 
 import asyncio
+import itertools
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote_plus
@@ -30,6 +34,7 @@ from tests.helpers import user_db_path
 from tests.test_garmin_sync import BUNDLE, TAB, FakeClient, FakeGarminApi, _connect_garmin, _db, _post
 
 START = datetime(2026, 12, 9, 10, 0, 30, tzinfo=UTC)
+ON_THE_HOUR = next(key for key in (f"account-{n}" for n in itertools.count()) if garmin_schedule.sync_minute(key) == 0)
 GARMIN_CALLS = (
     "get_activities_by_date",
     "get_user_summary",
@@ -75,15 +80,16 @@ def api(monkeypatch):
 class Account:
     """One account's database with Garmin connected, stepped through scheduler ticks."""
 
-    def __init__(self, db, path, clock):
+    def __init__(self, db, path, clock, key=ON_THE_HOUR):
         self.db = db
         self.path = path
         self.clock = clock
+        self.key = key
 
     async def tick(self) -> list[dict]:
         """One scheduler pass at the clock's time: queue what is due, run it, return the jobs it ran."""
         before = await self._job_ids()
-        await scheduler._enqueue_garmin_if_due(self.db, self.clock())
+        await scheduler._enqueue_garmin_if_due(self.db, self.clock(), self.key)
 
         async def opener(_name):
             handler_db = await aiosqlite.connect(self.path)
@@ -152,6 +158,48 @@ def test_a_connected_account_syncs_its_last_3_days_once_an_hour(tmp_path, clock,
     ]
     assert same_hour == late_in_the_hour == []
     assert [job["status"] for job in next_hour] == ["succeeded"]
+
+
+def test_connected_accounts_each_sync_once_an_hour_at_their_own_minute(tmp_path, clock, api):
+    keys = [f"user-{n}" for n in range(8)]
+    clock.at = datetime(2026, 12, 9, 10, 0, 5, tzinfo=UTC)
+
+    async def scenario():
+        accounts = []
+        try:
+            for key in keys:
+                path = tmp_path / f"{key}.db"
+                db = await _db(path)
+                accounts.append(Account(db, path, clock, key))
+                await _connect_garmin(db)
+            started = {key: [] for key in keys}
+            for _ in range(120):
+                for account in accounts:
+                    if await account.tick():
+                        started[account.key].append((clock().hour, clock().minute))
+                clock.advance(minutes=1)
+            return started
+        finally:
+            for account in accounts:
+                await account.db.close()
+
+    started = asyncio.run(scenario())
+
+    assert len({minute for times in started.values() for _hour, minute in times}) > 1, "every account synced at once"
+    minutes = {key: garmin_schedule.sync_minute(key) for key in keys}
+    assert started == {key: [(10, minute), (11, minute)] for key, minute in minutes.items()}
+    assert all(0 <= minute < garmin_schedule.SPREAD_MINUTES for minute in minutes.values())
+
+
+def test_an_accounts_sync_minute_is_the_same_in_every_process():
+    def minute_in_a_new_process(seed: str) -> str:
+        code = "from app.services.garmin_schedule import sync_minute; print(sync_minute('user-1'))"
+        env = {**os.environ, "PYTHONHASHSEED": seed}
+        return subprocess.run(  # noqa: S603
+            [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    assert minute_in_a_new_process("1") == minute_in_a_new_process("2") == str(garmin_schedule.sync_minute("user-1"))
 
 
 @pytest.mark.parametrize(
@@ -277,7 +325,7 @@ def test_the_scheduler_pass_queues_the_hourly_garmin_sync_unless_the_account_bac
         db = await _db(tmp_path / "scheduled.db")
         try:
             await _connect_garmin(db)
-            await scheduler._enqueue_due_jobs(db)
+            await scheduler._enqueue_due_jobs(db, ON_THE_HOUR)
             queued = await garmin_jobs(db)
             await db.execute("DELETE FROM jobs")
             await db.executemany(
@@ -288,7 +336,7 @@ def test_the_scheduler_pass_queues_the_hourly_garmin_sync_unless_the_account_bac
                 ],
             )
             await db.commit()
-            await scheduler._enqueue_due_jobs(db)
+            await scheduler._enqueue_due_jobs(db, ON_THE_HOUR)
             return queued, await garmin_jobs(db)
         finally:
             await db.close()

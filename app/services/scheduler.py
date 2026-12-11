@@ -88,11 +88,11 @@ async def _enqueue_oura_if_due(db, now: datetime) -> None:
         logger.exception("Failed to enqueue scheduled Oura sync")
 
 
-async def _enqueue_garmin_if_due(db, now: datetime) -> None:
+async def _enqueue_garmin_if_due(db, now: datetime, account: str) -> None:
     from app.services.garmin_schedule import enqueue_if_due
 
     try:
-        result = await enqueue_if_due(db, now)
+        result = await enqueue_if_due(db, now, account)
         if result is not None and result.created:
             logger.info("Scheduled Garmin sync job queued: %d", result.job_id)
     except ActiveWorkloadConflictError:
@@ -125,11 +125,11 @@ async def _enqueue_due_summaries(db) -> None:
             return
 
 
-async def _enqueue_due_jobs(db) -> None:
-    now = datetime.now(UTC)
+async def _enqueue_due_jobs(db, account: str, now: datetime | None = None) -> None:
+    now = now or datetime.now(UTC)
     await _enqueue_backup_if_due(db, now)
     await _enqueue_oura_if_due(db, now)
-    await _enqueue_garmin_if_due(db, now)
+    await _enqueue_garmin_if_due(db, now, account)
     await _enqueue_due_summaries(db)
 
 
@@ -211,7 +211,7 @@ async def _run_scheduled_user(user: dict, semaphore: asyncio.Semaphore) -> None:
         user_db = None
         try:
             user_db = await open_user_db(user["db_filename"])
-            await _enqueue_due_jobs(user_db)
+            await _enqueue_due_jobs(user_db, str(user["id"]))
             await run_jobs_for_user(
                 user_db,
                 user["id"],
