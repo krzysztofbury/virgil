@@ -7,7 +7,7 @@ together with the documents in app/templates/legal/.
 
 from datetime import date
 
-LEGAL_VERSION = "2026-10-28"
+LEGAL_VERSION = "2026-12-10"
 
 _MONTHS_EN = [
     "January",
