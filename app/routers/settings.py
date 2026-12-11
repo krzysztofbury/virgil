@@ -6,7 +6,7 @@ import io
 import json
 import logging
 import secrets
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -186,7 +186,9 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
             "SELECT status, last_sync_at FROM integrations WHERE provider = 'garmin'"
         )
         context["garmin_integration"] = dict(garmin_row[0]) if garmin_row else None
+        context["garmin_last_synced"] = _local_minute_of(garmin_row[0]["last_sync_at"]) if garmin_row else None
         context["garmin_needs_code"] = has_pending_sign_in(request.state.user["id"])
+        context["garmin_waits_until"] = await _garmin_waits_until(db)
 
     elif tab == "data":
         from app.routers.jobs import build_job_view
@@ -1322,6 +1324,28 @@ async def _garmin_answer(request: Request, db, outcome):
         f"/settings?tab=integrations&job_id={job_id}#garmin",
         _("Garmin connected. Your last 90 days are syncing."),
     )
+
+
+def _local_minute(moment: datetime) -> str:
+    return moment.astimezone().strftime("%Y-%m-%d %H:%M %Z")
+
+
+def _local_minute_of(stored: str | None) -> str | None:
+    if not stored:
+        return None
+    try:
+        moment = datetime.fromisoformat(stored)
+    except ValueError:
+        return stored[:16].replace("T", " ")
+    return _local_minute(moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+
+
+async def _garmin_waits_until(db) -> str | None:
+    """When the hourly Garmin sync tries again, while the account is backing off."""
+    from app.services.garmin_schedule import current_backoff
+
+    backoff = await current_backoff(db)
+    return _local_minute(backoff.retry_at) if backoff else None
 
 
 async def _queue_garmin_sync(db, days_back: int, nonce: str) -> int | None:

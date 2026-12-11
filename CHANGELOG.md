@@ -34,7 +34,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disconnect or reconnect stops a running sync before its next read of a
   day, the workouts or the fitness set. Migration 042
   bounds queued `garmin_sync` jobs to one behind a running one, as for
-  `oura_sync`. No scheduled Garmin sync yet.
+  `oura_sync`.
+- Garmin syncs every hour (#333, part of #57). The scheduler queues one
+  `garmin_sync` of the last 3 days per clock hour for each account whose
+  Garmin is connected. A sync Garmin throttles or cannot be reached fails
+  without the job's quick retries and backs that account off: its next hourly
+  sync waits 2, 4, 8, 16 and then at most 24 hours. A sync that succeeds,
+  connecting again or disconnecting ends the backoff, and one account's
+  backoff never delays another's. While an account backs off, its Garmin card
+  shows "Backing off" ("Odczekuje") and until when, Sync now still queues a
+  sync, and the failed job names the time. The card's "Last synced" time is
+  now in the server's time zone and names it, as the backoff time does.
+  Tokens Garmin refuses stop the hourly sync until the account connects
+  again, and that job is no longer retried either. `fail_job` takes
+  `retry=False` and `VisibleJobError` a `retry` flag for a handler that
+  owns its retry timing.
 - The privacy policy and the terms, in Polish and English, name Garmin (#336,
   part of #57), and take effect from 10 December 2026. The privacy policy
   lists the Garmin data Virgil reads, says the password is never stored, the

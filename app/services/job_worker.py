@@ -144,9 +144,10 @@ class VisibleJobError(RuntimeError):
     indistinguishable from one that silently did nothing.
     """
 
-    def __init__(self, public_error: str) -> None:
+    def __init__(self, public_error: str, *, retry: bool = True) -> None:
         super().__init__(public_error)
         self.public_error = public_error
+        self.retry = retry
 
 
 class LeaseLostError(RuntimeError):
@@ -350,6 +351,7 @@ async def _execute_claimed_job(
             job["claim_token"],
             exc.public_error,
             retry_delay_seconds=_retry_delay_seconds(job),
+            retry=exc.retry,
         )
         return JobRunResult(job["id"], status or "lease_lost")
     except Exception:

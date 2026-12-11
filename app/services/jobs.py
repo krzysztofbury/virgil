@@ -361,9 +361,13 @@ async def fail_job(
     *,
     retry_delay_seconds: int = 60,
     ambiguous: bool = False,
+    retry: bool = True,
     now: datetime | None = None,
 ) -> str | None:
-    """Release an owned job to retry or a terminal state without leaking exception detail."""
+    """Release an owned job to retry or a terminal state without leaking exception detail.
+
+    `retry=False` fails it even when its policy would retry, for a handler that owns its own retry timing.
+    """
     token = _claim_token(claim_token)
     delay = _retry_delay(retry_delay_seconds)
     now_value = _transition_time(now)
@@ -382,7 +386,7 @@ async def fail_job(
         row = rows[0]
         if ambiguous:
             status = "needs_attention"
-        elif row["retry_policy"] == "automatic" and row["attempts"] < row["max_attempts"]:
+        elif retry and row["retry_policy"] == "automatic" and row["attempts"] < row["max_attempts"]:
             has_successor = await _has_covering_queued_successor(db, row["kind"], row["payload_json"], now_text)
             status = "failed" if has_successor else "queued"
         else:

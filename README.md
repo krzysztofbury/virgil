@@ -614,8 +614,11 @@ Every topic lives on one tab, and each card shows its current state before its c
   server run at a time; another is refused with "try again in a minute" rather than queued. Connecting queues a sync of
   the last 90 days and **Sync now** one of the last 3: daily sleep, heart rate, HRV, Training Readiness, Body Battery,
   stress and activity, workouts, and fitness readings (VO2 max, training status and load, fitness age, endurance and hill
-  scores, lactate threshold, cycling FTP) read at most once a day and stored only when they change. There is no
-  automatic Garmin sync yet
+  scores, lactate threshold, cycling FTP) read at most once a day and stored only when they change. The scheduler
+  syncs the last 3 days every hour for each connected account. When Garmin throttles a sync or cannot be reached, that
+  account backs off: its next hourly sync waits 2, 4, 8, 16 and then at most 24 hours, the card says "Backing off" and
+  until when, and a sync that succeeds (Sync now included) or connecting again ends the wait. Tokens Garmin refuses stop
+  the hourly sync until you connect again
 - **Data** - Backups (status, schedule, copies to keep, back up now; off-site copies for administrators), downloads (full JSON export, CSV, the database file, a Markdown summary of a period), restore from a JSON export, recent background activity, and resetting all data
 - **Security** - Password (add, change, remove) and two-factor sign-in (TOTP with QR code) with recovery codes
 
@@ -644,7 +647,7 @@ write and job completion cannot cause a double charge.
 | Kind | Retry | Triggered by |
 |---|---|---|
 | `backup`, `oura_sync` | automatic, bounded | manual button, schedule, Oura webhook |
-| `garmin_sync` | automatic, bounded | connecting Garmin (last 90 days), Sync now (last 3 days) |
+| `garmin_sync` | automatic, bounded; a throttle, an unreachable Garmin or refused tokens fail it at once and the account backs off | connecting Garmin (last 90 days), Sync now and the hourly schedule (last 3 days) |
 | `morning_briefing` | manual | dashboard button, daily schedule |
 | `wod_parse` | manual | saving a training note |
 | `andy_generation` | manual | the AI button on Daily |

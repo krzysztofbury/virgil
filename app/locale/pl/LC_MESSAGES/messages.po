@@ -7214,6 +7214,10 @@ msgid "Beta"
 msgstr "Beta"
 
 #: app/templates/settings.html
+msgid "Backing off"
+msgstr "Odczekuje"
+
+#: app/templates/settings.html
 msgid "Code needed"
 msgstr "Potrzebny kod"
 
@@ -7228,6 +7232,11 @@ msgstr "Garmin wysłał kod logowania e-mailem lub SMS-em. Wpisz go w ciągu 5 m
 #: app/templates/settings.html
 msgid "Finish connecting"
 msgstr "Dokończ łączenie"
+
+#: app/templates/settings.html
+#, python-format
+msgid "Garmin did not answer the last sync, so the hourly sync is backing off until %(when)s. Sync now tries at once."
+msgstr "Garmin nie odpowiedział przy ostatniej synchronizacji, więc synchronizacja co godzinę czeka do %(when)s. „Synchronizuj teraz” spróbuje od razu."
 
 #: app/templates/settings.html
 msgid "Virgil keeps Garmin's sign-in tokens, encrypted, and never your password. Disconnecting deletes the tokens and keeps data already synced."

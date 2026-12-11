@@ -13,6 +13,31 @@ Coverage, a test count or green CI alone is not an entry
 [the recovery guide](docs/recovery.md#restore-drill-record) and load checks to
 [docs/load-check.md](docs/load-check.md).
 
+## Garmin before launch: what is and is not proved (#333, part of #57, 2026-12-11)
+
+- **Revision:** the branch of the pull request that closes #333, before
+  merge; no release and no production run.
+- **Proved, by tests only:** `tests/test_garmin_schedule.py` drives the
+  scheduler step and the real worker and `garmin_sync` handler against a
+  synthetic, library-shaped Garmin with a stepped clock: one sync per clock
+  hour, a throttle or an unreachable Garmin backing the account off 2, 4, 8,
+  16, then 24 and 24 hours with no job retry in between, a success and a new
+  connection ending the backoff, a refused token stopping the schedule for 48
+  hours of ticks with no Garmin call until the account connects again, and a
+  second account syncing on the hour while the first backs off.
+- **Earlier evidence:** one owner-run sign-in and one day read back from the
+  hosted server's address on 2026-12-08, with no MFA asked (#57).
+- **Not proved before launch:**
+  - The MFA step on a real Garmin account that asks for a code.
+  - Hourly sync over days and weeks without Garmin throttling or blocking the
+    server's address. This is load-sensitive ([docs/load-check.md](docs/load-check.md)):
+    a quiet window is not evidence, and no load check has run.
+  - Token refresh when Garmin's tokens expire, about six months after
+    connecting.
+  - That a real Garmin throttle reaches Virgil as the library's
+    too-many-requests error, which the backoff keys on; the tests raise it
+    from a stand-in.
+
 ## Release of 562b1e3: uv 0.13.12, service images in the evidence, CI under xdist (#314, 2026-12-08)
 
 - **Revision:** [`562b1e3`](https://github.com/krzysztofbury/virgil/commit/562b1e3193ab83dc78b45176d6e47729f4c05304),

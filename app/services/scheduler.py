@@ -88,6 +88,19 @@ async def _enqueue_oura_if_due(db, now: datetime) -> None:
         logger.exception("Failed to enqueue scheduled Oura sync")
 
 
+async def _enqueue_garmin_if_due(db, now: datetime) -> None:
+    from app.services.garmin_schedule import enqueue_if_due
+
+    try:
+        result = await enqueue_if_due(db, now)
+        if result is not None and result.created:
+            logger.info("Scheduled Garmin sync job queued: %d", result.job_id)
+    except ActiveWorkloadConflictError:
+        logger.info("Scheduled Garmin sync is waiting for queued Garmin work")
+    except Exception:
+        logger.exception("Failed to enqueue scheduled Garmin sync")
+
+
 async def _enqueue_due_summaries(db) -> None:
     """Queue one missing experiment week summary per active experiment.
 
@@ -116,6 +129,7 @@ async def _enqueue_due_jobs(db) -> None:
     now = datetime.now(UTC)
     await _enqueue_backup_if_due(db, now)
     await _enqueue_oura_if_due(db, now)
+    await _enqueue_garmin_if_due(db, now)
     await _enqueue_due_summaries(db)
 
 
