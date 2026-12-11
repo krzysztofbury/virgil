@@ -188,7 +188,7 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
         context["garmin_integration"] = dict(garmin_row[0]) if garmin_row else None
         context["garmin_last_synced"] = _local_minute_of(garmin_row[0]["last_sync_at"]) if garmin_row else None
         context["garmin_needs_code"] = has_pending_sign_in(request.state.user["id"])
-        context["garmin_waits_until"] = await _garmin_waits_until(db)
+        context["garmin_waits_until"] = await garmin_waits_until(db)
 
     elif tab == "data":
         from app.routers.jobs import build_job_view
@@ -1340,7 +1340,7 @@ def _local_minute_of(stored: str | None) -> str | None:
     return _local_minute(moment if moment.tzinfo else moment.replace(tzinfo=UTC))
 
 
-async def _garmin_waits_until(db) -> str | None:
+async def garmin_waits_until(db) -> str | None:
     """When the hourly Garmin sync tries again, while the account is backing off."""
     from app.services.garmin_schedule import current_backoff
 

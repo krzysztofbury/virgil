@@ -26,6 +26,9 @@
         </div>
         {% endif %}
     </div>
+    {% if garmin_waits_until %}
+    <p class="settings-callout wearables-backoff" data-garmin-backoff>{% trans when=garmin_waits_until %}Garmin did not answer the last sync, so the hourly sync is backing off until {{ when }}. Sync Garmin tries at once.{% endtrans %}</p>
+    {% endif %}
     {# Why: links, not a form, so each device's view is a bookmarkable URL and switching needs no script. #}
     {% if source_links %}
     <nav class="tabs source-filter" aria-label="{{ _("Device") }}">

@@ -433,6 +433,29 @@ def test_the_card_shows_last_synced_and_the_retry_in_one_labelled_zone(auth_clie
     assert "backing off until 2099-01-05 13:08 CET." in card
 
 
+def test_the_wearables_page_says_the_account_is_backing_off_beside_sync_garmin(auth_client, garmin_account):
+    retry_at = datetime.now(UTC) + timedelta(hours=3)
+    _backing_off_account(retry_at)
+    when = retry_at.astimezone().strftime("%Y-%m-%d %H:%M %Z")
+
+    views = {source: auth_client.get(f"/wearables?source={source}").text for source in ("all", "garmin", "oura")}
+
+    for source in ("all", "garmin"):
+        page = views[source]
+        assert f"the hourly sync is backing off until {when}." in page, source
+        assert page.index("Sync Garmin") < page.index("data-garmin-backoff") < page.index('id="metric-content"')
+    assert "data-garmin-backoff" not in views["oura"], "the Oura view has no Sync Garmin to explain"
+
+
+def test_the_wearables_page_says_nothing_once_the_wait_is_over(auth_client, garmin_account):
+    _backing_off_account(datetime.now(UTC) - timedelta(minutes=1))
+
+    page = auth_client.get("/wearables?source=garmin").text
+
+    assert "Sync Garmin" in page
+    assert "data-garmin-backoff" not in page
+
+
 def test_the_card_drops_the_backoff_once_its_wait_is_over(auth_client, garmin_account):
     _backing_off_account(datetime.now(UTC) - timedelta(minutes=1))
 
