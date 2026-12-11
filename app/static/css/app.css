@@ -2601,6 +2601,8 @@ input.flatpickr-input[readonly] {
 [x-cloak] { display: none !important; }
 
 .integration-card .card-header h3 { margin: 0; }
+.beta-badge { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid currentColor; border-radius: var(--radius-full); color: var(--accent); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle; }
+[data-theme="light"] .beta-badge { color: var(--job-success); }
 
 .shortcut-overlay {
   position: fixed;
@@ -3344,6 +3346,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .settings-choice { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; }
 .settings-form { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
 .settings-form label { margin: 0; }
+.settings-form .code-input { max-width: 14rem; margin: 0; font-family: var(--font-mono); letter-spacing: 0.2em; }
 .settings-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin: 0; }
 .settings-row label { margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .settings-row .settings-switch { flex-direction: row; }

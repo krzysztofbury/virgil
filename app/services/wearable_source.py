@@ -74,3 +74,14 @@ async def fallback_note(db, row: dict | None) -> dict | None:
 async def has_several_sources(db) -> bool:
     rows = await db.execute_fetchall("SELECT COUNT(DISTINCT source) AS n FROM wearable_daily")
     return rows[0]["n"] > 1
+
+
+async def latest_row(db, source: str | None = None) -> dict | None:
+    """`source`'s newest wearable_daily row, or with no source the row day_row picks for the newest date."""
+    if source is not None:
+        rows = await db.execute_fetchall(
+            "SELECT * FROM wearable_daily WHERE source = ? ORDER BY date DESC LIMIT 1", (source,)
+        )
+        return dict(rows[0]) if rows else None
+    rows = await db.execute_fetchall("SELECT MAX(date) AS day FROM wearable_daily")
+    return await day_row(db, rows[0]["day"]) if rows[0]["day"] else None

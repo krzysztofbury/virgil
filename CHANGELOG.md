@@ -8,6 +8,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Garmin data syncs into the wearable tables as `source = 'garmin'` (#332,
+  part of #57). Connecting Garmin queues a `garmin_sync` job for the last 90
+  days, and the card's Sync now one for the last 3; the jobs list calls it
+  "Garmin sync" ("Synchronizacja Garmin"). A job fills `wearable_daily`
+  (sleep, heart rate, HRV and its status, Training Readiness and recovery
+  time, Body Battery, stress, steps, calories, floors and intensity minutes),
+  `wearable_workouts` and the Garmin months of `wearable_monthly`, and feeds
+  the main device's workouts to experiments through their activity match.
+  Fitness readings (VO2 max, training status and load, load balance, fitness
+  age, endurance and hill scores, lactate threshold, cycling FTP) are read at
+  most once a day into `wearable_fitness` and stored only when new or
+  changed. A group Garmin cannot answer keeps the values it filled before,
+  and the job reports a partial sync; Body Battery never stands in for
+  readiness, and Garmin activities stay out of the training log. Workouts,
+  days and their months are written as soon as they are read, so a sync cut
+  short by a throttle or a timeout keeps them; a sync Garmin answered nothing
+  for fails and is retried, without marking the account synced. Tokens
+  Garmin refuses stop the sync and show the reconnect prompt, and a
+  disconnect or reconnect stops a running sync before its next read of a
+  day, the workouts or the fitness set. Migration 042
+  bounds queued `garmin_sync` jobs to one behind a running one, as for
+  `oura_sync`. No scheduled Garmin sync yet.
+- The privacy policy and the terms, in Polish and English, name Garmin (#336,
+  part of #57), and take effect from 10 December 2026. The privacy policy
+  lists the Garmin data Virgil reads, says the password is never stored, the
+  pending code step stays in the server's memory for 5 minutes at most and
+  no cookie is set, and the tokens are encrypted; it names Garmin as a
+  recipient, Garmin Würzburg GmbH (Germany), says that any transfer outside
+  the EEA is made by Garmin under its own Data Privacy Framework
+  certification and model contractual clauses, and says how long the tokens
+  are kept. Section 10 is now "Oura
+  and Garmin". The terms say Garmin is a Beta feature used through the
+  person's own Garmin account and an unofficial client that Garmin can block
+  at any time.
+- Settings > Connections has a Garmin card, labelled Beta, for every account
+  (#331, part of #57). It signs in with the Garmin email and password and,
+  when Garmin asks, the code it sends, then keeps the token bundle of the new
+  dependency `garminconnect` 0.3.22 (with `curl_cffi` 0.16.3 and
+  `ua-generator` 2.1.7) encrypted in the `integrations` row `garmin`. The
+  password is never stored; the pending code step stays in the server's
+  memory for 5 minutes and three codes. Sign-in and code submissions are
+  limited to 8 per account per 15 minutes and share the per-IP sign-in limit;
+  Garmin calls run on their own two-thread pool, one per account at a time,
+  so a slow Garmin never holds up password checks. A password or code counts
+  as wrong only when Garmin itself says so; an unreachable, blocked or
+  failing Garmin reports "could not be reached" and costs no code.
+  Disconnect deletes the tokens and keeps synced data, and tokens Garmin
+  refuses show the same reconnect prompt as Oura.
+- `GET /api/wearables/today` and the MCP tool `get_wearable_stats`, on both
+  the hosted `/mcp` and the stdio wrapper, return the newest synced wearable
+  day as one device's whole row with the neutral column names (#335): the
+  account's main device, or the other device when only it has the newest date.
+  `?source=oura` or `?source=garmin` asks for that device's newest row (404
+  when it has none); any other value is refused with 422. It needs the same
+  scope as `/api/oura/today`, which stays as an alias over Oura rows only, and
+  `get_oura_stats` keeps working.
 - Settings > Integrations lets an account with data from two wearables pick
   its main device (#330). The dashboard card, the briefing, baselines and
   experiment summaries show the main device's whole row for a day, or the

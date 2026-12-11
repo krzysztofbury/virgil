@@ -1218,6 +1218,10 @@ msgid "Experiment week summary"
 msgstr "Podsumowanie tygodnia eksperymentu"
 
 #: app/routers/jobs.py
+msgid "Garmin sync"
+msgstr "Synchronizacja Garmin"
+
+#: app/routers/jobs.py
 msgid "Medical record import"
 msgstr "Import wyników badań"
 
@@ -1720,6 +1724,82 @@ msgstr "Natychmiastowe aktualizacje wyłączone."
 #: app/routers/settings.py
 msgid "Instant updates are turning off and will retry on their own."
 msgstr "Natychmiastowe aktualizacje się wyłączają i same ponowią próbę."
+
+#: app/routers/settings.py
+msgid "Garmin connected."
+msgstr "Garmin połączony."
+
+#: app/routers/settings.py
+msgid "Garmin sent you a sign-in code. Enter it to finish connecting."
+msgstr "Garmin wysłał Ci kod logowania. Wpisz go, aby dokończyć łączenie."
+
+#: app/routers/settings.py
+msgid "Garmin did not accept that email and password."
+msgstr "Garmin nie przyjął tego e-maila i hasła."
+
+#: app/routers/settings.py
+msgid "Garmin did not accept that code. Check it and try again."
+msgstr "Garmin nie przyjął tego kodu. Sprawdź go i spróbuj ponownie."
+
+#: app/routers/settings.py
+msgid "Too many wrong codes. Sign in to Garmin again."
+msgstr "Za dużo błędnych kodów. Zaloguj się do Garmin ponownie."
+
+#: app/routers/settings.py
+msgid "That Garmin sign-in expired. Sign in again."
+msgstr "To logowanie do Garmin wygasło. Zaloguj się ponownie."
+
+#: app/routers/settings.py
+msgid "Garmin is limiting sign-ins right now. Try again later."
+msgstr "Garmin ogranicza teraz logowania. Spróbuj później."
+
+#: app/routers/settings.py
+msgid "Too many Garmin sign-in attempts. Try again in 15 minutes."
+msgstr "Za dużo prób logowania do Garmin. Spróbuj za 15 minut."
+
+#: app/routers/settings.py
+msgid "Garmin could not be reached. Try again later."
+msgstr "Nie udało się połączyć z Garmin. Spróbuj później."
+
+#: app/routers/settings.py
+msgid "Another Garmin sign-in is still running. Try again in a minute."
+msgstr "Inne logowanie do Garmin wciąż trwa. Spróbuj za minutę."
+
+#: app/routers/settings.py
+msgid "Garmin sign-in cancelled."
+msgstr "Logowanie do Garmin anulowane."
+
+#: app/routers/settings.py
+msgid "Garmin connected, but its first sync could not be queued. Use Sync now."
+msgstr "Garmin połączony, ale nie udało się dodać pierwszej synchronizacji do kolejki. Użyj „Synchronizuj teraz”."
+
+#: app/routers/settings.py
+msgid "Garmin connected. Your last 90 days are syncing."
+msgstr "Garmin połączony. Trwa synchronizacja ostatnich 90 dni."
+
+#: app/routers/settings.py
+msgid "Enter your Garmin email and password."
+msgstr "Wpisz e-mail i hasło do Garmin."
+
+#: app/routers/settings.py
+msgid "Enter the code from Garmin, digits only."
+msgstr "Wpisz kod od Garmin, same cyfry."
+
+#: app/routers/settings.py
+msgid "Garmin is not connected."
+msgstr "Garmin nie jest połączony."
+
+#: app/routers/settings.py
+msgid "Garmin sync could not be queued."
+msgstr "Nie udało się dodać synchronizacji Garmin do kolejki."
+
+#: app/routers/settings.py
+msgid "Garmin sync queued."
+msgstr "Synchronizacja Garmin dodana do kolejki."
+
+#: app/routers/settings.py
+msgid "Garmin disconnected. Data already synced stays."
+msgstr "Garmin odłączony. Zsynchronizowane już dane zostają."
 
 #: app/routers/training.py app/services/training_log.py
 #: app/templates/partials/wod_row.html app/templates/settings.html
@@ -4498,7 +4578,8 @@ msgstr ",,DELOAD,,,,TAPER,"
 msgid "Create Experiment"
 msgstr "Utwórz eksperyment"
 
-#: app/templates/experiment_new.html app/templates/settings_import.html
+#: app/templates/experiment_new.html app/templates/settings.html
+#: app/templates/settings_import.html
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -7121,8 +7202,64 @@ msgid "Enter the application's client ID and secret below and save, then choose 
 msgstr "Wpisz poniżej client ID i secret aplikacji, zapisz, a potem wybierz Połącz z Oura."
 
 #: app/templates/settings.html
-msgid "Garmin and Apple Health are planned."
-msgstr "Garmin i Apple Health są w planach."
+msgid "Garmin"
+msgstr "Garmin"
+
+#: app/templates/settings.html
+msgid "Beta"
+msgstr "Beta"
+
+#: app/templates/settings.html
+msgid "Code needed"
+msgstr "Potrzebny kod"
+
+#: app/templates/settings.html
+msgid "Code from Garmin"
+msgstr "Kod od Garmin"
+
+#: app/templates/settings.html
+msgid "Garmin sent a sign-in code by email or text message. Enter it within 5 minutes."
+msgstr "Garmin wysłał kod logowania e-mailem lub SMS-em. Wpisz go w ciągu 5 minut."
+
+#: app/templates/settings.html
+msgid "Finish connecting"
+msgstr "Dokończ łączenie"
+
+#: app/templates/settings.html
+msgid "Virgil keeps Garmin's sign-in tokens, encrypted, and never your password. Disconnecting deletes the tokens and keeps data already synced."
+msgstr "Virgil przechowuje zaszyfrowane tokeny logowania Garmin, nigdy Twojego hasła. Odłączenie usuwa tokeny i zostawia zsynchronizowane już dane."
+
+#: app/templates/settings.html
+msgid "Disconnect Garmin"
+msgstr "Odłącz Garmin"
+
+#: app/templates/settings.html
+msgid "Garmin stopped accepting the connection. Connect again to keep syncing."
+msgstr "Garmin przestał akceptować połączenie. Połącz ponownie, aby dalej synchronizować."
+
+#: app/templates/settings.html
+msgid "Bring your sleep, heart rate, stress, Body Battery and activities in from Garmin Connect."
+msgstr "Pobieraj z Garmin Connect sen, tętno, stres, Body Battery i aktywności."
+
+#: app/templates/settings.html
+msgid "Garmin has no public API for personal use, so Virgil signs in as you through an unofficial client that Garmin may break at any time. Your password is used once to sign in and is never stored."
+msgstr "Garmin nie ma publicznego API do użytku osobistego, więc Virgil loguje się jako Ty przez nieoficjalnego klienta, którego Garmin może w każdej chwili zablokować. Hasło służy tylko do jednego logowania i nigdy nie jest zapisywane."
+
+#: app/templates/settings.html
+msgid "Garmin email"
+msgstr "E-mail do Garmin"
+
+#: app/templates/settings.html
+msgid "Garmin password"
+msgstr "Hasło do Garmin"
+
+#: app/templates/settings.html
+msgid "Connect to Garmin"
+msgstr "Połącz z Garmin"
+
+#: app/templates/settings.html
+msgid "Apple Health is planned."
+msgstr "Apple Health jest w planach."
 
 #: app/templates/settings.html
 msgid "Backups"

@@ -16,6 +16,7 @@ import app.services.backup as backup_module
 from app.services.job_handlers import handle_backup
 from app.services.job_producers import (
     BACKUP_JOB_KIND,
+    GARMIN_SYNC_JOB_KIND,
     OURA_SYNC_JOB_KIND,
     ActiveWorkloadConflictError,
     enqueue_backup_job,
@@ -354,13 +355,13 @@ def test_production_registry_contains_only_migrated_workloads():
     from app.services.job_worker import JOB_HANDLERS
     from app.services.llm_jobs import PAID_LLM_JOB_KINDS
 
-    operational = {BACKUP_JOB_KIND, OURA_SYNC_JOB_KIND}
+    operational = {BACKUP_JOB_KIND, GARMIN_SYNC_JOB_KIND, OURA_SYNC_JOB_KIND}
     assert set(JOB_HANDLERS) - operational <= set(PAID_LLM_JOB_KINDS), "only known kinds may reach a handler"
     assert operational | set(PAID_LLM_JOB_KINDS) == set(JOB_HANDLERS), (
         "every paid kind has a handler now: nothing paid is left on the request path"
     )
     assert json.dumps(sorted(JOB_HANDLERS)) == (
-        '["andy_generation", "backup", "experiment_summary", "medical_import", '
+        '["andy_generation", "backup", "experiment_summary", "garmin_sync", "medical_import", '
         '"morning_briefing", "onboarding_enrichment", "oura_sync", "wod_parse"]'
     )
 

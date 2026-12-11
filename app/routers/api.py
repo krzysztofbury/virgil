@@ -16,7 +16,7 @@ import hmac
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import aiosqlite
@@ -63,6 +63,7 @@ from app.services.training_log import (
     session_summary,
     update_session,
 )
+from app.services.wearable_source import latest_row
 from app.user_db import close_user_db, open_user_db
 from app.validation import clamp_metric_value, truncate, valid_date
 
@@ -263,6 +264,17 @@ async def api_oura_today(db: ApiDb):
     if not rows:
         raise HTTPException(status_code=404, detail="No Oura data")
     return dict(rows[0])
+
+
+@router.get("/wearables/today")
+async def api_wearables_today(db: ApiDb, source: Literal["oura", "garmin"] | None = None):
+    """Latest synced wearable day as one device's whole row, by the neutral column names
+    (stress in minutes). Without `source`: the newest date's row from the account's primary
+    device, else the other device's row for that date. With `source`: that device's newest row."""
+    row = await latest_row(db, source)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No {source or 'wearable'} data")
+    return row
 
 
 @router.get("/habits")

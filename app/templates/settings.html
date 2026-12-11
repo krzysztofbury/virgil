@@ -592,7 +592,70 @@
     </form>
     {% endif %}
 </section>
-<p class="settings-later">{{ _("Garmin and Apple Health are planned.") }}</p>
+{% set garmin_state = 'code' if garmin_needs_code else (garmin_integration.status if garmin_integration else 'none') %}
+<section class="card settings-card integration-card" id="garmin">
+    <div class="card-header">
+        <h3>{{ _("Garmin") }} <span class="beta-badge">{{ _("Beta") }}</span></h3>
+        {% if garmin_state == 'connected' %}
+        <span class="job-status-badge job-status-badge-succeeded">{{ _("Connected") }}</span>
+        {% elif garmin_state == 'code' %}
+        <span class="job-status-badge job-status-badge-running">{{ _("Code needed") }}</span>
+        {% elif garmin_state == 'error' %}
+        <span class="job-status-badge job-status-badge-failed">{{ _("Reconnect needed") }}</span>
+        {% else %}
+        <span class="job-status-badge job-status-badge-cancelled">{{ _("Not connected") }}</span>
+        {% endif %}
+    </div>
+
+    {% if garmin_state == 'code' %}
+    <form method="POST" action="/settings/garmin/mfa" class="settings-form">
+        <label for="garmin-code">{{ _("Code from Garmin") }}</label>
+        <p id="garmin-code-hint" class="settings-lead">{{ _("Garmin sent a sign-in code by email or text message. Enter it within 5 minutes.") }}</p>
+        <input type="text" id="garmin-code" class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" maxlength="12" aria-describedby="garmin-code-hint" required>
+        <div><button type="submit" class="btn btn-primary btn-sm">{{ _("Finish connecting") }}</button></div>
+    </form>
+    <form method="POST" action="/settings/garmin/mfa/cancel" class="settings-actions">
+        <button type="submit" class="btn btn-outline btn-sm">{{ _("Cancel") }}</button>
+    </form>
+
+    {% elif garmin_state == 'connected' %}
+    <p class="settings-status">
+        {% if garmin_integration.last_sync_at %}{% trans when=garmin_integration.last_sync_at[:16] | replace('T', ' ') %}Last synced {{ when }}.{% endtrans %}{% else %}{{ _("Not synced yet.") }}{% endif %}
+    </p>
+    <form method="POST" action="/settings/garmin/sync" class="settings-actions">
+        <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
+        <button type="submit" class="btn btn-primary btn-sm">{{ _("Sync now") }}</button>
+    </form>
+    <details class="settings-more settings-subsection">
+        <summary>{{ _("Connection details") }}</summary>
+        <p class="settings-note">{{ _("Virgil keeps Garmin's sign-in tokens, encrypted, and never your password. Disconnecting deletes the tokens and keeps data already synced.") }}</p>
+        <form method="POST" action="/settings/garmin/disconnect" class="settings-actions">
+            <button type="submit" class="btn btn-outline btn-sm btn-quiet-danger">{{ _("Disconnect Garmin") }}</button>
+        </form>
+    </details>
+
+    {% else %}
+    {% if garmin_state == 'error' %}
+    <p class="settings-status">{{ _("Garmin stopped accepting the connection. Connect again to keep syncing.") }}</p>
+    {% else %}
+    <p class="settings-lead">{{ _("Bring your sleep, heart rate, stress, Body Battery and activities in from Garmin Connect.") }}</p>
+    {% endif %}
+    <p class="settings-note">{{ _("Garmin has no public API for personal use, so Virgil signs in as you through an unofficial client that Garmin may break at any time. Your password is used once to sign in and is never stored.") }}</p>
+    <form method="POST" action="/settings/garmin/connect" class="settings-form">
+        <div class="grid">
+            <div><label>{{ _("Garmin email") }} <input type="email" name="email" autocomplete="off" autocapitalize="none" spellcheck="false" required></label></div>
+            <div><label>{{ _("Garmin password") }} <input type="password" name="password" autocomplete="off" enterkeyhint="done" required></label></div>
+        </div>
+        <div><button type="submit" class="btn btn-primary btn-sm">{{ _("Connect to Garmin") }}</button></div>
+    </form>
+    {% if garmin_state == 'error' %}
+    <form method="POST" action="/settings/garmin/disconnect" class="settings-actions">
+        <button type="submit" class="btn btn-outline btn-sm btn-quiet-danger">{{ _("Disconnect Garmin") }}</button>
+    </form>
+    {% endif %}
+    {% endif %}
+</section>
+<p class="settings-later">{{ _("Apple Health is planned.") }}</p>
 
 {% elif active_tab == 'data' %}
 {% set backup = backup_status %}

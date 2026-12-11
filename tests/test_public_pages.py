@@ -1,5 +1,7 @@
 """The privacy policy, the terms and Plausible on the public pages (#179)."""
 
+import re
+
 import pytest
 
 from app import config
@@ -86,3 +88,64 @@ def test_an_unlisted_provider_is_still_named(public, monkeypatch):
     monkeypatch.setattr(config, "INTERNAL_LLM_MODEL", "openrouter/anthropic/claude")
     monkeypatch.setattr(config, "INTERNAL_LLM_KEY", "env-key-0000")
     assert "currently openrouter" in public.get("/privacy").text
+
+
+def _section(page: str, number: int) -> str:
+    """The text of section `number` of a legal page, from its heading to the next one."""
+    return page.split(f"<h2>{number}. ")[1].split("<h2>")[0]
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_the_privacy_policy_names_garmin_as_a_source_and_a_recipient(public, language):
+    public.cookies.set("virgil_lang", language)
+    page = public.get("/privacy").text
+    assert "Garmin Connect" in _section(page, 2), "what data we process"
+    assert "Garmin Würzburg GmbH" in _section(page, 9), "recipients of data"
+    assert "Garmin" in _section(page, 10).split("</h2>")[0], "the device section's heading"
+
+
+@pytest.mark.parametrize(
+    ("language", "stated"),
+    [
+        ("en", ("is never stored", "stored encrypted", "garminconnect", "lowest heart rate", "recovery time")),
+        (
+            "pl",
+            (
+                "nie jest nigdzie zapisywane",
+                "przechowywane zaszyfrowane",
+                "garminconnect",
+                "najniższe",
+                "czas regeneracji",
+            ),
+        ),
+    ],
+)
+def test_the_privacy_policy_says_how_garmin_is_connected_and_what_is_read(public, language, stated):
+    public.cookies.set("virgil_lang", language)
+    body = _section(public.get("/privacy").text, 10).split("</h2>")[1]
+    garmin = " ".join(" ".join(part for part in body.split("<p>") if "Garmin" in part).split())
+    assert [phrase for phrase in stated if phrase not in garmin] == []
+
+
+@pytest.mark.parametrize(
+    ("language", "stated"),
+    [
+        ("en", ("Garmin Würzburg GmbH (Germany", "Data Privacy Framework", "Swiss-US", "model contractual clauses")),
+        ("pl", ("Garmin Würzburg GmbH (Niemcy", "Data Privacy Framework", "Swiss-US", "modelowe klauzule umowne")),
+    ],
+)
+def test_the_privacy_policy_names_garmin_as_the_recipient_and_no_gdpr_article_for_the_transfer(
+    public, language, stated
+):
+    public.cookies.set("virgil_lang", language)
+    transfers = " ".join(_section(public.get("/privacy").text, 11).split())
+    garmin = transfers[transfers.index("Garmin") :]
+    assert [phrase for phrase in stated if phrase not in garmin] == []
+    assert re.search(r"\b49\b|\bart(\.|icle)", transfers, re.IGNORECASE) is None
+
+
+@pytest.mark.parametrize(("language", "unofficial"), [("en", "unofficial"), ("pl", "nieoficjaln")])
+def test_the_terms_say_garmin_is_beta_through_an_unofficial_client(public, language, unofficial):
+    public.cookies.set("virgil_lang", language)
+    garmin = [item for item in _section(public.get("/terms").text, 6).split("<li>") if "Garmin" in item]
+    assert len(garmin) == 1 and "Beta" in garmin[0] and unofficial in garmin[0]

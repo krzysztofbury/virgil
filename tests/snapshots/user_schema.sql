@@ -38,7 +38,7 @@ CREATE UNIQUE INDEX idx_jobs_idempotency ON jobs(idempotency_key) WHERE idempote
 CREATE UNIQUE INDEX idx_jobs_queued_paid_llm_kind ON jobs(kind) WHERE status = 'queued' AND kind IN ('andy_generation', 'experiment_summary', 'medical_import', 'morning_briefing', 'onboarding_enrichment');
 
 -- index idx_jobs_queued_workload_kind
-CREATE UNIQUE INDEX idx_jobs_queued_workload_kind ON jobs(kind) WHERE status = 'queued' AND kind IN ('backup', 'markdown_export', 'oura_sync');
+CREATE UNIQUE INDEX idx_jobs_queued_workload_kind ON jobs(kind) WHERE status = 'queued' AND kind IN ('backup', 'garmin_sync', 'markdown_export', 'oura_sync');
 
 -- index idx_jobs_recent
 CREATE INDEX idx_jobs_recent ON jobs(created_at DESC, id DESC);

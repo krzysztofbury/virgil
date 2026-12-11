@@ -30,6 +30,8 @@ AUTH_PATHS = frozenset(
         "/settings/mfa/recovery-codes",
         "/settings/factory-reset",
         "/settings/tokens",
+        "/settings/garmin/connect",
+        "/settings/garmin/mfa",
     }
 )
 

@@ -150,6 +150,16 @@ def get_oura_stats() -> dict:
 
 
 @mcp.tool()
+def get_wearable_stats(source: str | None = None) -> dict:
+    """Latest synced wearable day, one device's whole row: sleep/readiness/activity scores,
+    sleep stages in hours, HRV, resting HR, steps, stress in minutes, Garmin's body battery.
+    `source` names the device ("oura" or "garmin"); without it the account's main device
+    answers, or the other device when only it has the newest day. `source` in the result
+    says which device the row came from."""
+    return _get("/api/wearables/today", {"source": source} if source is not None else None)
+
+
+@mcp.tool()
 def get_streaks() -> dict:
     """Freedom status of the first tracked habit (Porn, for an account that started with
     the No Porn module): streak_days counts the clean days since the later of the last

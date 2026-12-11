@@ -425,3 +425,26 @@ def test_an_import_path_never_leaves_the_import_directory(stem, token):
 
     with pytest.raises(ImportRefused):
         staged_report(stem, token)
+
+
+def test_a_restore_keeps_queued_wearable_syncs(tmp_path, import_dir):
+    async def run():
+        source = await _database(tmp_path / "source.db")
+        target = await _database(tmp_path / "target.db")
+        try:
+            exported = await export_document(source)
+            await target.executemany(
+                "INSERT INTO jobs (kind, payload_json) VALUES (?, ?)",
+                [
+                    ("garmin_sync", '{"days_back":90,"trigger":"manual"}'),
+                    ("oura_sync", '{"days_back":3,"trigger":"manual"}'),
+                ],
+            )
+            await target.commit()
+            await apply_staged(target, STEM, await _stage(exported))
+            return [tuple(row) for row in await target.execute_fetchall("SELECT kind, status FROM jobs ORDER BY id")]
+        finally:
+            await source.close()
+            await target.close()
+
+    assert asyncio.run(run()) == [("garmin_sync", "queued"), ("oura_sync", "queued")]
