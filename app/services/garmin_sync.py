@@ -7,9 +7,10 @@ and no write waits on the network. A group Garmin could not answer keeps the
 columns it already filled. Fitness readings are read at most once a calendar
 day and stored only when they are new or changed.
 
-Before and after every Garmin call the sync checks that the integration is
-still connected with the tokens it started from, so a disconnect or a
-reconnect stops it at the next call.
+Before and after each read (a day, the workouts, the fitness set) the sync
+checks that the integration is still connected with the tokens its session was
+opened from, so a disconnect or a reconnect stops it before its next read, and
+nothing read after it is written.
 """
 
 import logging
@@ -183,16 +184,15 @@ async def sync_garmin(db, days_back: int, *, today: date | None = None) -> Garmi
 
     Raises `GarminUnavailable` when Garmin answered none of the reads, so the job is retried.
     """
-    session = await open_session(db)
-    tokens = await connected_tokens(db) if session is not None else None
-    if session is None or tokens is None:
+    opened = await open_session(db)
+    if opened is None:
         raise GarminNotConnected(GarminNotConnected.__doc__)
     today = today or date.today()
     days = [(today - timedelta(days=offset)).isoformat() for offset in range(days_back)]
     try:
-        return await _sync(_Connection(db, session, tokens), days)
+        return await _sync(_Connection(db, opened.session, opened.token_enc), days)
     except GarminTokenRefused:
-        await mark_needs_reconnect(db, tokens)
+        await mark_needs_reconnect(db, opened.token_enc)
         raise GarminNotConnected(GarminNotConnected.__doc__) from None
 
 

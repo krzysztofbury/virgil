@@ -22,13 +22,14 @@ from garminconnect import (
 )
 
 import app.services.garmin as garmin
-from app.services.encryption import encrypt
+from app.services.encryption import decrypt, encrypt
 from app.services.garmin_client import GarminSession
 from app.services.garmin_sync import GarminNotConnected, sync_garmin
 from tests.helpers import csrf_token, user_db_path
 
 TODAY = date(2026, 12, 9)
 BUNDLE = '{"di_token": "synthetic-di-token-77", "di_refresh_token": "synthetic-refresh-77"}'
+NEW_BUNDLE = '{"di_token": "synthetic-di-token-91", "di_refresh_token": "synthetic-refresh-91"}'
 PASSWORD = "Synthetic-Garmin-Pa55word-8R"  # pragma: allowlist secret - synthetic fixture
 TAB = "/settings?tab=integrations"
 
@@ -662,6 +663,53 @@ def test_a_refusal_of_old_tokens_leaves_a_new_connection_alone(tmp_path, api):
         return (await _rows(db, "SELECT status FROM integrations"))[0]["status"]
 
     assert _run(tmp_path, scenario) == "connected"
+
+
+class ReconnectingClient(FakeClient):
+    """Opens the session while the account connects again with new tokens, then hands back `returned_bundle`."""
+
+    def __init__(self, api, db_path, returned_bundle):
+        super().__init__(api)
+        self.db_path = db_path
+        self.returned_bundle = returned_bundle
+
+    def open_session(self, token_bundle):
+        with sqlite3.connect(self.db_path) as other:
+            other.execute(
+                "UPDATE integrations SET access_token_enc = ? WHERE provider = 'garmin'", (encrypt(NEW_BUNDLE),)
+            )
+        return GarminSession(api=self.api, token_bundle=self.returned_bundle)
+
+
+@pytest.mark.parametrize(
+    ("returned_bundle", "refused"),
+    [(BUNDLE, True), (BUNDLE.replace("77", "78"), False)],
+    ids=["same-bundle-refused", "refreshed-bundle"],
+)
+def test_a_reconnect_while_the_session_opens_leaves_the_new_connection_alone(
+    tmp_path, api, monkeypatch, returned_bundle, refused
+):
+    api.add_day("2026-12-09")
+    api.activities = [_activity(9001, "2026-12-09 06:15:00")]
+    if refused:
+        for name in ("get_activities_by_date", "get_user_summary", "get_hrv_data"):
+            api.fail[name] = GarminConnectAuthenticationError("401")
+    client = ReconnectingClient(api, tmp_path / "garmin.db", returned_bundle)
+    monkeypatch.setattr(garmin, "garmin_client", lambda: client)
+
+    async def scenario(db):
+        with pytest.raises(GarminNotConnected):
+            await sync_garmin(db, 1, today=TODAY)
+        integration = (await _rows(db, "SELECT status, access_token_enc FROM integrations"))[0]
+        written = await _rows(db, "SELECT date FROM wearable_daily UNION ALL SELECT date FROM wearable_workouts")
+        return integration, written
+
+    integration, written = _run(tmp_path, scenario)
+
+    assert integration["status"] == "connected"
+    assert decrypt(integration["access_token_enc"]) == NEW_BUNDLE, "the new connection keeps its own tokens"
+    assert api.calls == [], "nothing is read through the old session"
+    assert written == []
 
 
 def _post(client, path, data=None):

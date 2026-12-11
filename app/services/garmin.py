@@ -227,10 +227,20 @@ async def disconnect(db, user_id: str) -> bool:
     return cursor.rowcount == 1
 
 
-async def open_session(db) -> GarminSession | None:
-    """A session from the stored tokens, or None when there are none or Garmin refused them.
+@dataclass(frozen=True)
+class OpenedSession:
+    """A session and the encrypted bundle stored for it, to tell whether the account connected again since."""
+
+    session: GarminSession
+    token_enc: str
+
+
+async def open_session(db) -> OpenedSession | None:
+    """A session from the stored tokens, or None when there are none, Garmin refused them, or they were replaced.
 
     A refusal sets the integration to `error`, which shows the reconnect prompt.
+    A refreshed bundle is stored only over the tokens the session was opened
+    from, so a reconnect made while it opened keeps its own tokens.
     `GarminRateLimited` and `GarminUnavailable` reach the caller and change nothing.
     """
     stored_enc = await connected_tokens(db)
@@ -243,12 +253,16 @@ async def open_session(db) -> GarminSession | None:
         await mark_needs_reconnect(db, stored_enc)
         return None
     if session.token_bundle != stored:
-        await db.execute(
-            "UPDATE integrations SET access_token_enc = ? WHERE provider = ?",
-            (encrypt(session.token_bundle), PROVIDER),
+        refreshed_enc = encrypt(session.token_bundle)
+        cursor = await db.execute(
+            "UPDATE integrations SET access_token_enc = ? WHERE provider = ? AND access_token_enc = ?",
+            (refreshed_enc, PROVIDER, stored_enc),
         )
         await db.commit()
-    return session
+        if cursor.rowcount != 1:
+            return None
+        stored_enc = refreshed_enc
+    return OpenedSession(session, stored_enc)
 
 
 async def on_garmin_pool(call, *args):

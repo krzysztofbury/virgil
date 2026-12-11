@@ -26,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   short by a throttle or a timeout keeps them; a sync Garmin answered nothing
   for fails and is retried, without marking the account synced. Tokens
   Garmin refuses stop the sync and show the reconnect prompt, and a
-  disconnect or reconnect stops a running sync at its next call. Migration 042
+  disconnect or reconnect stops a running sync before its next read of a
+  day, the workouts or the fitness set. Migration 042
   bounds queued `garmin_sync` jobs to one behind a running one, as for
   `oura_sync`. No scheduled Garmin sync yet.
 - Settings > Connections has a Garmin card, labelled Beta, for every account
