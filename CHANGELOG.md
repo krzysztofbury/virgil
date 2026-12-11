@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The wearables page has a Sync Garmin button ("Synchronizuj Garmin") in the
+  Garmin view, and in All devices once Garmin is connected (#348). It posts to
+  the same route as Sync now in Settings > Integrations, queues the same
+  `garmin_sync` job and returns to the wearables view it was pressed on with
+  the same message and job card.
 - Garmin data syncs into the wearable tables as `source = 'garmin'` (#332,
   part of #57). Connecting Garmin queues a `garmin_sync` job for the last 90
   days, and the card's Sync now one for the last 3; the jobs list calls it
@@ -101,6 +106,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The Add month form on the wearables page chooses the device being viewed,
+  so a month saved from the Garmin view lands in that view; All devices still
+  chooses the primary device (#348). Deleting a month returns to the same
+  device filter and window, as saving does.
+- The landing page's sleep and recovery tile shows the wearables page from
+  demo data (`/static/img/landing/wearables.png`) and names Oura and Garmin;
+  `oura.png` is gone (#348).
+- Sign-in results (`SignedIn`, `NeedsMfa`) leave the Garmin token bundle and
+  the pending sign-in cookies out of their repr (#348).
 - The Oura page is now the wearables page, `/wearables` (#334). It charts each
   device as its own series, never one series mixing two devices, and an
   account with data from two devices gets a device filter (All devices, Oura,
@@ -289,6 +303,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- Paragraphs on the privacy and terms pages have space between them, and
+  their links reach 4.97:1 on the light theme's card instead of about 3.4:1
+  (#348).
+- `test_training_page_renders_seconds_as_readable_minutes` reads the entry's
+  own Duration cell, so a random token containing "4140" elsewhere on the page
+  no longer fails it (#348).
 - A finance balance stored with a date after today no longer counts anywhere
   (#307). The overview for a later day looks balances up as of today, so such a
   row no longer brings back a closed account, and the Finance history (the

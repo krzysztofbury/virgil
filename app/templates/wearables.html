@@ -8,11 +8,22 @@
             <h1>{{ _("Wearables") }}</h1>
             {% include "partials/oura_freshness.html" %}
         </div>
-        {% if oura_connected %}
-        <form method="POST" action="/oura/api-sync" hx-post="/oura/api-sync" hx-swap="none" style="margin:0;">
-            <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
-            <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ _("Syncing...") }}">{{ _("Sync Oura") }}</button>
-        </form>
+        {% if oura_connected or garmin_sync %}
+        <div class="wearables-sync">
+            {% if oura_connected %}
+            <form method="POST" action="/oura/api-sync" hx-post="/oura/api-sync" hx-swap="none" style="margin:0;">
+                <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
+                <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ _("Syncing...") }}">{{ _("Sync Oura") }}</button>
+            </form>
+            {% endif %}
+            {% if garmin_sync %}
+            <form method="POST" action="/settings/garmin/sync{{ view_query }}" hx-post="/settings/garmin/sync{{ view_query }}" hx-swap="none" style="margin:0;">
+                <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
+                <input type="hidden" name="back" value="wearables">
+                <button type="submit" class="btn btn-primary btn-sm" data-pending-label="{{ _("Syncing...") }}">{{ _("Sync Garmin") }}</button>
+            </form>
+            {% endif %}
+        </div>
         {% endif %}
     </div>
     {# Why: links, not a form, so each device's view is a bookmarkable URL and switching needs no script. #}

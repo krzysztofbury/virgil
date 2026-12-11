@@ -77,13 +77,18 @@ def _reading(row: dict) -> dict:
     return {"display": f"{value:g}" if value == int(value) else f"{value:.1f}", "label": False}
 
 
-def _view_query(request) -> str:
+def view_params(request) -> dict[str, str]:
     """The device filter and window a form came from, kept only when the page offers them."""
     params = {}
     if (source := request.query_params.get("source")) in SOURCES:
         params["source"] = source
     if (weeks := request.query_params.get("weeks")) in {str(option) for option in RANGE_WEEKS}:
         params["weeks"] = weeks
+    return params
+
+
+def _view_query(request) -> str:
+    params = view_params(request)
     return f"?{urlencode(params)}" if params else ""
 
 
@@ -239,6 +244,8 @@ async def wearables_page(
 
     oura_row = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'oura'")
     oura_connected = oura_row[0]["status"] == "connected" if oura_row else False
+    garmin_row = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'garmin'")
+    garmin_connected = garmin_row[0]["status"] == "connected" if garmin_row else False
 
     from app.routers.jobs import current_job_view
 
@@ -260,8 +267,9 @@ async def wearables_page(
             "source_links": _source_links(request, present, selected) if several else [],
             "source_names": SOURCE_NAMES,
             "form_sources": [(s, SOURCE_NAMES[s]) for s in source_order(primary)],
-            "form_source": primary,
+            "form_source": selected if selected in SOURCES else primary,
             "oura_connected": oura_connected and "oura" in shown,
+            "garmin_sync": garmin_connected and selected in (ALL_SOURCES, "garmin"),
             "view_query": _view_query(request),
             "oura_freshness": await oura_sync_freshness(db) if "oura" in shown else None,
             **window,
@@ -352,14 +360,15 @@ async def save_month(
 
 @router.post("/wearables/delete")
 async def delete_month(request: Request, month: str = Form(...), source: str = Form(...)):
+    back = PAGE + _view_query(request)
     if not valid_month(month):
-        return error_redirect(request, PAGE, _("Invalid month."))
+        return error_redirect(request, back, _("Invalid month."))
     if not _valid_source(source):
-        return error_redirect(request, PAGE, _("Choose one of the listed devices."))
+        return error_redirect(request, back, _("Choose one of the listed devices."))
     db = get_user_db_from_request(request)
     cursor = await db.execute("DELETE FROM wearable_monthly WHERE source = ? AND month = ?", (source, month))
     if cursor.rowcount != 1:
         await db.rollback()
-        return error_redirect(request, PAGE, _("{device} month not found.").format(device=SOURCE_NAMES[source]))
+        return error_redirect(request, back, _("{device} month not found.").format(device=SOURCE_NAMES[source]))
     await db.commit()
-    return success_redirect(request, PAGE, _("{device} month deleted.").format(device=SOURCE_NAMES[source]))
+    return success_redirect(request, back, _("{device} month deleted.").format(device=SOURCE_NAMES[source]))

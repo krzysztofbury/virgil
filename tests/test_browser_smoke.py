@@ -972,3 +972,24 @@ def test_the_beta_badge_is_readable_in_both_themes(site, theme):
         assert ratio >= 4.5, f"the Beta badge text is {ratio:.2f}:1 on its card"
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("path", ["/privacy", "/terms"])
+def test_legal_pages_space_their_paragraphs_and_keep_links_readable(site, theme, path):
+    browser, base, _session, _log = site
+    context = _new_context(browser, viewport={"width": WIDTHS["phone"], "height": 844}, is_mobile=True)
+    try:
+        context.add_init_script(f"localStorage.setItem('virgil-theme', '{theme}')")
+        page = context.new_page()
+        page.goto(base + path)
+        assert page.locator("html").get_attribute("data-theme") == theme
+        gaps = page.evaluate(
+            """() => [...document.querySelectorAll('.legal-body p + p')].map(p =>
+                p.getBoundingClientRect().top - p.previousElementSibling.getBoundingClientRect().bottom)"""
+        )
+        assert gaps and min(gaps) >= 8, f"consecutive paragraphs are {min(gaps or [0]):.1f}px apart"
+        ratio = page.locator(".legal-body a").first.evaluate(_TEXT_CONTRAST)
+        assert ratio >= 4.5, f"a link is {ratio:.2f}:1 on its card"
+    finally:
+        context.close()

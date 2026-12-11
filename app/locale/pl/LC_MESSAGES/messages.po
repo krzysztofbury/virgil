@@ -5698,8 +5698,8 @@ msgid "Sleep and recovery"
 msgstr "Sen i regeneracja"
 
 #: app/templates/landing.html
-msgid "Oura readiness against your own baseline, with monthly and daily trends."
-msgstr "Gotowość z Oura na tle Twojej własnej normy, z trendami miesięcznymi i dziennymi."
+msgid "Oura and Garmin readiness against your own baseline, with monthly and daily trends."
+msgstr "Gotowość z Oura i Garmin na tle Twojej własnej normy, z trendami miesięcznymi i dziennymi."
 
 #: app/templates/landing.html
 msgid "Run a protocol for a few weeks and see whether it moved anything."
@@ -7945,12 +7945,16 @@ msgid "older sessions"
 msgstr "starsze sesje"
 
 #: app/templates/wearables.html
+msgid "Sync Oura"
+msgstr "Synchronizuj Oura"
+
+#: app/templates/wearables.html
 msgid "Syncing..."
 msgstr "Synchronizacja..."
 
 #: app/templates/wearables.html
-msgid "Sync Oura"
-msgstr "Synchronizuj Oura"
+msgid "Sync Garmin"
+msgstr "Synchronizuj Garmin"
 
 #: app/templates/wearables.html
 msgid "Device"

@@ -7,7 +7,7 @@ import json
 import logging
 import secrets
 from datetime import UTC, date, datetime
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -1393,21 +1393,31 @@ async def garmin_mfa_cancel(request: Request):
     return success_redirect(request, _GARMIN_TAB, _("Garmin sign-in cancelled."))
 
 
+def _garmin_sync_page(request: Request, back: str, job_id: int | None = None) -> str:
+    """Where Sync now answers: the wearables view it was pressed on, or Settings > Integrations."""
+    if back != "wearables":
+        return f"/settings?tab=integrations&job_id={job_id}#garmin" if job_id else _GARMIN_TAB
+    from app.routers.wearables import PAGE, view_params
+
+    params = {**view_params(request), **({"job_id": job_id} if job_id else {})}
+    return f"{PAGE}?{urlencode(params)}" if params else PAGE
+
+
 @router.post("/settings/garmin/sync")
-async def garmin_sync(request: Request, job_nonce: str = Form(...)):
+async def garmin_sync(request: Request, job_nonce: str = Form(...), back: str = Form("")):
     from app.services.garmin_sync import ROUTINE_DAYS
 
     db = get_user_db_from_request(request)
     rows = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'garmin'")
     if not rows or rows[0]["status"] != "connected":
-        return error_redirect(request, _GARMIN_TAB, _("Garmin is not connected."))
+        return error_redirect(request, _garmin_sync_page(request, back), _("Garmin is not connected."))
     job_id = await _queue_garmin_sync(db, ROUTINE_DAYS, job_nonce)
     if job_id is None:
-        return error_redirect(request, _GARMIN_TAB, _("Garmin sync could not be queued."))
+        return error_redirect(request, _garmin_sync_page(request, back), _("Garmin sync could not be queued."))
     from app.routers.jobs import wake_worker_for
 
     wake_worker_for(request)
-    return success_redirect(request, f"/settings?tab=integrations&job_id={job_id}#garmin", _("Garmin sync queued."))
+    return success_redirect(request, _garmin_sync_page(request, back, job_id), _("Garmin sync queued."))
 
 
 @router.post("/settings/garmin/disconnect")
