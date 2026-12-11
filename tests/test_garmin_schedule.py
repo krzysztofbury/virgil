@@ -246,6 +246,13 @@ def test_a_pass_ten_minutes_before_the_hour_ends_still_syncs_the_latest_account(
     assert [job["status"] for job in asyncio.run(scenario())] == ["succeeded"]
 
 
+def test_every_sync_minute_falls_in_the_first_50_minutes_of_the_hour():
+    minutes = {garmin_schedule.sync_minute(f"user-{number}") for number in range(500)}
+
+    assert max(minutes) <= 49
+    assert max(minutes) >= 45, "the spread no longer uses the first 50 minutes"
+
+
 def test_an_accounts_sync_minute_is_the_same_in_every_process():
     def minute_in_a_new_process(seed: str) -> str:
         code = "from app.services.garmin_schedule import sync_minute; print(sync_minute('user-1'))"
