@@ -9,7 +9,7 @@ import re
 import pytest
 
 SCRIPT = re.compile(r"<script\b([^>]*)>", re.I)
-PAGES = ["/", "/daily", "/oura", "/bloodwork", "/settings", "/experiments/new", "/training", "/goals"]
+PAGES = ["/", "/daily", "/wearables", "/bloodwork", "/settings", "/experiments/new", "/training", "/goals"]
 
 
 def _directives(response) -> dict[str, list[str]]:

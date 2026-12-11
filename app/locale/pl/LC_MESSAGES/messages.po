@@ -228,7 +228,7 @@ msgstr "Dzień"
 msgid "Week"
 msgstr "Tydzień"
 
-#: app/i18n.py app/templates/oura.html
+#: app/i18n.py app/templates/wearables.html
 msgid "Month"
 msgstr "Miesiąc"
 
@@ -1417,62 +1417,6 @@ msgstr "Nie udało się dodać dodatków AI do kolejki. Spróbuj ponownie."
 msgid "Finishing the AI extras."
 msgstr "Kończę dodatki AI."
 
-#: app/routers/oura.py app/templates/oura.html
-msgid "Sleep Score"
-msgstr "Wynik snu"
-
-#: app/routers/oura.py app/templates/dashboard.html app/templates/oura.html
-msgid "Readiness"
-msgstr "Gotowość"
-
-#: app/routers/oura.py app/templates/dashboard.html app/templates/oura.html
-msgid "Activity"
-msgstr "Aktywność"
-
-#: app/routers/oura.py app/templates/dashboard.html app/templates/oura.html
-msgid "Steps"
-msgstr "Kroki"
-
-#: app/routers/oura.py
-msgid "Sleep Duration"
-msgstr "Długość snu"
-
-#: app/routers/oura.py
-msgid "Deep Sleep"
-msgstr "Sen głęboki"
-
-#: app/routers/oura.py
-msgid "REM Sleep"
-msgstr "Sen REM"
-
-#: app/routers/oura.py
-msgid "Resting HR"
-msgstr "Tętno spoczynkowe"
-
-#: app/routers/oura.py
-msgid "Lowest HR"
-msgstr "Najniższe tętno"
-
-#: app/routers/oura.py app/templates/oura.html
-msgid "Cardio Age"
-msgstr "Wiek sercowo-naczyniowy"
-
-#: app/routers/oura.py
-msgid "Invalid Oura month."
-msgstr "Nieprawidłowy miesiąc Oura."
-
-#: app/routers/oura.py
-msgid "Oura month saved."
-msgstr "Miesiąc Oura zapisany."
-
-#: app/routers/oura.py
-msgid "Oura month not found."
-msgstr "Nie znaleziono miesiąca Oura."
-
-#: app/routers/oura.py
-msgid "Oura month deleted."
-msgstr "Miesiąc Oura usunięty."
-
 #: app/routers/oura.py app/routers/settings.py
 msgid "Oura is not connected."
 msgstr "Oura nie jest połączona."
@@ -1688,7 +1632,7 @@ msgstr "Wybierz jeden z podanych poziomów myślenia."
 msgid "Thinking level saved."
 msgstr "Poziom myślenia zapisany."
 
-#: app/routers/settings.py
+#: app/routers/settings.py app/routers/wearables.py
 msgid "Choose one of the listed devices."
 msgstr "Wybierz jedno z wymienionych urządzeń."
 
@@ -1868,8 +1812,8 @@ msgstr "Powtórzenia"
 msgid "Weight"
 msgstr "Waga"
 
-#: app/routers/training.py app/services/training_log.py app/templates/oura.html
-#: app/templates/training.html
+#: app/routers/training.py app/services/training_log.py
+#: app/templates/training.html app/templates/wearables.html
 msgid "Duration"
 msgstr "Czas trwania"
 
@@ -2033,6 +1977,116 @@ msgstr "Sesja nie została usunięta: nie istnieje."
 #: app/routers/training.py
 msgid "Training session deleted."
 msgstr "Sesja treningowa usunięta."
+
+#: app/routers/wearables.py app/templates/wearables.html
+msgid "Sleep Score"
+msgstr "Wynik snu"
+
+#: app/routers/wearables.py app/templates/dashboard.html
+#: app/templates/wearables.html
+msgid "Readiness"
+msgstr "Gotowość"
+
+#: app/routers/wearables.py app/templates/dashboard.html
+#: app/templates/wearables.html
+msgid "Activity"
+msgstr "Aktywność"
+
+#: app/routers/wearables.py app/templates/dashboard.html
+#: app/templates/wearables.html
+msgid "Steps"
+msgstr "Kroki"
+
+#: app/routers/wearables.py
+msgid "Sleep Duration"
+msgstr "Długość snu"
+
+#: app/routers/wearables.py
+msgid "Deep Sleep"
+msgstr "Sen głęboki"
+
+#: app/routers/wearables.py
+msgid "REM Sleep"
+msgstr "Sen REM"
+
+#: app/routers/wearables.py
+msgid "Resting HR"
+msgstr "Tętno spoczynkowe"
+
+#: app/routers/wearables.py
+msgid "Lowest HR"
+msgstr "Najniższe tętno"
+
+#: app/routers/wearables.py app/templates/wearables.html
+msgid "Cardio Age"
+msgstr "Wiek sercowo-naczyniowy"
+
+#: app/routers/wearables.py
+msgid "VO2 max"
+msgstr "VO2 max"
+
+#: app/routers/wearables.py
+msgid "Fitness age"
+msgstr "Wiek sprawnościowy"
+
+#: app/routers/wearables.py
+msgid "Training status"
+msgstr "Status treningowy"
+
+#: app/routers/wearables.py
+msgid "Acute load"
+msgstr "Obciążenie ostre"
+
+#: app/routers/wearables.py
+msgid "Chronic load"
+msgstr "Obciążenie przewlekłe"
+
+#: app/routers/wearables.py
+msgid "Load balance"
+msgstr "Bilans obciążenia"
+
+#: app/routers/wearables.py
+msgid "Endurance score"
+msgstr "Wynik wytrzymałości"
+
+#: app/routers/wearables.py
+msgid "Hill score"
+msgstr "Wynik podbiegów"
+
+#: app/routers/wearables.py
+msgid "Lactate threshold HR"
+msgstr "Tętno progu mleczanowego"
+
+#: app/routers/wearables.py
+msgid "Lactate threshold pace"
+msgstr "Tempo progu mleczanowego"
+
+#: app/routers/wearables.py
+msgid "Cycling FTP"
+msgstr "FTP w kolarstwie"
+
+#: app/routers/wearables.py
+msgid "All devices"
+msgstr "Wszystkie urządzenia"
+
+#: app/routers/wearables.py
+msgid "Invalid month."
+msgstr "Nieprawidłowy miesiąc."
+
+#: app/routers/wearables.py
+#, python-brace-format
+msgid "{device} month saved."
+msgstr "Zapisano miesiąc z urządzenia {device}."
+
+#: app/routers/wearables.py
+#, python-brace-format
+msgid "{device} month not found."
+msgstr "Nie znaleziono miesiąca z urządzenia {device}."
+
+#: app/routers/wearables.py
+#, python-brace-format
+msgid "{device} month deleted."
+msgstr "Usunięto miesiąc z urządzenia {device}."
 
 #: app/server_settings.py app/templates/auth_login.html
 #: app/templates/auth_signup.html app/templates/partials/settings_users.html
@@ -3178,7 +3232,7 @@ msgstr "Brak połączenia. Nic nie zostało zapisane."
 msgid "Dashboard"
 msgstr "Pulpit"
 
-#: app/static/js/app.js app/templates/base.html app/templates/oura.html
+#: app/static/js/app.js app/templates/base.html app/templates/wearables.html
 msgid "Daily"
 msgstr "Dziennik"
 
@@ -3192,9 +3246,9 @@ msgstr "Trening"
 msgid "Freedom"
 msgstr "Freedom"
 
-#: app/static/js/app.js
-msgid "Oura"
-msgstr "Oura"
+#: app/static/js/app.js app/templates/base.html app/templates/wearables.html
+msgid "Wearables"
+msgstr "Urządzenia"
 
 #: app/static/js/app.js
 msgid "Bloodwork"
@@ -3589,8 +3643,8 @@ msgstr "Brak wyników dla tego wskaźnika."
 
 #: app/templates/bloodwork.html app/templates/experiment_detail.html
 #: app/templates/finance.html app/templates/freedom.html
-#: app/templates/oura.html app/templates/partials/life_scores.html
-#: app/templates/training.html
+#: app/templates/partials/life_scores.html app/templates/training.html
+#: app/templates/wearables.html
 msgid "Date"
 msgstr "Data"
 
@@ -3629,8 +3683,9 @@ msgstr "Zapisz wynik z %(date)s"
 
 #: app/templates/bloodwork.html app/templates/daily.html
 #: app/templates/experiment_detail.html app/templates/freedom.html
-#: app/templates/oura.html app/templates/partials/life_scores.html
+#: app/templates/partials/life_scores.html
 #: app/templates/partials/settings_server.html app/templates/settings.html
+#: app/templates/wearables.html
 msgid "Save"
 msgstr "Zapisz"
 
@@ -3783,7 +3838,7 @@ msgid "What will you do?"
 msgstr "Co zrobisz?"
 
 #: app/templates/daily.html app/templates/experiment_detail.html
-#: app/templates/oura.html
+#: app/templates/wearables.html
 msgid "Notes"
 msgstr "Notatki"
 
@@ -3795,7 +3850,7 @@ msgstr "Notatki na dziś..."
 msgid "No notes yet."
 msgstr "Brak notatek."
 
-#: app/templates/daily.html
+#: app/templates/daily.html app/templates/wearables.html
 msgid "Your trends"
 msgstr "Twoje trendy"
 
@@ -3936,32 +3991,32 @@ msgstr "%(delta)s względem średniej z %(days)s dni"
 msgid "Insights"
 msgstr "Wnioski"
 
-#: app/templates/dashboard.html
+#: app/templates/dashboard.html app/templates/wearables.html
 #, python-format
 msgid "From %(source)s: %(primary)s has no data for this."
 msgstr "Dane z urządzenia %(source)s: %(primary)s nie ma tu danych."
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "Sleep"
 msgstr "Sen"
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "HRV"
 msgstr "HRV"
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "RHR"
 msgstr "Tętno spoczynkowe"
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "(yesterday)"
 msgstr "(wczoraj)"
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "Stress:"
 msgstr "Stres:"
 
-#: app/templates/dashboard.html app/templates/oura.html
+#: app/templates/dashboard.html app/templates/wearables.html
 msgid "Recovery:"
 msgstr "Regeneracja:"
 
@@ -4210,7 +4265,7 @@ msgstr "ocena 0-10"
 msgid "Log Entry"
 msgstr "Zapisz wpis"
 
-#: app/templates/experiment_detail.html app/templates/oura.html
+#: app/templates/experiment_detail.html app/templates/wearables.html
 msgid "Metric"
 msgstr "Wskaźnik"
 
@@ -4598,7 +4653,7 @@ msgstr "Poduszka"
 msgid "Months of essential cost"
 msgstr "Miesiące niezbędnych kosztów"
 
-#: app/templates/finance.html app/templates/oura.html
+#: app/templates/finance.html app/templates/wearables.html
 msgid "Score"
 msgstr "Wynik"
 
@@ -5975,183 +6030,6 @@ msgstr "Kontynuuj bez AI"
 msgid "Confirm & Start"
 msgstr "Potwierdź i zacznij"
 
-#: app/templates/oura.html
-msgid "Oura Ring Data"
-msgstr "Dane z pierścienia Oura"
-
-#: app/templates/oura.html
-msgid "Syncing..."
-msgstr "Synchronizacja..."
-
-#: app/templates/oura.html
-msgid "Sync from API"
-msgstr "Synchronizuj z API"
-
-#: app/templates/oura.html
-#, python-format
-msgid "Readiness %(value)s"
-msgstr "Gotowość %(value)s"
-
-#: app/templates/oura.html
-#, python-format
-msgid "%(days)s-day baseline %(value)s"
-msgstr "punkt odniesienia z %(days)s dni: %(value)s"
-
-#: app/templates/oura.html
-#, python-format
-msgid "%(delta)s versus baseline"
-msgstr "%(delta)s względem punktu odniesienia"
-
-#: app/templates/oura.html
-msgid "above"
-msgstr "powyżej"
-
-#: app/templates/oura.html
-msgid "below"
-msgstr "poniżej"
-
-#: app/templates/oura.html
-msgid "steady"
-msgstr "stabilnie"
-
-#: app/templates/oura.html
-msgid "Not enough history yet for a baseline."
-msgstr "Za mało historii na punkt odniesienia."
-
-#: app/templates/oura.html
-msgid "Today's Vitals"
-msgstr "Dzisiejsze parametry"
-
-#: app/templates/oura.html
-msgid "Total"
-msgstr "Razem"
-
-#: app/templates/oura.html
-msgid "Deep"
-msgstr "Głęboki"
-
-#: app/templates/oura.html
-msgid "REM"
-msgstr "REM"
-
-#: app/templates/oura.html
-msgid "Recovery"
-msgstr "Regeneracja"
-
-#: app/templates/oura.html
-msgid "HRV (ms)"
-msgstr "HRV (ms)"
-
-#: app/templates/oura.html
-msgid "RHR (bpm)"
-msgstr "Tętno spoczynkowe (bpm)"
-
-#: app/templates/oura.html
-msgid "Monthly Trends"
-msgstr "Trendy miesięczne"
-
-#: app/templates/oura.html
-#, python-format
-msgid "Monthly %(name)s; History below, set to Monthly, lists the values by month"
-msgstr "%(name)s miesięcznie; Historia poniżej, ustawiona na Miesięcznie, pokazuje wartości według miesięcy"
-
-#: app/templates/oura.html
-msgid "Compare metrics"
-msgstr "Porównaj wskaźniki"
-
-#: app/templates/oura.html
-msgid "Daily Trends"
-msgstr "Trendy dzienne"
-
-#: app/templates/oura.html
-msgid "Daily trends and history window"
-msgstr "Zakres trendów dziennych i historii"
-
-#: app/templates/oura.html
-#, python-format
-msgid "HRV, resting heart rate, sleep and readiness over the last %(range_weeks)s weeks; the History section lists each day"
-msgstr "HRV, tętno spoczynkowe, sen i gotowość z ostatnich tygodni (%(range_weeks)s); sekcja Historia pokazuje każdy dzień"
-
-#: app/templates/oura.html
-#, python-format
-msgid "No Oura days in the last %(count)s week."
-msgid_plural "No Oura days in the last %(count)s weeks."
-msgstr[0] "Brak dni z Oura w ostatnim %(count)s tygodniu."
-msgstr[1] "Brak dni z Oura w ostatnich %(count)s tygodniach."
-msgstr[2] "Brak dni z Oura w ostatnich %(count)s tygodniach."
-
-#: app/templates/oura.html
-#, python-format
-msgid "(daily rows: last %(count)s week)"
-msgid_plural "(daily rows: last %(count)s weeks)"
-msgstr[0] "(wiersze dzienne: ostatni %(count)s tydzień)"
-msgstr[1] "(wiersze dzienne: ostatnie %(count)s tygodnie)"
-msgstr[2] "(wiersze dzienne: ostatnich %(count)s tygodni)"
-
-#: app/templates/oura.html app/templates/partials/life_scores.html
-msgid "History"
-msgstr "Historia"
-
-#: app/templates/oura.html
-msgid "History view"
-msgstr "Widok historii"
-
-#: app/templates/oura.html app/templates/settings.html
-msgid "Monthly"
-msgstr "Miesięcznie"
-
-#: app/templates/oura.html
-msgid "Ready"
-msgstr "Gotowość"
-
-#: app/templates/oura.html
-msgid "Sleep (h)"
-msgstr "Sen (h)"
-
-#: app/templates/oura.html
-msgid "Hours"
-msgstr "Godziny"
-
-#: app/templates/oura.html
-msgid "Add month"
-msgstr "Dodaj miesiąc"
-
-#: app/templates/oura.html
-msgid "Month (YYYY-MM)"
-msgstr "Miesiąc (RRRR-MM)"
-
-#: app/templates/oura.html
-msgid "Sleep Duration (h)"
-msgstr "Długość snu (h)"
-
-#: app/templates/oura.html
-msgid "Deep Sleep (h)"
-msgstr "Sen głęboki (h)"
-
-#: app/templates/oura.html
-msgid "REM Sleep (h)"
-msgstr "Sen REM (h)"
-
-#: app/templates/oura.html
-msgid "Resting HR (bpm)"
-msgstr "Tętno spoczynkowe (bpm)"
-
-#: app/templates/oura.html
-msgid "Lowest HR (bpm)"
-msgstr "Najniższe tętno (bpm)"
-
-#: app/templates/oura.html
-msgid "Stress Normal (min)"
-msgstr "Stres: normalny (min)"
-
-#: app/templates/oura.html
-msgid "Stress Stressful (min)"
-msgstr "Stres: wysoki (min)"
-
-#: app/templates/oura.html
-msgid "Stress Restored (min)"
-msgstr "Stres: regeneracja (min)"
-
 #: app/templates/partials/experiment_card.html
 #, python-format
 msgid "Starts %(date)s"
@@ -6319,6 +6197,10 @@ msgid_plural "(last %(count)s weeks)"
 msgstr[0] "(ostatni %(count)s tydzień)"
 msgstr[1] "(ostatnie %(count)s tygodnie)"
 msgstr[2] "(ostatnich %(count)s tygodni)"
+
+#: app/templates/partials/life_scores.html app/templates/wearables.html
+msgid "History"
+msgstr "Historia"
 
 #: app/templates/partials/life_scores.html
 msgid "Power"
@@ -7548,6 +7430,10 @@ msgstr "Tygodniowo"
 msgid "Yearly"
 msgstr "Rocznie"
 
+#: app/templates/settings.html app/templates/wearables.html
+msgid "Monthly"
+msgstr "Miesięcznie"
+
 #: app/templates/settings.html
 msgid "Sections"
 msgstr "Sekcje"
@@ -8048,6 +7934,252 @@ msgstr "nowsze sesje"
 #: app/templates/training.html
 msgid "older sessions"
 msgstr "starsze sesje"
+
+#: app/templates/wearables.html
+msgid "Syncing..."
+msgstr "Synchronizacja..."
+
+#: app/templates/wearables.html
+msgid "Sync Oura"
+msgstr "Synchronizuj Oura"
+
+#: app/templates/wearables.html
+msgid "Device"
+msgstr "Urządzenie"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "Readiness %(value)s"
+msgstr "Gotowość %(value)s"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "%(days)s-day baseline %(value)s"
+msgstr "punkt odniesienia z %(days)s dni: %(value)s"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "%(delta)s versus baseline"
+msgstr "%(delta)s względem punktu odniesienia"
+
+#: app/templates/wearables.html
+msgid "above"
+msgstr "powyżej"
+
+#: app/templates/wearables.html
+msgid "below"
+msgstr "poniżej"
+
+#: app/templates/wearables.html
+msgid "steady"
+msgstr "stabilnie"
+
+#: app/templates/wearables.html
+msgid "Not enough history yet for a baseline."
+msgstr "Za mało historii na punkt odniesienia."
+
+#: app/templates/wearables.html
+msgid "Today's Vitals"
+msgstr "Dzisiejsze parametry"
+
+#: app/templates/wearables.html
+msgid "Total"
+msgstr "Razem"
+
+#: app/templates/wearables.html
+msgid "Deep"
+msgstr "Głęboki"
+
+#: app/templates/wearables.html
+msgid "REM"
+msgstr "REM"
+
+#: app/templates/wearables.html
+msgid "Recovery"
+msgstr "Regeneracja"
+
+#: app/templates/wearables.html
+msgid "HRV (ms)"
+msgstr "HRV (ms)"
+
+#: app/templates/wearables.html
+msgid "RHR (bpm)"
+msgstr "Tętno spoczynkowe (bpm)"
+
+#: app/templates/wearables.html
+msgid "Body battery"
+msgstr "Body Battery"
+
+#: app/templates/wearables.html
+msgid "Monthly Trends"
+msgstr "Trendy miesięczne"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "Monthly %(name)s; History below, set to Monthly, lists the values by month"
+msgstr "%(name)s miesięcznie; Historia poniżej, ustawiona na Miesięcznie, pokazuje wartości według miesięcy"
+
+#: app/templates/wearables.html
+msgid "No monthly data yet."
+msgstr "Brak danych miesięcznych."
+
+#: app/templates/wearables.html
+msgid "Garmin body battery"
+msgstr "Body Battery z Garmina"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "Last %(count)s week"
+msgid_plural "Last %(count)s weeks"
+msgstr[0] "Ostatni %(count)s tydzień"
+msgstr[1] "Ostatnie %(count)s tygodnie"
+msgstr[2] "Ostatnie %(count)s tygodni"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "Garmin body battery on waking, at its highest and at its lowest each day over the last %(range_weeks)s weeks"
+msgstr "Body Battery z Garmina po przebudzeniu, najwyższe i najniższe każdego dnia z ostatnich tygodni (%(range_weeks)s)"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "No body battery readings in the last %(count)s week."
+msgid_plural "No body battery readings in the last %(count)s weeks."
+msgstr[0] "Brak odczytów Body Battery w ostatnim %(count)s tygodniu."
+msgstr[1] "Brak odczytów Body Battery w ostatnich %(count)s tygodniach."
+msgstr[2] "Brak odczytów Body Battery w ostatnich %(count)s tygodniach."
+
+#: app/templates/wearables.html
+msgid "Fitness readings"
+msgstr "Odczyty kondycji"
+
+#: app/templates/wearables.html
+msgid "No fitness readings yet."
+msgstr "Brak odczytów kondycji."
+
+#: app/templates/wearables.html
+msgid "Compare metrics"
+msgstr "Porównaj wskaźniki"
+
+#: app/templates/wearables.html
+msgid "Daily Trends"
+msgstr "Trendy dzienne"
+
+#: app/templates/wearables.html
+msgid "Daily trends and history window"
+msgstr "Zakres trendów dziennych i historii"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "%(name)s: HRV, resting heart rate, sleep and readiness over the last %(range_weeks)s weeks; the History section lists each day"
+msgstr "%(name)s: HRV, tętno spoczynkowe, sen i gotowość z ostatnich tygodni (%(range_weeks)s); sekcja Historia pokazuje każdy dzień"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "No %(name)s days in the last %(count)s week."
+msgid_plural "No %(name)s days in the last %(count)s weeks."
+msgstr[0] "Brak dni z urządzenia %(name)s w ostatnim %(count)s tygodniu."
+msgstr[1] "Brak dni z urządzenia %(name)s w ostatnich %(count)s tygodniach."
+msgstr[2] "Brak dni z urządzenia %(name)s w ostatnich %(count)s tygodniach."
+
+#: app/templates/wearables.html
+#, python-format
+msgid "(daily rows: last %(count)s week)"
+msgid_plural "(daily rows: last %(count)s weeks)"
+msgstr[0] "(wiersze dzienne: ostatni %(count)s tydzień)"
+msgstr[1] "(wiersze dzienne: ostatnie %(count)s tygodnie)"
+msgstr[2] "(wiersze dzienne: ostatnich %(count)s tygodni)"
+
+#: app/templates/wearables.html
+msgid "History view"
+msgstr "Widok historii"
+
+#: app/templates/wearables.html
+msgid "Workouts"
+msgstr "Treningi"
+
+#: app/templates/wearables.html
+msgid "Ready"
+msgstr "Gotowość"
+
+#: app/templates/wearables.html
+msgid "Sleep (h)"
+msgstr "Sen (h)"
+
+#: app/templates/wearables.html
+msgid "Hours"
+msgstr "Godziny"
+
+#: app/templates/wearables.html
+msgid "Distance"
+msgstr "Dystans"
+
+#: app/templates/wearables.html
+msgid "Avg HR"
+msgstr "Śr. tętno"
+
+#: app/templates/wearables.html
+msgid "Load"
+msgstr "Obciążenie"
+
+#: app/templates/wearables.html
+#, python-format
+msgid "No workouts in the last %(count)s week."
+msgid_plural "No workouts in the last %(count)s weeks."
+msgstr[0] "Brak treningów w ostatnim %(count)s tygodniu."
+msgstr[1] "Brak treningów w ostatnich %(count)s tygodniach."
+msgstr[2] "Brak treningów w ostatnich %(count)s tygodniach."
+
+#: app/templates/wearables.html
+msgid "Add month"
+msgstr "Dodaj miesiąc"
+
+#: app/templates/wearables.html
+msgid "Month (YYYY-MM)"
+msgstr "Miesiąc (RRRR-MM)"
+
+#: app/templates/wearables.html
+msgid "Sleep Duration (h)"
+msgstr "Długość snu (h)"
+
+#: app/templates/wearables.html
+msgid "Deep Sleep (h)"
+msgstr "Sen głęboki (h)"
+
+#: app/templates/wearables.html
+msgid "REM Sleep (h)"
+msgstr "Sen REM (h)"
+
+#: app/templates/wearables.html
+msgid "Resting HR (bpm)"
+msgstr "Tętno spoczynkowe (bpm)"
+
+#: app/templates/wearables.html
+msgid "Lowest HR (bpm)"
+msgstr "Najniższe tętno (bpm)"
+
+#: app/templates/wearables.html
+msgid "Stress Normal (min)"
+msgstr "Stres: normalny (min)"
+
+#: app/templates/wearables.html
+msgid "Stress Stressful (min)"
+msgstr "Stres: wysoki (min)"
+
+#: app/templates/wearables.html
+msgid "Stress Restored (min)"
+msgstr "Stres: regeneracja (min)"
+
+#: app/templates/wearables.html
+msgid "On waking"
+msgstr "Po przebudzeniu"
+
+#: app/templates/wearables.html
+msgid "Highest"
+msgstr "Najwyższe"
+
+#: app/templates/wearables.html
+msgid "Lowest"
+msgstr "Najniższe"
 
 #: app/templates/wod_confirm.html
 msgid "Reading your note. Stay here - the entries will appear on their own."

@@ -447,7 +447,7 @@ def test_dashboard_without_a_wearable_day_today_shows_the_latest_oura_month(oura
 
 
 def test_oura_page_shows_the_pre_041_days_months_and_baseline(oura_account):
-    html = oura_account.get("/oura").text
+    html = oura_account.get("/wearables?source=oura").text
     page = _text(html)
     for fragment in (
         "Readiness 77 7-day baseline 74 +3 versus baseline &middot; above",
@@ -484,23 +484,23 @@ def test_oura_page_shows_the_pre_041_days_months_and_baseline(oura_account):
     ],
 )
 def test_each_oura_metric_page_charts_the_oura_months(oura_account, metric, values):
-    assert json.dumps(values) in oura_account.get(f"/oura/{metric}").text
+    assert json.dumps(values) in oura_account.get(f"/wearables/{metric}?source=oura").text
 
 
 def test_oura_page_without_oura_days_shows_no_daily_trends(auth_client):
     with closing(sqlite3.connect(user_db_path())) as conn:
         conn.execute("INSERT INTO wearable_daily (date, source, readiness_score) VALUES ('2020-01-01', 'garmin', 50)")
         conn.commit()
-    assert "Daily Trends" not in auth_client.get("/oura").text
+    assert "Daily Trends" not in auth_client.get("/wearables?source=oura").text
 
 
 def test_the_monthly_form_names_minutes_as_the_stress_unit(auth_client):
-    page = _text(auth_client.get("/oura").text)
+    page = _text(auth_client.get("/wearables").text)
     assert "Stress Normal (min) Stress Stressful (min) Stress Restored (min)" in page
 
 
 def _post(client, path: str, data: dict):
-    token = csrf_token(client, "/oura")
+    token = csrf_token(client, "/wearables")
     return client.post(path, data={**data, "_csrf_token": token}, follow_redirects=False)
 
 
@@ -523,7 +523,7 @@ def test_the_monthly_form_stores_each_field_in_its_oura_column(oura_account):
         "stress_restored": "303",
         "notes": "typed",
     }
-    assert _post(oura_account, "/oura/save", form).status_code == 303
+    assert _post(oura_account, "/wearables/save", form).status_code == 303
     row = _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE month = '2024-03'")
     assert [{key: value for key, value in r.items() if key not in ("id", "created_at")} for r in row] == [
         {
@@ -568,7 +568,7 @@ def test_saving_an_existing_month_corrects_the_oura_row_only(oura_account):
         "stress_restored": "74",
         "notes": "corrected",
     }
-    assert _post(oura_account, "/oura/save", form).status_code == 303
+    assert _post(oura_account, "/wearables/save", form).status_code == 303
     assert _rows(user_db_path(), "SELECT * FROM wearable_monthly WHERE source = 'oura' AND month = '2025-01'") == [
         {
             "id": 1,
@@ -598,7 +598,7 @@ def test_saving_an_existing_month_corrects_the_oura_row_only(oura_account):
 
 
 def test_deleting_an_oura_month_keeps_the_garmin_month(oura_account):
-    response = _post(oura_account, "/oura/delete", {"month": "2025-01"})
+    response = _post(oura_account, "/wearables/delete", {"month": "2025-01", "source": "oura"})
     assert response.status_code == 303
     assert "error" not in response.headers["location"]
     assert _rows(user_db_path(), "SELECT source FROM wearable_monthly WHERE month = '2025-01'") == [

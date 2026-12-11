@@ -129,8 +129,8 @@ def test_oura_history_follows_the_window_but_the_baseline_does_not(auth_client, 
         )
     conn.commit()
 
-    four = auth_client.get("/oura?weeks=4").text
-    twelve = auth_client.get("/oura?weeks=12").text
+    four = auth_client.get("/wearables?weeks=4").text
+    twelve = auth_client.get("/wearables?weeks=12").text
 
     old_row = f'<td class="history-when"><small>{IN_TWELVE}</small></td>'
     assert old_row in twelve and old_row not in four

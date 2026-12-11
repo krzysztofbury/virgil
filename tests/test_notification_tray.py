@@ -61,7 +61,7 @@ def _insert_job(path: Path, status: str, *, kind: str = "oura_sync") -> int:
 
 
 def test_tray_is_a_fixed_overlay_outside_the_main_flow(auth_client):
-    response = auth_client.get("/oura")
+    response = auth_client.get("/wearables")
 
     assert response.status_code == 200
     tray = response.text.index('id="notification-tray"')
@@ -73,11 +73,11 @@ def test_tray_is_a_fixed_overlay_outside_the_main_flow(auth_client):
 def test_a_job_card_replaces_the_confirmation_of_the_same_action(auth_client):
     job_id = _insert_job(user_db_path(), "queued")
 
-    queued = auth_client.get(f"/oura?job_id={job_id}&msg=Oura+sync+queued.")
+    queued = auth_client.get(f"/wearables?job_id={job_id}&msg=Oura+sync+queued.")
     assert f'id="job-status-{job_id}"' in queued.text, "the card reports the work"
     assert "feedback-success" not in queued.text, "one action, one notification"
 
-    failed = auth_client.get(f"/oura?job_id={job_id}&err=Could+not+sync")
+    failed = auth_client.get(f"/wearables?job_id={job_id}&err=Could+not+sync")
     assert "feedback-error" in failed.text, "an error is still its own message"
 
 
@@ -89,8 +89,8 @@ def test_the_data_tab_reports_a_backup_once_too(auth_client):
 
 
 def test_success_feedback_self_dismisses_but_an_error_waits_for_the_user(auth_client):
-    success = auth_client.get("/oura?msg=Signed+in")
-    failure = auth_client.get("/oura?err=Nope")
+    success = auth_client.get("/wearables?msg=Signed+in")
+    failure = auth_client.get("/wearables?err=Nope")
 
     assert "data-feedback-autodismiss" in success.text
     assert "Signed in" in success.text
@@ -104,7 +104,7 @@ def test_success_feedback_self_dismisses_but_an_error_waits_for_the_user(auth_cl
 def test_a_queued_job_reports_in_the_tray_not_as_a_page_section(auth_client, status):
     job_id = _insert_job(user_db_path(), status)
 
-    response = auth_client.get(f"/oura?job_id={job_id}")
+    response = auth_client.get(f"/wearables?job_id={job_id}")
 
     assert response.status_code == 200
     tray = response.text[response.text.index('id="job-notifications"') :]
@@ -122,7 +122,7 @@ def test_every_job_kind_reports_under_the_name_the_user_knows(auth_client):
 
     assert set(JOB_HANDLERS) <= set(_KIND_LABELS), "a registered kind with no label falls back to its slug"
     job_id = _insert_job(user_db_path(), "queued", kind="wod_parse")
-    response = auth_client.get(f"/oura?job_id={job_id}")
+    response = auth_client.get(f"/wearables?job_id={job_id}")
     assert "Training note analysis" in response.text
     assert "Wod Parse" not in response.text
 
@@ -167,7 +167,7 @@ def test_a_successful_named_job_is_not_carried_into_the_next_poll(auth_client):
 def test_the_tray_asks_for_its_own_contents_on_every_page(auth_client):
     """A section that replaces itself cannot keep a load trigger without
     re-firing, so the section stays put and only its cards are swapped."""
-    page = auth_client.get("/oura").text
+    page = auth_client.get("/wearables").text
     section = page[page.index('id="job-notifications"') :]
     section = section[: section.index("</section>")]
 

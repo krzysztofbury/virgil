@@ -780,7 +780,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'd': '/',
         'l': '/daily',
         't': '/training',
-        'o': '/oura',
+        'w': '/wearables',
         'b': '/bloodwork',
         's': '/settings',
         'e': '/experiments',
@@ -880,7 +880,7 @@ function toggleShortcutOverlay() {
     ];
     if (feat.freedom) navigation.push(row(gettext('Freedom'), ['g', 'f']));
     navigation.push(
-        row(gettext('Oura'), ['g', 'o']),
+        row(gettext('Wearables'), ['g', 'w']),
         row(gettext('Bloodwork'), ['g', 'b']),
         row(gettext('Experiments'), ['g', 'e']),
         row(gettext('Goals'), ['g', 'g']),

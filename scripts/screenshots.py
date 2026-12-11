@@ -30,7 +30,7 @@ PAGES = {
     "dashboard": "/",
     "daily": "/daily",
     "training": "/training",
-    "oura": "/oura",
+    "wearables": "/wearables",
     "freedom": "/freedom",
     "experiments": "/experiments",
 }

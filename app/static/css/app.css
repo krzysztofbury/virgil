@@ -471,6 +471,9 @@ main.container {
   color: var(--text-primary);
   margin-bottom: 0.25rem;
 }
+
+.stat-value.is-text { font-size: 0.9rem; letter-spacing: 0; overflow-wrap: break-word; }
+
 .stat-label {
   font-size: 0.75rem;
   text-transform: uppercase;

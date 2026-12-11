@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT))
 PASSWORD = "load-check-password-1"  # pragma: allowlist secret - synthetic accounts in a temporary directory
 # Why: SystemRandom only because bandit accepts it; nothing here needs to be unpredictable.
 _random = secrets.SystemRandom()
-READ_PATHS = ["/", "/daily", "/training", "/oura", "/bloodwork", "/goals", "/experiments", "/freedom"]
+READ_PATHS = ["/", "/daily", "/training", "/wearables", "/bloodwork", "/goals", "/experiments", "/freedom"]
 JOB_KINDS = ("backup", "medical_import")
 
 

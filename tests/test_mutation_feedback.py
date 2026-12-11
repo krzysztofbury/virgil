@@ -75,7 +75,7 @@ def test_htmx_draft_clear_has_header_and_navigation_fallback():
 
 def test_base_feedback_is_accessible_persistent_and_escaped(auth_client):
     oversized_error = "%3Cscript%3Ealert(1)%3C/script%3E" + "x" * 500
-    response = auth_client.get(f"/oura?msg=Saved&err={oversized_error}")
+    response = auth_client.get(f"/wearables?msg=Saved&err={oversized_error}")
 
     assert response.status_code == 200
     assert 'id="feedback-status"' in response.text
@@ -122,39 +122,39 @@ def _job_nonce(html: str) -> str:
 
 
 def test_oura_sync_native_queues_with_visible_feedback(auth_client, connected_oura):
-    page = auth_client.get("/oura")
+    page = auth_client.get("/wearables")
     response = auth_client.post(
         "/oura/api-sync",
-        data={"_csrf_token": csrf_token(auth_client, "/oura"), "job_nonce": _job_nonce(page.text)},
+        data={"_csrf_token": csrf_token(auth_client, "/wearables"), "job_nonce": _job_nonce(page.text)},
         follow_redirects=False,
     )
 
     assert response.status_code == 303
     target = urlsplit(response.headers["location"])
-    assert target.path == "/oura"
+    assert target.path == "/wearables"
     assert parse_qs(target.query)["msg"] == ["Oura sync queued."]
     assert parse_qs(target.query)["job_id"]
 
 
 def test_oura_sync_htmx_queues_with_hx_redirect(auth_client, connected_oura):
-    page = auth_client.get("/oura")
+    page = auth_client.get("/wearables")
     response = auth_client.post(
         "/oura/api-sync",
-        data={"_csrf_token": csrf_token(auth_client, "/oura"), "job_nonce": _job_nonce(page.text)},
+        data={"_csrf_token": csrf_token(auth_client, "/wearables"), "job_nonce": _job_nonce(page.text)},
         headers={"HX-Request": "true"},
         follow_redirects=False,
     )
 
     assert response.status_code == 200
     target = urlsplit(response.headers["HX-Redirect"])
-    assert target.path == "/oura"
+    assert target.path == "/wearables"
     assert parse_qs(target.query)["msg"] == ["Oura sync queued."]
     assert parse_qs(target.query)["job_id"]
     assert response.text == ""
 
 
 def test_mutation_forms_declare_pending_and_bounded_draft_contract(auth_client):
-    oura = Path("app/templates/oura.html").read_text(encoding="utf-8")
+    oura = Path("app/templates/wearables.html").read_text(encoding="utf-8")
     daily = auth_client.get("/daily").text
     track_porn()
     conn = sqlite3.connect(user_db_path())
