@@ -97,8 +97,8 @@ def _section(page: str, number: int) -> str:
 def test_the_privacy_policy_names_garmin_as_a_source_and_a_recipient(public, language):
     public.cookies.set("virgil_lang", language)
     page = public.get("/privacy").text
-    assert "Garmin" in _section(page, 2), "what data we process"
-    assert "Garmin" in _section(page, 9), "recipients of data"
+    assert "Garmin Connect" in _section(page, 2), "what data we process"
+    assert "Garmin Würzburg GmbH" in _section(page, 9), "recipients of data"
     assert "Garmin" in _section(page, 10).split("</h2>")[0], "the device section's heading"
 
 
@@ -123,6 +123,16 @@ def test_the_privacy_policy_says_how_garmin_is_connected_and_what_is_read(public
     body = _section(public.get("/privacy").text, 10).split("</h2>")[1]
     garmin = " ".join(" ".join(part for part in body.split("<p>") if "Garmin" in part).split())
     assert [phrase for phrase in stated if phrase not in garmin] == []
+
+
+@pytest.mark.parametrize(("language", "basis"), [("en", "art. 49(1)(b) GDPR"), ("pl", "art. 49 ust. 1 lit. b RODO")])
+def test_the_privacy_policy_names_the_basis_for_sending_garmin_sign_in_outside_the_eea(public, language, basis):
+    public.cookies.set("virgil_lang", language)
+    transfers = " ".join(_section(public.get("/privacy").text, 11).split())
+    garmin = transfers[transfers.index("Garmin") :]
+    assert [
+        phrase for phrase in (basis, "Garmin Würzburg GmbH", "Data Privacy Framework") if phrase not in garmin
+    ] == []
 
 
 @pytest.mark.parametrize(("language", "unofficial"), [("en", "unofficial"), ("pl", "nieoficjaln")])
