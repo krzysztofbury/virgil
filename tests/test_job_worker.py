@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import aiosqlite
 import pytest
 
-from app.services.job_worker import AmbiguousJobError, run_jobs_for_user
+from app.services.job_worker import AmbiguousJobError, VisibleJobError, run_jobs_for_user
 from app.services.jobs import claim_next_job, enqueue_job, get_job, recover_stale_jobs
 
 
@@ -139,6 +139,35 @@ def test_automatic_failure_requeues_with_bounded_backoff_and_public_error(tmp_pa
     assert [item.status for item in batch.jobs] == ["queued"]
     assert 59 <= (retry_at - before).total_seconds() <= 61
     assert job["last_error"] == "Job execution failed."
+
+
+def test_a_visible_error_is_retried_by_default_under_an_automatic_policy(tmp_path):
+    async def scenario():
+        path = tmp_path / "visible.db"
+        control = await _setup(path)
+        _, opener, closer = _connections(path)
+        try:
+            queued = await enqueue_job(control, "visible_work", max_attempts=3, retry_policy="automatic")
+
+            async def handler(_context, _payload):
+                raise VisibleJobError("Provider did not answer.")
+
+            batch = await run_jobs_for_user(
+                control,
+                "user-1",
+                path.name,
+                worker_id="worker-a",
+                handlers={"visible_work": handler},
+                handler_db_opener=opener,
+                handler_db_closer=closer,
+            )
+            return batch, await get_job(control, queued.job_id)
+        finally:
+            await control.close()
+
+    batch, job = asyncio.run(scenario())
+    assert [item.status for item in batch.jobs] == ["queued"]
+    assert (job["status"], job["attempts"], job["last_error"]) == ("queued", 1, "Provider did not answer.")
 
 
 @pytest.mark.parametrize("mode", ["ambiguous", "self_cancel", "timeout", "oversized_result"])

@@ -182,7 +182,7 @@ class _Connection:
 async def sync_garmin(db, days_back: int, *, today: date | None = None) -> GarminSyncResult:
     """Read the last `days_back` days, today included, plus workouts and today's fitness readings.
 
-    Raises `GarminUnavailable` when Garmin answered none of the reads, so the job is retried.
+    Raises `GarminUnavailable` when Garmin answered none of the reads; the job handler then fails the job and backs the account off.
     """
     opened = await open_session(db)
     if opened is None:

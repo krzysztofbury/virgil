@@ -622,7 +622,7 @@
 
     {% elif garmin_state == 'connected' %}
     <p class="settings-status">
-        {% if garmin_integration.last_sync_at %}{% trans when=garmin_integration.last_sync_at[:16] | replace('T', ' ') %}Last synced {{ when }}.{% endtrans %}{% else %}{{ _("Not synced yet.") }}{% endif %}
+        {% if garmin_last_synced %}{% trans when=garmin_last_synced %}Last synced {{ when }}.{% endtrans %}{% else %}{{ _("Not synced yet.") }}{% endif %}
     </p>
     {% if garmin_waits_until %}
     <p class="settings-callout" data-garmin-backoff>{% trans when=garmin_waits_until %}Garmin did not answer the last sync, so the hourly sync is backing off until {{ when }}. Sync now tries at once.{% endtrans %}</p>

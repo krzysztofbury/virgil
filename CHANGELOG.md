@@ -38,7 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connecting again or disconnecting ends the backoff, and one account's
   backoff never delays another's. While an account backs off, its Garmin card
   shows "Backing off" ("Odczekuje") and until when, Sync now still queues a
-  sync and says the hourly one is waiting, and the failed job names the time.
+  sync, and the failed job names the time. The card's "Last synced" time is
+  now in the server's time zone and names it, as the backoff time does.
   Tokens Garmin refuses stop the hourly sync until the account connects
   again, and that job is no longer retried either. `fail_job` takes
   `retry=False` and `VisibleJobError` a `retry` flag for a handler that

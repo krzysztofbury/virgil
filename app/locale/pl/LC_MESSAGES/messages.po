@@ -1798,11 +1798,6 @@ msgid "Garmin sync queued."
 msgstr "Synchronizacja Garmin dodana do kolejki."
 
 #: app/routers/settings.py
-#, python-brace-format
-msgid "Garmin sync queued. The hourly sync is backing off until {when} after Garmin did not answer; a sync that succeeds ends the wait."
-msgstr "Synchronizacja Garmin dodana do kolejki. Garmin nie odpowiedział, więc synchronizacja co godzinę czeka do {when}; udana synchronizacja kończy to czekanie."
-
-#: app/routers/settings.py
 msgid "Garmin disconnected. Data already synced stays."
 msgstr "Garmin odłączony. Zsynchronizowane już dane zostają."
 

@@ -9,6 +9,7 @@ real worker runs it through the real `garmin_sync` handler against
 import asyncio
 import json
 import sqlite3
+import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote_plus
 
@@ -267,6 +268,56 @@ def test_one_account_backing_off_leaves_another_on_its_hourly_sync(tmp_path, clo
     assert [job["status"] for job in jobs] == ["succeeded"]
 
 
+def test_the_scheduler_pass_queues_the_hourly_garmin_sync_unless_the_account_backs_off(tmp_path):
+    async def garmin_jobs(db) -> int:
+        rows = await db.execute_fetchall("SELECT COUNT(*) AS n FROM jobs WHERE kind = 'garmin_sync'")
+        return rows[0]["n"]
+
+    async def scenario():
+        db = await _db(tmp_path / "scheduled.db")
+        try:
+            await _connect_garmin(db)
+            await scheduler._enqueue_due_jobs(db)
+            queued = await garmin_jobs(db)
+            await db.execute("DELETE FROM jobs")
+            await db.executemany(
+                "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
+                [
+                    (garmin_schedule.FAILURES_SETTING, "1"),
+                    (garmin_schedule.RETRY_AT_SETTING, (datetime.now(UTC) + timedelta(hours=2)).isoformat()),
+                ],
+            )
+            await db.commit()
+            await scheduler._enqueue_due_jobs(db)
+            return queued, await garmin_jobs(db)
+        finally:
+            await db.close()
+
+    queued, while_backing_off = asyncio.run(scenario())
+
+    assert queued == 1
+    assert while_backing_off == 0
+
+
+def test_disconnecting_ends_the_backoff(tmp_path, clock, api):
+    async def scenario(account):
+        _fail_every_call(api, GarminConnectTooManyRequestsError("429"))
+        await account.tick()
+        backing_off = await account.backoff()
+        await garmin.disconnect(account.db, "user")
+        keys = await account.db.execute_fetchall(
+            "SELECT key FROM app_settings WHERE key IN (?, ?)",
+            (garmin_schedule.FAILURES_SETTING, garmin_schedule.RETRY_AT_SETTING),
+        )
+        return backing_off, await account.backoff(), keys
+
+    backing_off, after_disconnect, keys = _run(tmp_path, clock, scenario)
+
+    assert backing_off is not None
+    assert after_disconnect is None
+    assert keys == []
+
+
 def _backing_off_account(retry_at: datetime) -> None:
     with sqlite3.connect(user_db_path()) as db:
         db.execute("DELETE FROM jobs")
@@ -303,14 +354,35 @@ def test_the_card_and_sync_now_say_the_account_is_backing_off(auth_client, garmi
 
     card = auth_client.get(TAB).text
     response = _post(auth_client, "/settings/garmin/sync", {"job_nonce": "c" * 32})
-    message = unquote_plus(response.headers["location"])
+    after_sync_now = auth_client.get(response.headers["location"]).text
 
     assert "Backing off" in card
     assert f"the hourly sync is backing off until {when}" in card
     assert 'action="/settings/garmin/sync"' in card, "Sync now stays available while the account backs off"
-    assert f"backing off until {when}" in message
+    assert f"the hourly sync is backing off until {when}" in after_sync_now
     with sqlite3.connect(user_db_path()) as db:
         assert db.execute("SELECT COUNT(*) FROM jobs WHERE kind = 'garmin_sync'").fetchone()[0] == 1
+
+
+@pytest.fixture
+def warsaw_time(monkeypatch):
+    monkeypatch.setenv("TZ", "Europe/Warsaw")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_the_card_shows_last_synced_and_the_retry_in_one_labelled_zone(auth_client, garmin_account, warsaw_time):
+    _backing_off_account(datetime(2099, 1, 5, 12, 8, tzinfo=UTC))
+    with sqlite3.connect(user_db_path()) as db:
+        db.execute("UPDATE integrations SET last_sync_at = '2026-12-09T10:08:00+00:00' WHERE provider = 'garmin'")
+        db.commit()
+
+    card = auth_client.get(TAB).text
+
+    assert "Last synced 2026-12-09 11:08 CET." in card
+    assert "backing off until 2099-01-05 13:08 CET." in card
 
 
 def test_the_card_drops_the_backoff_once_its_wait_is_over(auth_client, garmin_account):
