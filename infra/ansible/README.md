@@ -114,7 +114,9 @@ removed Docker's NAT and FORWARD rules and the site answered 530 (#356). The
 check run prints a WARNING when a pending upgrade is one of
 `firewall_flushing_packages`. After the upgrade and again at the end, the
 playbook restarts Docker only if its `DOCKER` NAT chain or its FORWARD jump is
-gone (`live-restore` keeps the containers running). When a `virgil` container
+gone (`live-restore` keeps the containers running). At the end it first applies
+any pending Docker restart, then requires the same UFW boundary as after the
+firewall setup, so a late flush cannot leave inbound traffic open. When a `virgil` container
 runs, it then requires a TCP connection from it to the public host and a 200
 from `https://virgil.pl/healthz`, read from the workstation, and fails the run
 otherwise; on a host without a release it says so and skips both. If the site

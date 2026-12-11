@@ -327,9 +327,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tunnel dropped. The playbook now masks `nftables.service` when
   `/etc/nftables.conf` is the stock file (ADR 0048), warns in the check run
   when a pending upgrade can flush the ruleset, restarts Docker after the
-  upgrade and at the end only when its rules are gone, and ends by requiring
-  outbound network from the `virgil` container and a 200 from the public
-  `/healthz`. The README's `uvx` commands pin `--python 3.13`, since
+  upgrade and at the end only when its rules are gone, checks the UFW
+  boundary again at the end so a late flush cannot leave inbound traffic
+  open, and ends by requiring outbound network from the `virgil` container
+  and a 200 from the public `/healthz`. The README's `uvx` commands pin `--python 3.13`, since
   ansible-core 2.21.4 fails at import under Python 3.15.
 - On a phone, the wearables history cards place their values in as many
   columns as their labels allow, so long Polish labels such as "Gotowość",
