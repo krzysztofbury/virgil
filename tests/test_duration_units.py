@@ -172,8 +172,9 @@ def test_training_page_renders_seconds_as_readable_minutes(auth_client):
     """The reported defect, end to end: a 69-minute ride stored as 4140 rendered
     as "4140.0 min" in the row while the session header said "69 min".
 
-    Both assertions matter. The absence check alone passes against a page that
-    fails to render the entry at all.
+    The check reads the entry's own Duration cell, not the whole page: the
+    session note below carries "4140" on purpose, as a random token on the page
+    once did.
     """
     import sqlite3
 
@@ -188,7 +189,7 @@ def test_training_page_renders_seconds_as_readable_minutes(auth_client):
         )
         ex_id = cur.lastrowid
         cur = conn.execute(
-            "INSERT INTO training_sessions (date, duration_minutes, notes) VALUES (?, 69, 'ZZ duration render')",
+            "INSERT INTO training_sessions (date, duration_minutes, notes) VALUES (?, 69, 'ZZ duration render 4140')",
             (date.today().isoformat(),),
         )
         session_id = cur.lastrowid
@@ -200,11 +201,10 @@ def test_training_page_renders_seconds_as_readable_minutes(auth_client):
 
         day = date.today().isoformat()
         html = auth_client.get(f"/training?year={date.today().year}&day={day}").text
-        assert "ZZTestBikeDuration" in html, "precondition: the entry must render at all"
-        # Why: asset links carry ?v=<sha>-<start epoch>, which can contain any digits.
-        content = re.sub(r"\?v=[^\"']*", "", html)
-        assert "4140" not in content, "the raw second count must not reach the page"
-        assert "69 min" in html, "4140 s must render as 69 min — the same figure the header shows"
+        row = html[html.index("ZZTestBikeDuration") :]
+        row = row[: row.index('class="training-set-actions"')]
+        duration = re.search(r'<td data-label="Duration">([^<]*)</td>', row).group(1)
+        assert duration == "69 min", "4140 s must render as 69 min, the same figure the header shows"
     finally:
         if session_id is not None:
             conn.execute("DELETE FROM training_entries WHERE session_id = ?", (session_id,))
