@@ -39,6 +39,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --accent: #2cb67d;
   --accent-glow: rgba(44, 182, 125, 0.35);
   --accent-hover: #3fc68d;
+  --accent-text: var(--accent);
 
   /* Why: semantic colours are shifted from the Tailwind defaults. */
   --green: #2cb67d;
@@ -116,6 +117,7 @@ table { border-collapse: separate; border-spacing: 0; width: 100%; }
   --accent: #1f9e6b;
   --accent-glow: rgba(31, 158, 107, 0.2);
   --accent-hover: #24b478;
+  --accent-text: #187f55;
   --job-info: #245f96;
   --job-success: #176b49;
   --job-warning: #765000;
@@ -3427,7 +3429,9 @@ details.library-hidden > summary { border: none; padding: 0.35rem 0.25rem; font-
 .legal-body h2 { font-size: 1.15rem; margin-top: 2rem; }
 .legal-body ul { padding-left: 1.25rem; }
 .legal-body li + li { margin-top: 0.35rem; }
-.legal-body a { color: var(--accent); text-decoration: underline; }
+.legal-body :is(p, ul) + p { margin-top: 0.75rem; }
+.legal-body p + ul { margin-top: 0.35rem; }
+.legal-body a { color: var(--accent-text); text-decoration: underline; }
 .lp-foot-links { display: flex; flex-wrap: wrap; gap: 1rem; }
 @media (max-width: 640px) {
   .legal-body { padding: 1.1rem 1rem; }
