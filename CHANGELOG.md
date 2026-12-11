@@ -106,6 +106,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The host's `sshd` accepts only post-quantum hybrid key exchange (#347).
+  The hardening drop-in removes curve25519, ECDH and finite-field
+  Diffie-Hellman from the default list, so OpenSSH 9.6 offers only
+  `sntrup761x25519-sha512@openssh.com` and a later OpenSSH adds
+  `mlkem768x25519-sha256` by itself; `site.yml` checks the effective list
+  before it reloads `sshd`. Clients without sntrup761 or ML-KEM (OpenSSH
+  older than 8.5) are refused at the handshake.
 - The Add month form on the wearables page chooses the device being viewed,
   so a month saved from the Garmin view lands in that view; All devices still
   chooses the primary device (#348). Deleting a month returns to the same

@@ -27,5 +27,9 @@ PermitUserEnvironment no
 ClientAliveInterval 300
 ClientAliveCountMax 2
 RekeyLimit 512M 1h
+# Post-quantum hybrid key exchange only (#347): drop the classic methods from
+# the default list instead of naming the hybrids, so OpenSSH 9.6 keeps
+# sntrup761 and a later OpenSSH adds ML-KEM by itself.
+KexAlgorithms -curve25519-sha256*,ecdh-sha2-*,diffie-hellman-*
 LogLevel VERBOSE
 AllowUsers root
