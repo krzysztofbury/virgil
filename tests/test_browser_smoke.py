@@ -656,20 +656,20 @@ def test_the_wearables_page_filters_by_device_and_draws_garmin_body_battery(site
     """The seeded account wears both devices: each gets its own series, and Garmin's own chart draws."""
     context, page, problems, base = _signed_in(site, width)
     try:
-        page.goto(f"{base}/oura/hrv")
+        page.goto(f"{base}/oura/readiness")
         page.wait_for_load_state("networkidle")
-        assert page.url == f"{base}/wearables/hrv"
+        assert page.url == f"{base}/wearables/readiness"
         monthly = page.evaluate(
             "() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.map(d => d.label)"
         )
-        assert monthly == ["Oura - HRV", "Garmin - HRV"]
+        assert monthly == ["Oura - Readiness", "Garmin - Readiness"]
         assert _painted_share(page, "bodyBatteryChart") > 0.005
         for canvas in ("dailyTrendChart-oura", "dailyTrendChart-garmin", "bodyBatteryChart", "monthlyChart"):
             assert page.locator(f"#{canvas}").bounding_box()["width"] > 200, f"{canvas} has no width at {width}px"
 
         page.locator("nav.source-filter").get_by_role("link", name="Oura").click()
         page.wait_for_load_state("networkidle")
-        assert page.url == f"{base}/wearables/hrv?source=oura"
+        assert page.url == f"{base}/wearables/readiness?source=oura"
         assert page.locator("nav.source-filter a[aria-current]").inner_text() == "Oura"
         assert page.locator("#bodyBatteryChart").count() == 0
         monthly = page.evaluate("() => Chart.getChart(document.getElementById('monthlyChart')).data.datasets.length")
