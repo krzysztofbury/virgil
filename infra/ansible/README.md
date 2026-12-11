@@ -189,6 +189,20 @@ from `/etc/ssh/sshd_config.d/10-virgil-hardening.conf`, restart `ssh.service`,
 put the provider address and port back in the deployment item and
 re-materialize.
 
+## Reboot
+
+The playbook never reboots; it reports when the host needs one. Reboot as a
+controlled step, each one approved by the owner:
+
+```sh
+systemd-run --on-active=5 /bin/systemctl reboot
+```
+
+Run it over SSH: the delay lets the SSH session end cleanly first. When SSH is
+down, use the mikr.us panel instead. Containers come back on their own
+(`restart: unless-stopped`); afterwards check that the public `/healthz`
+answers 200 and that `nftables.service` is still masked and inactive.
+
 ## Provider quirks
 
 - The LXC reports `sys-kernel-config.mount` and `systemd-remount-fs.service` as

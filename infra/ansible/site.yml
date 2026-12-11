@@ -697,7 +697,7 @@
 
     - name: Report required reboot without performing it
       ansible.builtin.debug:
-        msg: A reboot is required; do it as a controlled step from the mikr.us panel.
+        msg: "A reboot is required: run systemd-run --on-active=5 /bin/systemctl reboot over SSH (the mikr.us panel when SSH is down), then check the public /healthz."
       when: reboot_required.stat.exists
 
   handlers:
