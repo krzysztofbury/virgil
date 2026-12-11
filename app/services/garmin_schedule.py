@@ -2,12 +2,13 @@
 
 The scheduler queues one `garmin_sync` per clock hour for an account whose
 Garmin integration is connected, once the account's own minute of the hour
-(`sync_minute`) has come, so connected accounts do not all call Garmin at :00. A sync that Garmin throttled or could not
-answer backs that account off: its next scheduled sync waits
-`backoff_hours(failures)`, twice as long after each failure in a row, up to
-`BACKOFF_CAP_HOURS`. A sync that succeeds, a new connection or a disconnect
-ends the backoff. A refused token sets the integration to `error`, which
-stops the schedule until the account connects again.
+(`sync_minute`) has come, so connected accounts do not all call Garmin at :00.
+A sync that Garmin throttled or could not answer backs that account off: its
+next scheduled sync waits `backoff_hours(failures)`, twice as long after each
+failure in a row, up to `BACKOFF_CAP_HOURS`. A sync that succeeds, a new
+connection or a disconnect ends the backoff. A refused token sets the
+integration to `error`, which stops the schedule until the account connects
+again.
 
 The state lives in the account's own settings, so one account's backoff never
 delays another account's sync; there is no server-wide pause (owner decision

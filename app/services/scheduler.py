@@ -125,8 +125,8 @@ async def _enqueue_due_summaries(db) -> None:
             return
 
 
-async def _enqueue_due_jobs(db, account: str, now: datetime | None = None) -> None:
-    now = now or datetime.now(UTC)
+async def _enqueue_due_jobs(db, account: str) -> None:
+    now = datetime.now(UTC)
     await _enqueue_backup_if_due(db, now)
     await _enqueue_oura_if_due(db, now)
     await _enqueue_garmin_if_due(db, now, account)

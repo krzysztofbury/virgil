@@ -27,9 +27,8 @@ from garminconnect import (
 
 import app.services.garmin as garmin
 import app.services.garmin_schedule as garmin_schedule
-from app.services import scheduler
+from app.services import job_worker, scheduler
 from app.services.encryption import encrypt
-from app.services.job_worker import run_jobs_for_user
 from tests.helpers import user_db_path
 from tests.test_garmin_sync import BUNDLE, TAB, FakeClient, FakeGarminApi, _connect_garmin, _db, _post
 
@@ -99,7 +98,7 @@ class Account:
         async def closer(handler_db):
             await handler_db.close()
 
-        await run_jobs_for_user(
+        await job_worker.run_jobs_for_user(
             self.db,
             "user",
             self.path.name,
@@ -188,7 +187,63 @@ def test_connected_accounts_each_sync_once_an_hour_at_their_own_minute(tmp_path,
     assert len({minute for times in started.values() for _hour, minute in times}) > 1, "every account synced at once"
     minutes = {key: garmin_schedule.sync_minute(key) for key in keys}
     assert started == {key: [(10, minute), (11, minute)] for key, minute in minutes.items()}
-    assert all(0 <= minute < garmin_schedule.SPREAD_MINUTES for minute in minutes.values())
+
+
+def test_a_scheduled_pass_queues_each_accounts_sync_at_that_accounts_own_minute(tmp_path, monkeypatch):
+    users = [{"id": key, "email": f"{key}@example.com", "db_filename": f"{key}.db"} for key in ("user-0", "user-1")]
+    clock = Clock(START)
+
+    class SteppedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock()
+
+    async def open_db(filename):
+        db = await aiosqlite.connect(tmp_path / filename)
+        db.row_factory = aiosqlite.Row
+        return db
+
+    async def leave_queued(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(scheduler, "datetime", SteppedDatetime)
+    monkeypatch.setattr(scheduler, "open_user_db", open_db)
+    monkeypatch.setattr(job_worker, "run_jobs_for_user", leave_queued)
+
+    async def scenario():
+        for user in users:
+            db = await _db(tmp_path / user["db_filename"])
+            await _connect_garmin(db)
+            await db.close()
+        queued_at = {}
+        for _ in range(60):
+            for user in users:
+                await scheduler._run_scheduled_user(user, asyncio.Semaphore(1))
+                with sqlite3.connect(tmp_path / user["db_filename"]) as db:
+                    if db.execute("SELECT 1 FROM jobs WHERE kind = 'garmin_sync'").fetchone():
+                        queued_at.setdefault(user["id"], clock().minute)
+            clock.advance(minutes=1)
+        return queued_at
+
+    minutes = {user["id"]: garmin_schedule.sync_minute(user["id"]) for user in users}
+    assert len(set(minutes.values())) == 2, "the two accounts must differ for the pass to show a spread"
+    assert asyncio.run(scenario()) == minutes
+
+
+def test_a_pass_ten_minutes_before_the_hour_ends_still_syncs_the_latest_account(tmp_path, clock, api):
+    latest = max((f"user-{n}" for n in range(500)), key=garmin_schedule.sync_minute)
+    clock.at = datetime(2026, 12, 9, 10, 50, 0, tzinfo=UTC)
+
+    async def scenario():
+        path = tmp_path / "latest.db"
+        db = await _db(path)
+        try:
+            await _connect_garmin(db)
+            return await Account(db, path, clock, latest).tick()
+        finally:
+            await db.close()
+
+    assert [job["status"] for job in asyncio.run(scenario())] == ["succeeded"]
 
 
 def test_an_accounts_sync_minute_is_the_same_in_every_process():
