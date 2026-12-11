@@ -369,7 +369,7 @@
 
         <details style="margin-top: 0.75rem;">
             <summary style="font-size: 0.85rem;">{{ _("Add month") }}</summary>
-        <form method="POST" action="/wearables/save" style="margin-top: 0.5rem;">
+        <form method="POST" action="/wearables/save{{ view_query }}" style="margin-top: 0.5rem;">
             <div class="grid">
                 <div>
                     <label>{{ _("Month (YYYY-MM)") }}

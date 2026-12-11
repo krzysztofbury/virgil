@@ -2058,6 +2058,10 @@ msgid "Lactate threshold HR"
 msgstr "Tętno progu mleczanowego"
 
 #: app/routers/wearables.py
+msgid "Lactate threshold pace"
+msgstr "Tempo progu mleczanowego"
+
+#: app/routers/wearables.py
 msgid "Cycling FTP"
 msgstr "FTP w kolarstwie"
 

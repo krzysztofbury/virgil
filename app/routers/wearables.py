@@ -10,7 +10,7 @@ from app.i18n import N_, _
 from app.main import templates
 from app.services.oura_api import oura_sync_freshness
 from app.services.oura_baseline import baselines_for
-from app.services.ranges import range_context, range_start
+from app.services.ranges import RANGE_WEEKS, range_context, range_start
 from app.services.wearable_source import (
     SOURCE_NAMES,
     SOURCES,
@@ -52,7 +52,6 @@ METRIC_COLUMNS = {
 }
 SOURCE_COLORS = {"oura": "168, 85, 247", "garmin": "14, 165, 233"}
 
-# Why: the pace's unit is the Garmin sync's to fix (#57), so the page shows only readings whose unit is settled.
 FITNESS_READINGS = [
     ("vo2max", N_("VO2 max"), "ml/kg/min"),
     ("fitness_age", N_("Fitness age"), ""),
@@ -63,15 +62,29 @@ FITNESS_READINGS = [
     ("endurance_score", N_("Endurance score"), ""),
     ("hill_score", N_("Hill score"), ""),
     ("lactate_threshold_hr", N_("Lactate threshold HR"), "bpm"),
+    ("lactate_threshold_pace", N_("Lactate threshold pace"), "/km"),
     ("cycling_ftp", N_("Cycling FTP"), "W"),
 ]
 
 
 def _reading(row: dict) -> dict:
     if row["label"]:
-        return {"display": row["label"], "label": True}
+        return {"display": row["label"].replace("_", " "), "label": True}
     value = row["value"]
+    if row["metric"] == "lactate_threshold_pace":
+        minutes, seconds = divmod(round(value), 60)
+        return {"display": f"{minutes}:{seconds:02d}", "label": False}
     return {"display": f"{value:g}" if value == int(value) else f"{value:.1f}", "label": False}
+
+
+def _view_query(request) -> str:
+    """The device filter and window a form came from, kept only when the page offers them."""
+    params = {}
+    if (source := request.query_params.get("source")) in SOURCES:
+        params["source"] = source
+    if (weeks := request.query_params.get("weeks")) in {str(option) for option in RANGE_WEEKS}:
+        params["weeks"] = weeks
+    return f"?{urlencode(params)}" if params else ""
 
 
 async def _sources_with_data(db) -> set[str]:
@@ -147,7 +160,7 @@ async def wearables_page(
     monthly_series = []
     for s in shown:
         by_month = {r["month"]: r.get(column) for r in monthly_rows if r["source"] == s}
-        if by_month:
+        if any(value is not None for value in by_month.values()):
             monthly_series.append(
                 {"label": SOURCE_NAMES[s], "color": SOURCE_COLORS[s], "values": [by_month.get(m) for m in labels]}
             )
@@ -248,7 +261,8 @@ async def wearables_page(
             "source_names": SOURCE_NAMES,
             "form_sources": [(s, SOURCE_NAMES[s]) for s in source_order(primary)],
             "form_source": primary,
-            "oura_connected": oura_connected,
+            "oura_connected": oura_connected and "oura" in shown,
+            "view_query": _view_query(request),
             "oura_freshness": await oura_sync_freshness(db) if "oura" in shown else None,
             **window,
             "current_job": await current_job_view(db, job_id),
@@ -290,12 +304,13 @@ async def save_month(
     stress_restored: OptionalFormInt = None,
     notes: str = Form(""),
 ):
+    back = PAGE + _view_query(request)
     if not valid_month(month):
-        return error_redirect(request, PAGE, _("Invalid month."))
+        return error_redirect(request, back, _("Invalid month."))
     db = get_user_db_from_request(request)
     source = source.strip() or await effective_primary_source(db)
     if not _valid_source(source):
-        return error_redirect(request, PAGE, _("Choose one of the listed devices."))
+        return error_redirect(request, back, _("Choose one of the listed devices."))
     await db.execute(
         """
         INSERT INTO wearable_monthly (month, source, sleep_score, readiness_score, activity_score, steps,
@@ -332,7 +347,7 @@ async def save_month(
         ),
     )
     await db.commit()
-    return success_redirect(request, PAGE, _("{device} month saved.").format(device=SOURCE_NAMES[source]))
+    return success_redirect(request, back, _("{device} month saved.").format(device=SOURCE_NAMES[source]))
 
 
 @router.post("/wearables/delete")

@@ -317,3 +317,76 @@ def test_the_navigation_names_the_wearables_page(auth_client):
 
     assert '<a href="/wearables" class="">Wearables</a>' in html
     assert 'href="/oura"' not in html
+
+
+def test_a_metric_a_device_has_no_values_for_draws_no_series_and_shows_the_empty_state(two_devices):
+    _execute(("UPDATE wearable_monthly SET activity_score = 75 WHERE source = 'oura' AND month = ?", (_month(1),)))
+
+    all_view = two_devices.get("/wearables/activity").text
+    garmin_view = two_devices.get("/wearables/activity?source=garmin").text
+
+    assert [series["label"] for series in _monthly_series(all_view)] == ["Oura"]
+    assert 'id="monthlyChart"' not in garmin_view
+    assert "No monthly data yet." in garmin_view
+
+
+def test_a_garmin_reading_of_several_words_reads_as_words(two_devices):
+    _execute(
+        (
+            "INSERT INTO wearable_fitness (date, source, metric, value, label) VALUES (?, 'garmin', ?, ?, ?)",
+            (_day(1), "load_balance", None, "aerobic_high_shortage"),
+        )
+    )
+
+    page = _text(two_devices.get("/wearables").text)
+
+    assert f"aerobic high shortage Load balance {_day(1)}" in page
+
+
+@pytest.mark.parametrize(("seconds", "shown"), [(270.0, "4:30"), (299.6, "5:00"), (305.0, "5:05")])
+def test_the_lactate_threshold_pace_shows_as_minutes_and_seconds_per_km(two_devices, seconds, shown):
+    _execute(
+        (
+            "INSERT INTO wearable_fitness (date, source, metric, value, label) VALUES (?, 'garmin', ?, ?, ?)",
+            (_day(3), "lactate_threshold_pace", seconds, None),
+        )
+    )
+
+    page = _text(two_devices.get("/wearables").text)
+
+    assert f"{shown} /km Lactate threshold pace {_day(3)}" in page
+
+
+def test_the_oura_sync_button_shows_only_where_oura_is_shown(two_devices):
+    _execute(
+        (
+            "INSERT INTO integrations (provider, client_id, client_secret_enc, status) "
+            "VALUES ('oura', 'client', 'secret', 'connected')",
+            (),
+        )
+    )
+
+    assert 'action="/oura/api-sync"' in two_devices.get("/wearables").text
+    assert 'action="/oura/api-sync"' in two_devices.get("/wearables?source=oura").text
+    assert 'action="/oura/api-sync"' not in two_devices.get("/wearables?source=garmin").text
+
+
+def test_saving_a_month_returns_to_the_same_device_and_window(two_devices):
+    html = two_devices.get("/wearables?source=garmin&weeks=4").text
+    action = re.search(r'<form method="POST" action="([^"]+)"[^>]*>\s*<div class="grid">', html).group(1)
+    response = _post(two_devices, action.replace("&amp;", "&"), {"month": _month(1), "source": "oura"})
+
+    assert response.headers["location"].startswith("/wearables?source=garmin&weeks=4&msg=")
+
+
+@pytest.mark.parametrize("query", ["source=fitbit&weeks=5", "source=all", "weeks=abc", ""])
+def test_saving_a_month_drops_a_view_the_page_does_not_offer(two_devices, query):
+    response = _post(two_devices, f"/wearables/save?{query}", {"month": _month(1), "source": "oura"})
+
+    assert response.headers["location"].startswith("/wearables?msg=")
+
+
+def test_a_refused_month_also_returns_to_the_same_device_and_window(two_devices):
+    response = _post(two_devices, "/wearables/save?source=oura&weeks=26", {"month": "May", "source": "oura"})
+
+    assert response.headers["location"].startswith("/wearables?source=oura&weeks=26&err=")
