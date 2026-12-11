@@ -23,7 +23,7 @@ from garminconnect import (
 
 import app.services.garmin as garmin
 from app.services.encryption import decrypt, encrypt
-from app.services.garmin_client import GarminSession
+from app.services.garmin_client import GarminSession, NeedsMfa, SignedIn
 from app.services.garmin_sync import GarminNotConnected, sync_garmin
 from tests.helpers import csrf_token, user_db_path
 
@@ -698,6 +698,11 @@ def test_a_session_shows_no_token_in_its_repr():
 
     assert "synthetic-di-token-77" not in repr(session)
     assert "synthetic-di-token-77" not in repr(garmin.OpenedSession(session, encrypt(BUNDLE)))
+
+
+def test_a_sign_in_result_shows_no_token_or_cookie_in_its_repr():
+    assert "synthetic-di-token-77" not in repr(SignedIn(token_bundle=BUNDLE))
+    assert "synthetic-cookie-55" not in repr(NeedsMfa(pending_state={"cookies": {"SESSION": "synthetic-cookie-55"}}))
 
 
 class ReconnectingClient(FakeClient):

@@ -95,3 +95,15 @@ def test_without_a_contact_address_signup_stays_as_today(client, auth_client, mo
     monkeypatch.setattr(config, "CONTACT_EMAIL", "")
     client.cookies.clear()
     assert "Registration is closed on this server." in client.get("/signup").text
+
+
+def test_the_sleep_tile_shows_the_wearables_page_and_every_screenshot_is_served(client, auth_client, landing):
+    import re
+
+    client.cookies.clear()
+    page = client.get("/").text
+    tile = page[page.index("Sleep and recovery") - 400 : page.index("Sleep and recovery")]
+
+    assert "/static/img/landing/wearables.png" in tile
+    for src in re.findall(r'src="(/static/img/landing/[^"?]+)', page):
+        assert client.get(src).status_code == 200, src

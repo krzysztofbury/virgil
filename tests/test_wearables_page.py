@@ -390,3 +390,74 @@ def test_a_refused_month_also_returns_to_the_same_device_and_window(two_devices)
     response = _post(two_devices, "/wearables/save?source=oura&weeks=26", {"month": "May", "source": "oura"})
 
     assert response.headers["location"].startswith("/wearables?source=oura&weeks=26&err=")
+
+
+def _connect(provider: str) -> None:
+    _execute(
+        (
+            "INSERT INTO integrations (provider, client_id, client_secret_enc, status) VALUES (?, '', '', 'connected')",
+            (provider,),
+        )
+    )
+
+
+def _month_form_choice(html: str) -> str:
+    select = html[html.index('<select name="source">') :]
+    return re.search(r'<option value="(\w+)" selected', select[: select.index("</select>")]).group(1)
+
+
+@pytest.mark.parametrize(("primary", "viewed"), [("oura", "garmin"), ("garmin", "oura")])
+def test_the_month_form_chooses_the_device_being_viewed(two_devices, primary, viewed):
+    _execute(("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('wearable_primary_source', ?)", (primary,)))
+
+    assert _month_form_choice(two_devices.get(f"/wearables?source={viewed}").text) == viewed
+    assert _month_form_choice(two_devices.get("/wearables").text) == primary
+
+
+def test_deleting_a_month_returns_to_the_same_device_and_window(two_devices):
+    response = _post(two_devices, "/wearables/delete?source=garmin&weeks=4", {"month": _month(1), "source": "garmin"})
+
+    assert response.headers["location"].startswith("/wearables?source=garmin&weeks=4&msg=")
+    assert _rows("SELECT source FROM wearable_monthly WHERE month = ?", (_month(1),)) == [{"source": "oura"}]
+
+
+@pytest.mark.parametrize("data", [{"month": "May", "source": "garmin"}, {"month": "1999-01", "source": "garmin"}])
+def test_a_refused_delete_also_returns_to_the_same_device_and_window(two_devices, data):
+    response = _post(two_devices, "/wearables/delete?source=oura&weeks=26", data)
+
+    assert response.headers["location"].startswith("/wearables?source=oura&weeks=26&err=")
+
+
+def test_the_garmin_sync_button_shows_where_garmin_is_shown_once_connected(two_devices):
+    sync = 'action="/settings/garmin/sync'
+    assert sync not in two_devices.get("/wearables?source=garmin").text
+
+    _connect("garmin")
+
+    assert sync in two_devices.get("/wearables").text
+    assert (
+        'action="/settings/garmin/sync?source=garmin&amp;weeks=4"'
+        in two_devices.get("/wearables?source=garmin&weeks=4").text
+    )
+    assert sync not in two_devices.get("/wearables?source=oura").text
+
+
+def test_garmin_sync_from_the_wearables_page_queues_the_settings_job_and_returns_to_the_view(two_devices):
+    _connect("garmin")
+    data = {"job_nonce": "c" * 32, "back": "wearables"}
+    response = _post(two_devices, "/settings/garmin/sync?source=garmin&weeks=4", data)
+
+    location = response.headers["location"]
+    job = _rows("SELECT id, kind FROM jobs")
+    assert [row["kind"] for row in job] == ["garmin_sync"]
+    assert location.startswith(f"/wearables?source=garmin&weeks=4&job_id={job[0]['id']}&msg=")
+    assert "Garmin sync queued." in location.replace("+", " ")
+    page = two_devices.get(location).text
+    assert f'id="job-status-{job[0]["id"]}"' in page
+
+
+def test_garmin_sync_from_the_wearables_page_reports_a_missing_connection_there(two_devices):
+    response = _post(two_devices, "/settings/garmin/sync?source=garmin", {"job_nonce": "d" * 32, "back": "wearables"})
+
+    assert response.headers["location"].startswith("/wearables?source=garmin&err=")
+    assert _rows("SELECT id FROM jobs") == []

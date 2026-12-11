@@ -21,14 +21,14 @@ from typing import Any, Protocol
 class SignedIn:
     """Garmin accepted the sign-in. `token_bundle` is secret: store it encrypted."""
 
-    token_bundle: str
+    token_bundle: str = field(repr=False)
 
 
 @dataclass(frozen=True)
 class NeedsMfa:
     """Garmin asked for a code. `pending_state` holds Garmin session cookies: treat it like a password."""
 
-    pending_state: dict
+    pending_state: dict = field(repr=False)
 
 
 @dataclass(frozen=True)
