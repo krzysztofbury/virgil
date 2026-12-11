@@ -276,6 +276,42 @@ def test_the_workouts_history_lists_both_devices_by_name(two_devices):
     assert f"{_day(2)} · Oura yoga 33 min -" in workouts.replace("&middot;", "·")
 
 
+def test_the_metric_select_keeps_the_device_filter_and_window(two_devices):
+    html = two_devices.get("/wearables?source=garmin&weeks=4").text
+
+    target = re.search(r'data-navigate="([^"]+)" class="metric-select"', html).group(1)
+    assert target.replace("&amp;", "&") == "/wearables/{value}?source=garmin&weeks=4#metric-content"
+
+
+def test_workouts_are_limited_to_the_chosen_window(two_devices):
+    _execute(
+        (
+            "INSERT INTO wearable_workouts (source, source_id, date, activity, duration_minutes) VALUES (?, ?, ?, ?, ?)",
+            ("garmin", "g-old", _day(40), "long ride", 120),
+        )
+    )
+
+    def workouts(query: str) -> str:
+        html = two_devices.get(f"/wearables?{query}").text
+        return _text(html[html.index('id="hist-workouts"') :])
+
+    four_weeks, twelve_weeks = workouts("weeks=4"), workouts("weeks=12")
+    assert "long ride" not in four_weeks
+    assert "trail run" in four_weeks
+    assert f"{_day(40)} · Garmin long ride 120 min" in twelve_weeks.replace("&middot;", "·")
+
+
+def test_the_all_view_names_the_device_on_each_daily_and_monthly_history_row(two_devices):
+    html = two_devices.get("/wearables").text
+    daily = _text(html[html.index('id="hist-daily"') : html.index('id="hist-monthly"')]).replace("&middot;", "·")
+    monthly = _text(html[html.index('id="hist-monthly"') : html.index('id="hist-workouts"')]).replace("&middot;", "·")
+
+    assert f"{_day(0)} · Oura 80 70" in daily
+    assert f"{_day(0)} · Garmin 10 20" in daily
+    assert f"{_month(1)} · Oura 82" in monthly
+    assert f"{_month(1)} · Garmin 21" in monthly
+
+
 def test_the_navigation_names_the_wearables_page(auth_client):
     html = auth_client.get("/").text
 
