@@ -615,10 +615,10 @@ Every topic lives on one tab, and each card shows its current state before its c
   the last 90 days and **Sync now** one of the last 3: daily sleep, heart rate, HRV, Training Readiness, Body Battery,
   stress and activity, workouts, and fitness readings (VO2 max, training status and load, fitness age, endurance and hill
   scores, lactate threshold, cycling FTP) read at most once a day and stored only when they change. The scheduler
-  syncs the last 3 days every hour for each connected account. When Garmin throttles a sync or cannot be reached, that
-  account backs off: its next hourly sync waits 2, 4, 8, 16 and then at most 24 hours, the card says "Backing off" and
-  until when, and a sync that succeeds (Sync now included) or connecting again ends the wait. Tokens Garmin refuses stop
-  the hourly sync until you connect again
+  syncs the last 3 days every hour for each connected account, each at its own fixed minute of the hour. When Garmin
+  throttles a sync or cannot be reached, that account backs off: its next hourly sync waits 2, 4,
+  8, 16 and then at most 24 hours, the card says "Backing off" and until when, and a sync that succeeds (Sync now
+  included) or connecting again ends the wait. Tokens Garmin refuses stop the hourly sync until you connect again
 - **Data** - Backups (status, schedule, copies to keep, back up now; off-site copies for administrators), downloads (full JSON export, CSV, the database file, a Markdown summary of a period), restore from a JSON export, recent background activity, and resetting all data
 - **Security** - Password (add, change, remove) and two-factor sign-in (TOTP with QR code) with recovery codes
 

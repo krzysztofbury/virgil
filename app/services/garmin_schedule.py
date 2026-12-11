@@ -1,18 +1,21 @@
 """The hourly Garmin sync and its per-account backoff (#333, part of #57).
 
 The scheduler queues one `garmin_sync` per clock hour for an account whose
-Garmin integration is connected. A sync that Garmin throttled or could not
-answer backs that account off: its next scheduled sync waits
-`backoff_hours(failures)`, twice as long after each failure in a row, up to
-`BACKOFF_CAP_HOURS`. A sync that succeeds, a new connection or a disconnect
-ends the backoff. A refused token sets the integration to `error`, which
-stops the schedule until the account connects again.
+Garmin integration is connected, once the account's own minute of the hour
+(`sync_minute`) has come, so connected accounts do not all call Garmin at :00.
+A sync that Garmin throttled or could not answer backs that account off: its
+next scheduled sync waits `backoff_hours(failures)`, twice as long after each
+failure in a row, up to `BACKOFF_CAP_HOURS`. A sync that succeeds, a new
+connection or a disconnect ends the backoff. A refused token sets the
+integration to `error`, which stops the schedule until the account connects
+again.
 
 The state lives in the account's own settings, so one account's backoff never
 delays another account's sync; there is no server-wide pause (owner decision
 on #57).
 """
 
+import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -25,6 +28,7 @@ from app.services.job_producers import (
 )
 
 SCHEDULE_HOURS = 1
+SPREAD_MINUTES = 50
 BACKOFF_CAP_HOURS = 24
 FAILURES_SETTING = "garmin_sync_failures"
 RETRY_AT_SETTING = "garmin_sync_retry_at"
@@ -32,6 +36,16 @@ RETRY_AT_SETTING = "garmin_sync_retry_at"
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def sync_minute(account: str) -> int:
+    """The minute of each hour from which the account's scheduled sync is due, the same on every run.
+
+    It falls in the first `SPREAD_MINUTES` of the hour, so a scheduler tick that runs late still finds the
+    sync due before the hour ends.
+    """
+    digest = hashlib.sha256(account.encode()).digest()
+    return int.from_bytes(digest[:8], "big") % SPREAD_MINUTES
 
 
 def backoff_hours(failures: int) -> int:
@@ -85,10 +99,13 @@ async def clear_backoff(db) -> None:
     await db.commit()
 
 
-async def enqueue_if_due(db, at: datetime) -> EnqueueResult | None:
-    """Queue this hour's sync of the last few days, unless Garmin is not connected or the account is backing off."""
+async def enqueue_if_due(db, at: datetime, account: str) -> EnqueueResult | None:
+    """Queue this hour's sync of the last few days once the account's minute has come, unless Garmin
+    is not connected or the account is backing off."""
     from app.services.garmin_sync import ROUTINE_DAYS
 
+    if at.minute < sync_minute(account):
+        return None
     rows = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'garmin'")
     if not rows or rows[0]["status"] != "connected":
         return None

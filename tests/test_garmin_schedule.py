@@ -7,8 +7,12 @@ real worker runs it through the real `garmin_sync` handler against
 """
 
 import asyncio
+import itertools
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import unquote_plus
@@ -23,13 +27,13 @@ from garminconnect import (
 
 import app.services.garmin as garmin
 import app.services.garmin_schedule as garmin_schedule
-from app.services import scheduler
+from app.services import job_worker, scheduler
 from app.services.encryption import encrypt
-from app.services.job_worker import run_jobs_for_user
 from tests.helpers import user_db_path
 from tests.test_garmin_sync import BUNDLE, TAB, FakeClient, FakeGarminApi, _connect_garmin, _db, _post
 
 START = datetime(2026, 12, 9, 10, 0, 30, tzinfo=UTC)
+ON_THE_HOUR = next(key for key in (f"account-{n}" for n in itertools.count()) if garmin_schedule.sync_minute(key) == 0)
 GARMIN_CALLS = (
     "get_activities_by_date",
     "get_user_summary",
@@ -75,15 +79,16 @@ def api(monkeypatch):
 class Account:
     """One account's database with Garmin connected, stepped through scheduler ticks."""
 
-    def __init__(self, db, path, clock):
+    def __init__(self, db, path, clock, key=ON_THE_HOUR):
         self.db = db
         self.path = path
         self.clock = clock
+        self.key = key
 
     async def tick(self) -> list[dict]:
         """One scheduler pass at the clock's time: queue what is due, run it, return the jobs it ran."""
         before = await self._job_ids()
-        await scheduler._enqueue_garmin_if_due(self.db, self.clock())
+        await scheduler._enqueue_garmin_if_due(self.db, self.clock(), self.key)
 
         async def opener(_name):
             handler_db = await aiosqlite.connect(self.path)
@@ -93,7 +98,7 @@ class Account:
         async def closer(handler_db):
             await handler_db.close()
 
-        await run_jobs_for_user(
+        await job_worker.run_jobs_for_user(
             self.db,
             "user",
             self.path.name,
@@ -152,6 +157,111 @@ def test_a_connected_account_syncs_its_last_3_days_once_an_hour(tmp_path, clock,
     ]
     assert same_hour == late_in_the_hour == []
     assert [job["status"] for job in next_hour] == ["succeeded"]
+
+
+def test_connected_accounts_each_sync_once_an_hour_at_their_own_minute(tmp_path, clock, api):
+    keys = [f"user-{n}" for n in range(8)]
+    clock.at = datetime(2026, 12, 9, 10, 0, 5, tzinfo=UTC)
+
+    async def scenario():
+        accounts = []
+        try:
+            for key in keys:
+                path = tmp_path / f"{key}.db"
+                db = await _db(path)
+                accounts.append(Account(db, path, clock, key))
+                await _connect_garmin(db)
+            started = {key: [] for key in keys}
+            for _ in range(120):
+                for account in accounts:
+                    if await account.tick():
+                        started[account.key].append((clock().hour, clock().minute))
+                clock.advance(minutes=1)
+            return started
+        finally:
+            for account in accounts:
+                await account.db.close()
+
+    started = asyncio.run(scenario())
+
+    assert len({minute for times in started.values() for _hour, minute in times}) > 1, "every account synced at once"
+    minutes = {key: garmin_schedule.sync_minute(key) for key in keys}
+    assert started == {key: [(10, minute), (11, minute)] for key, minute in minutes.items()}
+
+
+def test_a_scheduled_pass_queues_each_accounts_sync_at_that_accounts_own_minute(tmp_path, monkeypatch):
+    users = [{"id": key, "email": f"{key}@example.com", "db_filename": f"{key}.db"} for key in ("user-0", "user-1")]
+    clock = Clock(START)
+
+    class SteppedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock()
+
+    async def open_db(filename):
+        db = await aiosqlite.connect(tmp_path / filename)
+        db.row_factory = aiosqlite.Row
+        return db
+
+    async def leave_queued(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(scheduler, "datetime", SteppedDatetime)
+    monkeypatch.setattr(scheduler, "open_user_db", open_db)
+    monkeypatch.setattr(job_worker, "run_jobs_for_user", leave_queued)
+
+    async def scenario():
+        for user in users:
+            db = await _db(tmp_path / user["db_filename"])
+            await _connect_garmin(db)
+            await db.close()
+        queued_at = {}
+        for _ in range(60):
+            for user in users:
+                await scheduler._run_scheduled_user(user, asyncio.Semaphore(1))
+                with sqlite3.connect(tmp_path / user["db_filename"]) as db:
+                    if db.execute("SELECT 1 FROM jobs WHERE kind = 'garmin_sync'").fetchone():
+                        queued_at.setdefault(user["id"], clock().minute)
+            clock.advance(minutes=1)
+        return queued_at
+
+    minutes = {user["id"]: garmin_schedule.sync_minute(user["id"]) for user in users}
+    assert len(set(minutes.values())) == 2, "the two accounts must differ for the pass to show a spread"
+    assert asyncio.run(scenario()) == minutes
+
+
+def test_a_pass_ten_minutes_before_the_hour_ends_still_syncs_the_latest_account(tmp_path, clock, api):
+    latest = max((f"user-{n}" for n in range(500)), key=garmin_schedule.sync_minute)
+    clock.at = datetime(2026, 12, 9, 10, 50, 0, tzinfo=UTC)
+
+    async def scenario():
+        path = tmp_path / "latest.db"
+        db = await _db(path)
+        try:
+            await _connect_garmin(db)
+            return await Account(db, path, clock, latest).tick()
+        finally:
+            await db.close()
+
+    assert [job["status"] for job in asyncio.run(scenario())] == ["succeeded"]
+
+
+def test_every_sync_minute_falls_in_the_first_50_minutes_of_the_hour():
+    minutes = {garmin_schedule.sync_minute(f"user-{number}") for number in range(500)}
+
+    assert max(minutes) <= 49
+    assert max(minutes) >= 45, "the spread no longer uses the first 50 minutes"
+
+
+def test_an_accounts_sync_minute_is_the_same_in_every_process():
+    def minute_in_a_new_process(seed: str) -> str:
+        code = "from app.services.garmin_schedule import sync_minute; print(sync_minute('user-1'))"
+        env = {**os.environ, "PYTHONHASHSEED": seed}
+        return subprocess.run(  # noqa: S603
+            [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    assert minute_in_a_new_process("1") == minute_in_a_new_process("2") == str(garmin_schedule.sync_minute("user-1"))
 
 
 @pytest.mark.parametrize(
@@ -277,7 +387,7 @@ def test_the_scheduler_pass_queues_the_hourly_garmin_sync_unless_the_account_bac
         db = await _db(tmp_path / "scheduled.db")
         try:
             await _connect_garmin(db)
-            await scheduler._enqueue_due_jobs(db)
+            await scheduler._enqueue_due_jobs(db, ON_THE_HOUR)
             queued = await garmin_jobs(db)
             await db.execute("DELETE FROM jobs")
             await db.executemany(
@@ -288,7 +398,7 @@ def test_the_scheduler_pass_queues_the_hourly_garmin_sync_unless_the_account_bac
                 ],
             )
             await db.commit()
-            await scheduler._enqueue_due_jobs(db)
+            await scheduler._enqueue_due_jobs(db, ON_THE_HOUR)
             return queued, await garmin_jobs(db)
         finally:
             await db.close()
@@ -383,6 +493,29 @@ def test_the_card_shows_last_synced_and_the_retry_in_one_labelled_zone(auth_clie
 
     assert "Last synced 2026-12-09 11:08 CET." in card
     assert "backing off until 2099-01-05 13:08 CET." in card
+
+
+def test_the_wearables_page_says_the_account_is_backing_off_beside_sync_garmin(auth_client, garmin_account):
+    retry_at = datetime.now(UTC) + timedelta(hours=3)
+    _backing_off_account(retry_at)
+    when = retry_at.astimezone().strftime("%Y-%m-%d %H:%M %Z")
+
+    views = {source: auth_client.get(f"/wearables?source={source}").text for source in ("all", "garmin", "oura")}
+
+    for source in ("all", "garmin"):
+        page = views[source]
+        assert f"the hourly sync is backing off until {when}." in page, source
+        assert page.index("Sync Garmin") < page.index("data-garmin-backoff") < page.index('id="metric-content"')
+    assert "data-garmin-backoff" not in views["oura"], "the Oura view has no Sync Garmin to explain"
+
+
+def test_the_wearables_page_says_nothing_once_the_wait_is_over(auth_client, garmin_account):
+    _backing_off_account(datetime.now(UTC) - timedelta(minutes=1))
+
+    page = auth_client.get("/wearables?source=garmin").text
+
+    assert "Sync Garmin" in page
+    assert "data-garmin-backoff" not in page
 
 
 def test_the_card_drops_the_backoff_once_its_wait_is_over(auth_client, garmin_account):

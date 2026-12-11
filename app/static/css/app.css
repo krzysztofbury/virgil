@@ -746,6 +746,7 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .text-muted { color: var(--text-secondary); }
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
 .wearables-sync { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.settings-callout.wearables-backoff { margin: 0.75rem 0; }
 
 /* Why: fixed and out of flow, so feedback never reflows the page or covers its heading; empty live regions add no gap. */
 .notification-tray {
@@ -2744,8 +2745,9 @@ kbd {
     margin-bottom: 0.5rem;
   }
   .wod-table tr { grid-template-columns: 1fr 1fr; }
-  .history-table tr { grid-template-columns: repeat(4, 1fr); }
+  .history-table tr { display: flex; flex-wrap: wrap; }
   .wod-table td, .history-table td { display: block; padding: 0; border: none; min-width: 0; }
+  .history-table td[data-label] { flex: 1 0 3.5rem; min-width: auto; }
   .wod-table td:first-child, .wod-table td:last-child,
   .wod-table td[data-label="Equipment"], .wod-table td[data-label="Note"],
   .history-table .history-when { grid-column: 1 / -1; }
@@ -2758,7 +2760,7 @@ kbd {
   }
   .wod-table input, .wod-table select { width: 100%; min-width: 0 !important; }
   .wod-table td:last-child .btn { width: 100%; }
-  .history-table .history-when { font-weight: 600; }
+  .history-table .history-when { font-weight: 600; flex-basis: 100%; }
   .history-table tbody td[data-label] { text-align: left; }
   .goal-delete-detail { margin-top: 0.75rem; }
   /* Why: a metric's Delete on its own line at the row's end, not between fields. */

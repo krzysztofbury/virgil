@@ -248,6 +248,9 @@ async def wearables_page(
     garmin_connected = garmin_row[0]["status"] == "connected" if garmin_row else False
 
     from app.routers.jobs import current_job_view
+    from app.routers.settings import garmin_waits_until
+
+    garmin_sync = garmin_connected and selected in (ALL_SOURCES, "garmin")
 
     kept = {key: value for key, value in request.query_params.items() if key in ("source", "weeks")}
     return templates.TemplateResponse(
@@ -269,7 +272,8 @@ async def wearables_page(
             "form_sources": [(s, SOURCE_NAMES[s]) for s in source_order(primary)],
             "form_source": selected if selected in SOURCES else primary,
             "oura_connected": oura_connected and "oura" in shown,
-            "garmin_sync": garmin_connected and selected in (ALL_SOURCES, "garmin"),
+            "garmin_sync": garmin_sync,
+            "garmin_waits_until": await garmin_waits_until(db) if garmin_sync else None,
             "view_query": _view_query(request),
             "oura_freshness": await oura_sync_freshness(db) if "oura" in shown else None,
             **window,

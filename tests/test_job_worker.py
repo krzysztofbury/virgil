@@ -481,7 +481,7 @@ def test_scheduler_tick_bounds_users_isolates_failures_and_closes_connections(mo
         async def legacy_tasks(db, user_id):
             calls.append(("legacy", db, user_id))
 
-        async def enqueue_jobs(db):
+        async def enqueue_jobs(db, _account):
             calls.append(("enqueue", db))
 
         async def central_backup():

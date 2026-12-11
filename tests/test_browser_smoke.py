@@ -993,3 +993,33 @@ def test_legal_pages_space_their_paragraphs_and_keep_links_readable(site, theme,
         assert ratio >= 4.5, f"a link is {ratio:.2f}:1 on its card"
     finally:
         context.close()
+
+
+def _choose_language(page, base, language):
+    page.goto(f"{base}/settings?tab=general")
+    page.locator(f"form[action='/language'] button[value={language}]").first.click()
+    page.wait_for_load_state("networkidle")
+
+
+def test_polish_history_labels_fit_their_cells_on_a_phone(site):
+    """From the review of #350: at 390 px in Polish, Gotowość and Aktywność ran into each other."""
+    context, page, problems, base = _signed_in(site, WIDTHS["phone"])
+    try:
+        _choose_language(page, base, "pl")
+        page.goto(f"{base}/wearables")
+        page.wait_for_load_state("networkidle")
+        crowded = page.evaluate(
+            """() => {
+                document.querySelectorAll('details').forEach(d => { d.open = true; });
+                const rows = ['hist-daily', 'hist-monthly'].map(id => document.getElementById(id));
+                rows.forEach(box => { box.hidden = false; });
+                return rows.flatMap(box => [...box.querySelectorAll('tbody tr:first-child td[data-label]')])
+                    .filter(cell => cell.scrollWidth > cell.clientWidth)
+                    .map(cell => `${cell.closest('[id]').id}: ${cell.dataset.label}`);
+            }"""
+        )
+        assert crowded == [], f"labels wider than their cell: {crowded}"
+        assert problems == []
+    finally:
+        _choose_language(page, base, "en")
+        context.close()

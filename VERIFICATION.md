@@ -38,6 +38,34 @@ Coverage, a test count or green CI alone is not an entry
     too-many-requests error, which the backoff keys on; the tests raise it
     from a stand-in.
 
+## Release of 2ff2b37: Garmin (Beta), wearables page and API (#57, 2026-12-11)
+
+- **Revision:** [`2ff2b37`](https://github.com/krzysztofbury/virgil/commit/2ff2b3701c106ea06593003f514a750312fb3ac8),
+  the merge of [#353](https://github.com/krzysztofbury/virgil/pull/353). It
+  carries the source-neutral wearable tables (#339), the main wearable choice
+  (#341), wearable data over REST and MCP (#343), Garmin connect with MFA
+  (#338), Garmin sync on connect and Sync now (#344), the privacy policy and
+  terms naming Garmin (#345), the wearables page (#342), the review follow-ups
+  (#350), the hourly Garmin sync with per-account backoff (#349) and its
+  leftovers (#353). Main
+  [CI run](https://github.com/krzysztofbury/virgil/actions/runs/48823555535) succeeded.
+- **Command:** with the owner's approval on #352,
+  `uv run python scripts/deploy.py release 2ff2b3701c106ea06593003f514a750312fb3ac8`.
+- **Outcome:**
+  - The release pinned
+    `sha256:74460cc80ac21f4609af3cc9cd27a9fac3649707206d8447a40abcfdc99ea77c`,
+    replacing the pin of `562b1e3`, and its public check passed.
+  - `/livez` 200, `/healthz` 200 `{"status":"ok"}`. The startup log reported
+    `Virgil version=2ff2b37…` with the central migration ok and user
+    migrations OK for 1 database, 0 failed, including migrations 041 and 042.
+    Memory was 296.8 MiB of 640 MiB (288 MiB before); host disk 31% used.
+  - Full record in the
+    [release comment](https://github.com/krzysztofbury/virgil/issues/57#issuecomment-7627130879).
+- **Not proved by this record:** a signed-in page or API/MCP call, a real
+  Garmin sign-in with MFA, Garmin field names and units on a live account,
+  weeks of hourly sync and the backoff against a real Garmin throttle (load),
+  and token refresh at expiry.
+
 ## Release of 562b1e3: uv 0.13.12, service images in the evidence, CI under xdist (#314, 2026-12-08)
 
 - **Revision:** [`562b1e3`](https://github.com/krzysztofbury/virgil/commit/562b1e3193ab83dc78b45176d6e47729f4c05304),
