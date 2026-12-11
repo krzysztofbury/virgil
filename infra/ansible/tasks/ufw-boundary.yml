@@ -1,0 +1,33 @@
+---
+- name: Read the effective firewall status
+  ansible.builtin.command: ufw status verbose
+  environment:
+    LC_ALL: C
+  register: ufw_effective
+  changed_when: false
+  check_mode: false
+
+- name: Read the effective numbered firewall rules
+  ansible.builtin.command: ufw status numbered
+  environment:
+    LC_ALL: C
+  register: ufw_numbered_effective
+  changed_when: false
+  check_mode: false
+
+- name: Require the exact effective firewall boundary
+  vars:
+    ufw_effective_rules: "{{ ufw_numbered_effective.stdout_lines | select('match', '^\\[\\s*[0-9]+\\]') | list }}"
+  ansible.builtin.assert:
+    that:
+      - "'Status: active' in ufw_effective.stdout"
+      - "'Default: deny (incoming), allow (outgoing), deny (routed)' in ufw_effective.stdout"
+      - ufw_effective_rules | length == (2 if ssh_exposure == 'public' else 0)
+      - >-
+        ssh_exposure != 'public' or
+        ufw_effective_rules[0] is match("^\\[\\s*1\\]\\s+22/tcp\\s+ALLOW IN\\s+Anywhere\\s+# Virgil SSH$")
+      - >-
+        ssh_exposure != 'public' or
+        ufw_effective_rules[1] is match("^\\[\\s*2\\]\\s+22/tcp \\(v6\\)\\s+ALLOW IN\\s+Anywhere \\(v6\\)\\s+# Virgil SSH$")
+    fail_msg: The effective IPv4 and IPv6 firewall differs from the reviewed boundary.
+  when: not ansible_check_mode

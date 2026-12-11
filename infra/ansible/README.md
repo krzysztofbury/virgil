@@ -6,9 +6,10 @@ SSH, firewall, update and Docker boundary, without the services Virgil does
 not run. Run every command from the repository root.
 
 `site.yml` is one-time host setup and ends with Docker installed and the app
-directories created. It never touches the running app: the Compose file, the
-`.env` and every release belong to `scripts/deploy.py`. Run `site.yml` again
-only for host changes.
+directories created. It never deploys or configures the app: the Compose file,
+the `.env` and every release belong to `scripts/deploy.py`. Once a release
+runs, it ends by proving the public path (below). Run `site.yml` again only
+for host changes.
 
 What it pins:
 
@@ -28,6 +29,10 @@ What it pins:
 - UFW denying everything inbound on IPv4 and IPv6 (public SSH is allowed only
   until the tailnet cutover);
 - unattended security upgrades without automatic reboot, Tailscale included;
+- `nftables.service` disabled and masked, because any start of it flushes the
+  whole ruleset, Docker's and UFW's included, and a package upgrade restarts it
+  ([ADR 0048](../../docs/adr/0048-nftables-service-masked-on-the-hosted-instance.md));
+  the run stops if `/etc/nftables.conf` is not the stock file;
 - bounded persistent journald storage;
 - Docker Engine and Compose at exact versions from Docker's repository, with
   `no-new-privileges`, bounded local logs, no userland proxy, no TCP socket and
@@ -85,10 +90,12 @@ Ubuntu 24.04, which the pinned package sources assume.
 
 ## Apply
 
-Check first, then prove a fresh key-only login in a second session, then apply:
+Check first, then prove a fresh key-only login in a second session, then apply.
+`uvx` needs `--python 3.13`: ansible-core 2.21.4 fails at import under Python
+3.15 (`module 'dataclasses' has no attribute '_is_type'`).
 
 ```sh
-ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --from ansible-core==2.21.4 \
+ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --python 3.13 --from ansible-core==2.21.4 \
   ansible-playbook infra/ansible/site.yml --check --diff
 
 ssh -o ControlMaster=no -o ControlPath=none -o BatchMode=yes \
@@ -97,8 +104,27 @@ ssh -o ControlMaster=no -o ControlPath=none -o BatchMode=yes \
   -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
   -i ~/.ssh/virgil_mikrus_ed25519 -p <port> root@<host> /usr/bin/true
 
-ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --from ansible-core==2.21.4 \
+ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --python 3.13 --from ansible-core==2.21.4 \
   ansible-playbook infra/ansible/site.yml --diff
+```
+
+The apply run upgrades every package, and a package can flush the netfilter
+ruleset while the containers keep running: on 2026-12-11 an `nftables` upgrade
+removed Docker's NAT and FORWARD rules and the site answered 530 (#356). The
+check run prints a WARNING when a pending upgrade is one of
+`firewall_flushing_packages`. After the upgrade and again at the end, the
+playbook restarts Docker only if its `DOCKER` NAT chain or its FORWARD jump is
+gone (`live-restore` keeps the containers running). At the end it first applies
+any pending Docker restart, then requires the same UFW boundary as after the
+firewall setup, so a late flush cannot leave inbound traffic open. When a `virgil` container
+runs, it then requires a TCP connection from it to the public host and a 200
+from `https://virgil.pl/healthz`, read from the workstation, and fails the run
+otherwise; on a host without a release it says so and skips both. If the site
+is down after a host change anyway, check `iptables -t nat -S` for the
+`DOCKER` chain and recover with:
+
+```sh
+systemctl restart docker
 ```
 
 The playbook refuses a host that is not Ubuntu 24.04 in an LXC guest with the
@@ -138,7 +164,7 @@ Rollout, each production run approved separately:
    key_file="$(mktemp)"
    trap 'rm -f -- "$key_file"' EXIT
    op read "op://Virgil/virgil-production-tailscale/virgil-production-tailscale" > "$key_file"
-   ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --from ansible-core==2.21.4 \
+   ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --python 3.13 --from ansible-core==2.21.4 \
      ansible-playbook infra/ansible/ssh-tailnet.yml -e ssh_tailnet_stage=join \
      -e "tailscale_auth_key_source=$key_file"
    ```
@@ -149,7 +175,7 @@ Rollout, each production run approved separately:
 5. Close the public paths over the tailnet:
 
    ```sh
-   ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --from ansible-core==2.21.4 \
+   ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --python 3.13 --from ansible-core==2.21.4 \
      ansible-playbook infra/ansible/ssh-tailnet.yml -e ssh_tailnet_stage=private
    ```
 

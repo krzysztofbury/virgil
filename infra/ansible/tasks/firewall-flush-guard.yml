@@ -1,0 +1,47 @@
+---
+- name: List the pending package upgrades
+  ansible.builtin.command:
+    argv: [apt-get, --simulate, -o, Debug::NoLocking=1, dist-upgrade]
+  environment:
+    LC_ALL: C
+  register: pending_upgrades
+  changed_when: false
+  check_mode: false
+
+- name: Report a pending upgrade that can flush the netfilter ruleset
+  vars:
+    pending_flushing_packages: >-
+      {{ pending_upgrades.stdout | regex_findall('(?m)^Inst (\S+)')
+         | intersect(firewall_flushing_packages) }}
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the package upgrade includes {{ pending_flushing_packages | join(', ') }},
+      which can flush the netfilter ruleset, Docker's NAT and FORWARD rules included,
+      and cut the public site off (#356). nftables.service is masked below; this run
+      also restores Docker's rules if they go and proves the public path at the end.
+  when: pending_flushing_packages | length > 0
+
+- name: Inspect the nftables configuration
+  ansible.builtin.stat:
+    path: /etc/nftables.conf
+    checksum_algorithm: sha256
+  register: nftables_conf
+  when: "'nftables' in ansible_facts.packages"
+
+# Why: a masked unit loads nothing at boot, so only the stock, empty file may be masked (ADR 0048).
+- name: Require the stock, empty nftables configuration
+  ansible.builtin.assert:
+    that:
+      - not nftables_conf.stat.exists or nftables_conf.stat.checksum == nftables_stock_conf_sha256
+    fail_msg: >-
+      /etc/nftables.conf differs from the Ubuntu default, so masking nftables.service
+      would drop rules from the next boot. Review it before running site.yml.
+  when: "'nftables' in ansible_facts.packages"
+
+# Why: any start or stop of nftables.service flushes Docker's and UFW's rules, and upgrades restart it (ADR 0048).
+- name: Keep nftables.service from flushing the ruleset
+  ansible.builtin.systemd_service:
+    name: nftables.service
+    enabled: false
+    masked: true
+  when: "'nftables' in ansible_facts.packages"

@@ -31,6 +31,11 @@
     virgil_uid: 1000
     virgil_gid: 1000
     ufw_provider_default_rules: ["ufw allow 22"]
+    firewall_flushing_packages: [nftables, firewalld, iptables-persistent, netfilter-persistent]
+    nftables_stock_conf_sha256: 60dac93ffe0ea440fc4a8941a080b6fb8d2c8655d47baf856e97182a0d1ca29a  # pragma: allowlist secret
+    public_healthz_url: https://virgil.pl/healthz
+    public_path_probe_host: "{{ public_healthz_url | urlsplit('hostname') }}"
+    public_path_probe_port: 443
 
   pre_tasks:
     - name: Require the materialized host variables
@@ -145,9 +150,15 @@
         update_cache: true
         cache_valid_time: 3600
 
+    - name: Guard the ruleset against package upgrades
+      ansible.builtin.import_tasks: tasks/firewall-flush-guard.yml
+
     - name: Apply available package upgrades
       ansible.builtin.apt:
         upgrade: dist
+
+    - name: Restore Docker's firewall rules after the package upgrades
+      ansible.builtin.import_tasks: tasks/docker-firewall-rules.yml
 
     - name: Install baseline security packages
       ansible.builtin.apt:
@@ -495,38 +506,8 @@
       when: ufw_is_active and ufw_ipv6.changed and not ansible_check_mode
       changed_when: true
 
-    - name: Read the effective firewall status
-      ansible.builtin.command: ufw status verbose
-      environment:
-        LC_ALL: C
-      register: ufw_effective
-      changed_when: false
-      check_mode: false
-
-    - name: Read the effective numbered firewall rules
-      ansible.builtin.command: ufw status numbered
-      environment:
-        LC_ALL: C
-      register: ufw_numbered_effective
-      changed_when: false
-      check_mode: false
-
-    - name: Require the exact effective firewall boundary
-      vars:
-        ufw_effective_rules: "{{ ufw_numbered_effective.stdout_lines | select('match', '^\\[\\s*[0-9]+\\]') | list }}"
-      ansible.builtin.assert:
-        that:
-          - "'Status: active' in ufw_effective.stdout"
-          - "'Default: deny (incoming), allow (outgoing), deny (routed)' in ufw_effective.stdout"
-          - ufw_effective_rules | length == (2 if ssh_exposure == 'public' else 0)
-          - >-
-            ssh_exposure != 'public' or
-            ufw_effective_rules[0] is match("^\\[\\s*1\\]\\s+22/tcp\\s+ALLOW IN\\s+Anywhere\\s+# Virgil SSH$")
-          - >-
-            ssh_exposure != 'public' or
-            ufw_effective_rules[1] is match("^\\[\\s*2\\]\\s+22/tcp \\(v6\\)\\s+ALLOW IN\\s+Anywhere \\(v6\\)\\s+# Virgil SSH$")
-        fail_msg: The effective IPv4 and IPv6 firewall differs from the reviewed boundary.
-      when: not ansible_check_mode
+    - name: Require the reviewed firewall boundary
+      ansible.builtin.import_tasks: tasks/ufw-boundary.yml
 
     - name: Inspect the prior SSH hardening drop-in
       ansible.builtin.stat:
@@ -695,6 +676,19 @@
     # reset_connection ignores inherited block conditions, so keep it outside.
     - name: Drop the multiplexed SSH connection after validation
       ansible.builtin.meta: reset_connection
+
+    - name: Apply notified restarts before the final checks
+      ansible.builtin.meta: flush_handlers
+
+    - name: Restore Docker's firewall rules before the public path check
+      ansible.builtin.import_tasks: tasks/docker-firewall-rules.yml
+
+    # Why: a ruleset flush after the UFW checks above would leave inbound open while the run ends green (#356).
+    - name: Require the reviewed firewall boundary at the end
+      ansible.builtin.import_tasks: tasks/ufw-boundary.yml
+
+    - name: Prove the public path through the tunnel
+      ansible.builtin.import_tasks: tasks/public-path.yml
 
     - name: Detect a required reboot
       ansible.builtin.stat:
