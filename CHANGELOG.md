@@ -106,6 +106,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- When the host needs a reboot, `site.yml` now names the SSH command
+  (`systemd-run --on-active=5 /bin/systemctl reboot`), with the mikr.us panel
+  as the fallback when SSH is down, and the Ansible README gains a Reboot
+  section with the checks to run afterwards.
 - The host's `sshd` accepts only post-quantum hybrid key exchange (#347).
   The hardening drop-in removes curve25519, ECDH and finite-field
   Diffie-Hellman from the default list, so OpenSSH 9.6 offers only
