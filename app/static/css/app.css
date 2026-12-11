@@ -743,6 +743,7 @@ td:last-child { border-right: 1px solid var(--border); border-top-right-radius: 
 .text-red { color: var(--red); }
 .text-muted { color: var(--text-secondary); }
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
+.wearables-sync { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 
 /* Why: fixed and out of flow, so feedback never reflows the page or covers its heading; empty live regions add no gap. */
 .notification-tray {
