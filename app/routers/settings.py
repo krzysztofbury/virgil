@@ -187,6 +187,7 @@ async def render_settings(request: Request, tab: str, job_id: int | None = None,
         )
         context["garmin_integration"] = dict(garmin_row[0]) if garmin_row else None
         context["garmin_needs_code"] = has_pending_sign_in(request.state.user["id"])
+        context["garmin_waits_until"] = await _garmin_waits_until(db)
 
     elif tab == "data":
         from app.routers.jobs import build_job_view
@@ -1324,6 +1325,14 @@ async def _garmin_answer(request: Request, db, outcome):
     )
 
 
+async def _garmin_waits_until(db) -> str | None:
+    """When the hourly Garmin sync tries again, while the account is backing off."""
+    from app.services.garmin_schedule import current_backoff
+
+    backoff = await current_backoff(db)
+    return backoff.retry_at.astimezone().strftime("%Y-%m-%d %H:%M %Z") if backoff else None
+
+
 async def _queue_garmin_sync(db, days_back: int, nonce: str) -> int | None:
     from app.services.job_producers import GARMIN_SYNC_JOB_KIND, enqueue_garmin_sync_job, manual_job_key
 
@@ -1383,7 +1392,13 @@ async def garmin_sync(request: Request, job_nonce: str = Form(...)):
     from app.routers.jobs import wake_worker_for
 
     wake_worker_for(request)
-    return success_redirect(request, f"/settings?tab=integrations&job_id={job_id}#garmin", _("Garmin sync queued."))
+    message = _("Garmin sync queued.")
+    if waits_until := await _garmin_waits_until(db):
+        message = _(
+            "Garmin sync queued. The hourly sync is backing off until {when} after Garmin did not answer; "
+            "a sync that succeeds ends the wait."
+        ).format(when=waits_until)
+    return success_redirect(request, f"/settings?tab=integrations&job_id={job_id}#garmin", message)
 
 
 @router.post("/settings/garmin/disconnect")

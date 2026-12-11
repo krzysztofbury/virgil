@@ -31,6 +31,7 @@ from app.services.garmin_client import (
     NeedsMfa,
     SignedIn,
 )
+from app.services.garmin_schedule import clear_backoff
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +155,7 @@ async def _store_tokens(db, token_bundle: str) -> None:
         (PROVIDER, encrypt(token_bundle)),
     )
     await db.commit()
+    await clear_backoff(db)
 
 
 def _failure(error: GarminError) -> Outcome:
@@ -224,6 +226,7 @@ async def disconnect(db, user_id: str) -> bool:
     forget_pending_sign_in(user_id)
     cursor = await db.execute("DELETE FROM integrations WHERE provider = ?", (PROVIDER,))
     await db.commit()
+    await clear_backoff(db)
     return cursor.rowcount == 1
 
 

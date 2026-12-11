@@ -139,7 +139,14 @@ confirm stored credentials decrypt. Start a drill with external network access
 blocked so restored jobs cannot issue provider calls or repeat external effects.
 This matters at once: the scheduler queues an Oura sync within the first minute,
 and with network access it would refresh the Oura token. Oura's refresh tokens
-are single-use, so the production instance could lose its connection.
+are single-use, so the production instance could lose its connection. It also
+queues an hourly Garmin sync for every account with Garmin connected. With
+network access that sync signs in to Garmin with the restored tokens from a
+second address, may store a refreshed token bundle in the drill copy only, and
+adds to the calls Garmin counts against that account, so a throttle could back
+off or block production's sync too. Without network the drill's Garmin syncs
+are expected to fail as unreachable and back each account off for 2 hours or more in the drill
+copy, which changes nothing in production.
 Review queued work and provider subscription state before reconnecting a restored
 production instance. Never run two live writers against the same data directory.
 

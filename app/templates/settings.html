@@ -596,7 +596,9 @@
 <section class="card settings-card integration-card" id="garmin">
     <div class="card-header">
         <h3>{{ _("Garmin") }} <span class="beta-badge">{{ _("Beta") }}</span></h3>
-        {% if garmin_state == 'connected' %}
+        {% if garmin_state == 'connected' and garmin_waits_until %}
+        <span class="job-status-badge job-status-badge-running">{{ _("Backing off") }}</span>
+        {% elif garmin_state == 'connected' %}
         <span class="job-status-badge job-status-badge-succeeded">{{ _("Connected") }}</span>
         {% elif garmin_state == 'code' %}
         <span class="job-status-badge job-status-badge-running">{{ _("Code needed") }}</span>
@@ -622,6 +624,9 @@
     <p class="settings-status">
         {% if garmin_integration.last_sync_at %}{% trans when=garmin_integration.last_sync_at[:16] | replace('T', ' ') %}Last synced {{ when }}.{% endtrans %}{% else %}{{ _("Not synced yet.") }}{% endif %}
     </p>
+    {% if garmin_waits_until %}
+    <p class="settings-callout" data-garmin-backoff>{% trans when=garmin_waits_until %}Garmin did not answer the last sync, so the hourly sync is backing off until {{ when }}. Sync now tries at once.{% endtrans %}</p>
+    {% endif %}
     <form method="POST" action="/settings/garmin/sync" class="settings-actions">
         <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
         <button type="submit" class="btn btn-primary btn-sm">{{ _("Sync now") }}</button>

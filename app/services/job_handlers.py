@@ -81,6 +81,8 @@ async def handle_oura_sync(context: JobContext, payload: Mapping[str, Any]) -> M
 
 
 async def handle_garmin_sync(context: JobContext, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    from app.services.garmin_client import GarminRateLimited, GarminUnavailable
+    from app.services.garmin_schedule import clear_backoff, record_failure
     from app.services.garmin_sync import GarminNotConnected, sync_garmin
     from app.services.job_worker import VisibleJobError
 
@@ -93,7 +95,18 @@ async def handle_garmin_sync(context: JobContext, payload: Mapping[str, Any]) ->
     try:
         result = await sync_garmin(context.db, days_back)
     except GarminNotConnected:
-        raise VisibleJobError("Garmin is not connected. Connect it again in Settings > Integrations.") from None
+        raise VisibleJobError(
+            "Garmin is not connected. Connect it again in Settings > Integrations.", retry=False
+        ) from None
+    except (GarminRateLimited, GarminUnavailable) as error:
+        backoff = await record_failure(context.db)
+        reason = (
+            "Garmin is limiting requests" if isinstance(error, GarminRateLimited) else "Garmin could not be reached"
+        )
+        raise VisibleJobError(
+            f"{reason}. The hourly sync waits until {backoff.retry_at:%Y-%m-%d %H:%M} UTC.", retry=False
+        ) from None
+    await clear_backoff(context.db)
     return {
         "complete": result.complete,
         "days": result.days,
