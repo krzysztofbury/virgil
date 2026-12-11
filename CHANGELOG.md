@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Garmin data syncs into the wearable tables as `source = 'garmin'` (#332,
+  part of #57). Connecting Garmin queues a `garmin_sync` job for the last 90
+  days, and the card's Sync now one for the last 3; the jobs list calls it
+  "Garmin sync" ("Synchronizacja Garmin"). A job fills `wearable_daily`
+  (sleep, heart rate, HRV and its status, Training Readiness and recovery
+  time, Body Battery, stress, steps, calories, floors and intensity minutes),
+  `wearable_workouts` and the Garmin months of `wearable_monthly`, and feeds
+  the main device's workouts to experiments through their activity match.
+  Fitness readings (VO2 max, training status and load, load balance, fitness
+  age, endurance and hill scores, lactate threshold, cycling FTP) are read at
+  most once a day into `wearable_fitness` and stored only when new or
+  changed. A group Garmin cannot answer keeps the values it filled before,
+  and the job reports a partial sync; Body Battery never stands in for
+  readiness, and Garmin activities stay out of the training log. Workouts,
+  days and their months are written as soon as they are read, so a sync cut
+  short by a throttle or a timeout keeps them; a sync Garmin answered nothing
+  for fails and is retried, without marking the account synced. Tokens
+  Garmin refuses stop the sync and show the reconnect prompt, and a
+  disconnect or reconnect stops a running sync before its next read of a
+  day, the workouts or the fitness set. Migration 042
+  bounds queued `garmin_sync` jobs to one behind a running one, as for
+  `oura_sync`. No scheduled Garmin sync yet.
 - The privacy policy and the terms, in Polish and English, name Garmin (#336,
   part of #57), and take effect from 10 December 2026. The privacy policy
   lists the Garmin data Virgil reads, says the password is never stored, the
@@ -30,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as wrong only when Garmin itself says so; an unreachable, blocked or
   failing Garmin reports "could not be reached" and costs no code.
   Disconnect deletes the tokens and keeps synced data, and tokens Garmin
-  refuses show the same reconnect prompt as Oura. No data syncs yet.
+  refuses show the same reconnect prompt as Oura.
 - `GET /api/wearables/today` and the MCP tool `get_wearable_stats`, on both
   the hosted `/mcp` and the stdio wrapper, return the newest synced wearable
   day as one device's whole row with the neutral column names (#335): the

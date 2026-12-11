@@ -300,9 +300,9 @@ def test_a_refreshed_bundle_replaces_the_stored_one(auth_client, fake):
     _connect(auth_client)
     fake.refreshed_bundle = BUNDLE.replace("41", "42")
 
-    session = asyncio.run(_open_session_on_user_db())
+    opened = asyncio.run(_open_session_on_user_db())
 
-    assert session.token_bundle == fake.refreshed_bundle
+    assert opened.session.token_bundle == fake.refreshed_bundle
     assert decrypt(_garmin_row()["access_token_enc"]) == fake.refreshed_bundle
     assert not fake.ran_on_event_loop
     assert [call[0] for call in fake.calls] == ["start", "open"]

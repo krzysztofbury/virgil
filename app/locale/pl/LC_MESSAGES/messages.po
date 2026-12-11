@@ -1218,6 +1218,10 @@ msgid "Experiment week summary"
 msgstr "Podsumowanie tygodnia eksperymentu"
 
 #: app/routers/jobs.py
+msgid "Garmin sync"
+msgstr "Synchronizacja Garmin"
+
+#: app/routers/jobs.py
 msgid "Medical record import"
 msgstr "Import wyników badań"
 
@@ -1822,6 +1826,14 @@ msgid "Garmin sign-in cancelled."
 msgstr "Logowanie do Garmin anulowane."
 
 #: app/routers/settings.py
+msgid "Garmin connected, but its first sync could not be queued. Use Sync now."
+msgstr "Garmin połączony, ale nie udało się dodać pierwszej synchronizacji do kolejki. Użyj „Synchronizuj teraz”."
+
+#: app/routers/settings.py
+msgid "Garmin connected. Your last 90 days are syncing."
+msgstr "Garmin połączony. Trwa synchronizacja ostatnich 90 dni."
+
+#: app/routers/settings.py
 msgid "Enter your Garmin email and password."
 msgstr "Wpisz e-mail i hasło do Garmin."
 
@@ -1832,6 +1844,14 @@ msgstr "Wpisz kod od Garmin, same cyfry."
 #: app/routers/settings.py
 msgid "Garmin is not connected."
 msgstr "Garmin nie jest połączony."
+
+#: app/routers/settings.py
+msgid "Garmin sync could not be queued."
+msgstr "Nie udało się dodać synchronizacji Garmin do kolejki."
+
+#: app/routers/settings.py
+msgid "Garmin sync queued."
+msgstr "Synchronizacja Garmin dodana do kolejki."
 
 #: app/routers/settings.py
 msgid "Garmin disconnected. Data already synced stays."

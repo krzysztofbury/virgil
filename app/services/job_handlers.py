@@ -80,6 +80,29 @@ async def handle_oura_sync(context: JobContext, payload: Mapping[str, Any]) -> M
     }
 
 
+async def handle_garmin_sync(context: JobContext, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    from app.services.garmin_sync import GarminNotConnected, sync_garmin
+    from app.services.job_worker import VisibleJobError
+
+    _exact_payload(payload, {"days_back", "trigger"})
+    if _trigger(payload) not in {"manual", "scheduled"}:
+        raise ValueError("Garmin sync trigger is invalid")
+    days_back = payload["days_back"]
+    if not isinstance(days_back, int) or isinstance(days_back, bool) or not 1 <= days_back <= 90:
+        raise ValueError("Stored Garmin sync range is invalid")
+    try:
+        result = await sync_garmin(context.db, days_back)
+    except GarminNotConnected:
+        raise VisibleJobError("Garmin is not connected. Connect it again in Settings > Integrations.") from None
+    return {
+        "complete": result.complete,
+        "days": result.days,
+        "failed_groups": list(result.failed_groups),
+        "fitness": result.fitness,
+        "workouts_synced": result.workouts_synced,
+    }
+
+
 async def handle_morning_briefing(context: JobContext, payload: Mapping[str, Any]) -> Mapping[str, Any]:
     from app.services.briefing import generate_briefing_text, save_briefing
 

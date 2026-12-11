@@ -1301,6 +1301,42 @@ def _garmin_feedback(request: Request, outcome):
     return (success_redirect if ok else error_redirect)(request, _GARMIN_TAB, message)
 
 
+async def _garmin_answer(request: Request, db, outcome):
+    """Feedback for a sign-in step; a new connection also queues the first sync of the last 90 days."""
+    from app.services.garmin import Outcome
+
+    if outcome != Outcome.CONNECTED:
+        return _garmin_feedback(request, outcome)
+    from app.services.garmin_sync import BACKFILL_DAYS
+
+    job_id = await _queue_garmin_sync(db, BACKFILL_DAYS, secrets.token_hex(16))
+    if job_id is None:
+        return error_redirect(
+            request, _GARMIN_TAB, _("Garmin connected, but its first sync could not be queued. Use Sync now.")
+        )
+    from app.routers.jobs import wake_worker_for
+
+    wake_worker_for(request)
+    return success_redirect(
+        request,
+        f"/settings?tab=integrations&job_id={job_id}#garmin",
+        _("Garmin connected. Your last 90 days are syncing."),
+    )
+
+
+async def _queue_garmin_sync(db, days_back: int, nonce: str) -> int | None:
+    from app.services.job_producers import GARMIN_SYNC_JOB_KIND, enqueue_garmin_sync_job, manual_job_key
+
+    try:
+        result = await enqueue_garmin_sync_job(
+            db, trigger="manual", days_back=days_back, idempotency_key=manual_job_key(GARMIN_SYNC_JOB_KIND, nonce)
+        )
+    except Exception:
+        logger.exception("Garmin sync enqueue failed")
+        return None
+    return result.job_id
+
+
 @router.post("/settings/garmin/connect")
 async def garmin_connect(request: Request, email: str = Form(""), password: str = Form("")):
     from app.services.garmin import start_sign_in
@@ -1310,7 +1346,7 @@ async def garmin_connect(request: Request, email: str = Form(""), password: str 
         return error_redirect(request, _GARMIN_TAB, _("Enter your Garmin email and password."))
     db = get_user_db_from_request(request)
     outcome = await start_sign_in(db, request.state.user["id"], email, password)
-    return _garmin_feedback(request, outcome)
+    return await _garmin_answer(request, db, outcome)
 
 
 @router.post("/settings/garmin/mfa")
@@ -1322,7 +1358,7 @@ async def garmin_mfa(request: Request, code: str = Form("")):
         return error_redirect(request, _GARMIN_TAB, _("Enter the code from Garmin, digits only."))
     db = get_user_db_from_request(request)
     outcome = await finish_sign_in(db, request.state.user["id"], code)
-    return _garmin_feedback(request, outcome)
+    return await _garmin_answer(request, db, outcome)
 
 
 @router.post("/settings/garmin/mfa/cancel")
@@ -1331,6 +1367,23 @@ async def garmin_mfa_cancel(request: Request):
 
     forget_pending_sign_in(request.state.user["id"])
     return success_redirect(request, _GARMIN_TAB, _("Garmin sign-in cancelled."))
+
+
+@router.post("/settings/garmin/sync")
+async def garmin_sync(request: Request, job_nonce: str = Form(...)):
+    from app.services.garmin_sync import ROUTINE_DAYS
+
+    db = get_user_db_from_request(request)
+    rows = await db.execute_fetchall("SELECT status FROM integrations WHERE provider = 'garmin'")
+    if not rows or rows[0]["status"] != "connected":
+        return error_redirect(request, _GARMIN_TAB, _("Garmin is not connected."))
+    job_id = await _queue_garmin_sync(db, ROUTINE_DAYS, job_nonce)
+    if job_id is None:
+        return error_redirect(request, _GARMIN_TAB, _("Garmin sync could not be queued."))
+    from app.routers.jobs import wake_worker_for
+
+    wake_worker_for(request)
+    return success_redirect(request, f"/settings?tab=integrations&job_id={job_id}#garmin", _("Garmin sync queued."))
 
 
 @router.post("/settings/garmin/disconnect")
