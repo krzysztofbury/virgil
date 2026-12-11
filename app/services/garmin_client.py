@@ -12,7 +12,7 @@ on asyncio's default one, which password checks use.
 import ast
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
@@ -36,7 +36,7 @@ class GarminSession:
     """A signed-in session for reading data, and the token bundle as it stands after any refresh."""
 
     api: Any
-    token_bundle: str
+    token_bundle: str = field(repr=False)
 
 
 class GarminError(Exception):

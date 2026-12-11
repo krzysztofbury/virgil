@@ -617,7 +617,7 @@ def test_a_garmin_that_answers_nothing_fails_the_sync_and_stamps_nothing(tmp_pat
     assert fitness_day == ""
 
 
-def test_a_disconnect_stops_a_running_sync_at_the_next_call(tmp_path, api):
+def test_a_disconnect_stops_a_running_sync_at_the_next_read(tmp_path, api):
     for day in ("2026-12-09", "2026-12-08", "2026-12-07"):
         api.add_day(day)
     original = api.get_user_summary
@@ -663,6 +663,41 @@ def test_a_refusal_of_old_tokens_leaves_a_new_connection_alone(tmp_path, api):
         return (await _rows(db, "SELECT status FROM integrations"))[0]["status"]
 
     assert _run(tmp_path, scenario) == "connected"
+
+
+class RefreshingClient(FakeClient):
+    """Opens the session with a refreshed bundle, as Garmin does when it renews a token."""
+
+    def open_session(self, token_bundle):
+        super().open_session(token_bundle)
+        return GarminSession(api=self.api, token_bundle=NEW_BUNDLE)
+
+
+def test_a_refreshed_bundle_is_stored_and_the_sync_runs_to_the_end(tmp_path, api, monkeypatch):
+    api.add_day("2026-12-09")
+    api.activities = [_activity(9001, "2026-12-09 06:15:00")]
+    monkeypatch.setattr(garmin, "garmin_client", lambda: RefreshingClient(api))
+
+    async def scenario(db):
+        await sync_garmin(db, 1, today=TODAY)
+        integration = (await _rows(db, "SELECT status, access_token_enc FROM integrations"))[0]
+        days = await _rows(db, "SELECT date FROM wearable_daily")
+        workouts = await _rows(db, "SELECT date FROM wearable_workouts")
+        return integration, days, workouts
+
+    integration, days, workouts = _run(tmp_path, scenario)
+
+    assert integration["status"] == "connected"
+    assert decrypt(integration["access_token_enc"]) == NEW_BUNDLE
+    assert days == [{"date": "2026-12-09"}]
+    assert len(workouts) == 1
+
+
+def test_a_session_shows_no_token_in_its_repr():
+    session = GarminSession(api=object(), token_bundle=BUNDLE)
+
+    assert "synthetic-di-token-77" not in repr(session)
+    assert "synthetic-di-token-77" not in repr(garmin.OpenedSession(session, encrypt(BUNDLE)))
 
 
 class ReconnectingClient(FakeClient):
