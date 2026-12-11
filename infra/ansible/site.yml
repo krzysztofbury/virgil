@@ -31,6 +31,11 @@
     virgil_uid: 1000
     virgil_gid: 1000
     ufw_provider_default_rules: ["ufw allow 22"]
+    firewall_flushing_packages: [nftables, firewalld, iptables-persistent, netfilter-persistent]
+    nftables_stock_conf_sha256: 60dac93ffe0ea440fc4a8941a080b6fb8d2c8655d47baf856e97182a0d1ca29a  # pragma: allowlist secret
+    public_healthz_url: https://virgil.pl/healthz
+    public_path_probe_host: "{{ public_healthz_url | urlsplit('hostname') }}"
+    public_path_probe_port: 443
 
   pre_tasks:
     - name: Require the materialized host variables
@@ -145,9 +150,15 @@
         update_cache: true
         cache_valid_time: 3600
 
+    - name: Guard the ruleset against package upgrades
+      ansible.builtin.import_tasks: tasks/firewall-flush-guard.yml
+
     - name: Apply available package upgrades
       ansible.builtin.apt:
         upgrade: dist
+
+    - name: Restore Docker's firewall rules after the package upgrades
+      ansible.builtin.import_tasks: tasks/docker-firewall-rules.yml
 
     - name: Install baseline security packages
       ansible.builtin.apt:
@@ -695,6 +706,12 @@
     # reset_connection ignores inherited block conditions, so keep it outside.
     - name: Drop the multiplexed SSH connection after validation
       ansible.builtin.meta: reset_connection
+
+    - name: Restore Docker's firewall rules before the public path check
+      ansible.builtin.import_tasks: tasks/docker-firewall-rules.yml
+
+    - name: Prove the public path through the tunnel
+      ansible.builtin.import_tasks: tasks/public-path.yml
 
     - name: Detect a required reboot
       ansible.builtin.stat:

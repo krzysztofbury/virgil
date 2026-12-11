@@ -1,0 +1,58 @@
+---
+- name: Read whether Docker runs
+  ansible.builtin.command:
+    argv: [systemctl, is-active, docker.service]
+  register: docker_rules_daemon
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read Docker's NAT and FORWARD rules
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - [iptables, -t, nat, -S]
+    - [iptables, -S, FORWARD]
+  register: docker_rules_before
+  changed_when: false
+  check_mode: false
+  when: docker_rules_daemon.stdout == 'active'
+
+- name: Classify Docker's firewall rules
+  ansible.builtin.set_fact:
+    docker_rules_lost: >-
+      {{ docker_rules_daemon.stdout == 'active' and not (
+           docker_rules_before.results[0].stdout is search('(?m)^-N DOCKER$') and
+           docker_rules_before.results[1].stdout is search('(?m)^-A FORWARD .*-j DOCKER')) }}
+
+- name: Report lost Docker firewall rules
+  ansible.builtin.debug:
+    msg: >-
+      Docker runs but its NAT or FORWARD rules are gone, so no container reaches
+      the internet and the tunnel cannot serve the site. Restarting Docker to
+      restore them (live-restore keeps the containers running).
+  when: docker_rules_lost | bool
+
+- name: Restore Docker's firewall rules
+  ansible.builtin.systemd_service:
+    name: docker.service
+    state: restarted
+  when: docker_rules_lost | bool
+
+- name: Read Docker's NAT and FORWARD rules after the restore
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - [iptables, -t, nat, -S]
+    - [iptables, -S, FORWARD]
+  register: docker_rules_after
+  changed_when: false
+  when: docker_rules_lost | bool and not ansible_check_mode
+
+- name: Require restored Docker firewall rules
+  ansible.builtin.assert:
+    that:
+      - docker_rules_after.results[0].stdout is search('(?m)^-N DOCKER$')
+      - docker_rules_after.results[1].stdout is search('(?m)^-A FORWARD .*-j DOCKER')
+    fail_msg: Restarting Docker did not restore its NAT and FORWARD rules; the site is unreachable.
+  when: docker_rules_lost | bool and not ansible_check_mode

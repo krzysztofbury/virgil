@@ -1,0 +1,72 @@
+---
+- name: Read whether the app container runs
+  ansible.builtin.command:
+    argv: [docker, inspect, --format, "{{ '{{.State.Running}}' }}", virgil]
+  register: public_path_app
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report a host without a release
+  ansible.builtin.debug:
+    msg: >-
+      No virgil container runs yet, so there is no public path to prove;
+      scripts/deploy.py proves it after the first release.
+  when: public_path_app.stdout != 'true'
+
+- name: Prove the public path
+  when: public_path_app.stdout == 'true'
+  block:
+    - name: Prove outbound network from the app container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - virgil
+          - python
+          - -c
+          - import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 10).close()
+          - "{{ public_path_probe_host }}"
+          - "{{ public_path_probe_port | string }}"
+      register: public_path_outbound
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      retries: 6
+      delay: 5
+      until: public_path_outbound.rc == 0
+
+    - name: Require outbound network from the app container
+      ansible.builtin.assert:
+        that:
+          - public_path_outbound.rc == 0
+        fail_msg: >-
+          The virgil container cannot reach {{ public_path_probe_host }}:{{ public_path_probe_port }}
+          ({{ public_path_outbound.stderr_lines | default([''], true) | last }}), so the
+          tunnel cannot reach Cloudflare either. Check Docker's NAT rules
+          (iptables -t nat -S) and recover with: systemctl restart docker
+
+    - name: Read the public readiness endpoint
+      ansible.builtin.uri:
+        url: "{{ public_healthz_url }}"
+        status_code: 200
+        follow_redirects: none
+        timeout: 15
+      register: public_path_healthz
+      delegate_to: localhost
+      become: false
+      failed_when: false
+      check_mode: false
+      retries: 12
+      delay: 5
+      until: public_path_healthz.status == 200
+
+    - name: Require a ready public site
+      ansible.builtin.assert:
+        that:
+          - public_path_healthz.status == 200
+        fail_msg: >-
+          {{ public_healthz_url }} answered {{ public_path_healthz.status }}
+          {{ public_path_healthz.msg | default('') }}. A 530 means the tunnel is down
+          (check outbound network and run systemctl restart docker); a 503 means a
+          database failed its migrations.
