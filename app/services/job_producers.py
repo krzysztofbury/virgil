@@ -1,4 +1,4 @@
-"""Canonical producers for durable backup and Oura jobs."""
+"""Canonical producers for durable backup, Oura and Garmin jobs."""
 
 import hashlib
 import json
@@ -13,7 +13,9 @@ from app.services.jobs import JOB_TERMINAL_HISTORY_MAX, EnqueueResult, enqueue_j
 
 BACKUP_JOB_KIND = "backup"
 OURA_SYNC_JOB_KIND = "oura_sync"
-WORKLOAD_JOB_KINDS = frozenset({BACKUP_JOB_KIND, OURA_SYNC_JOB_KIND})
+GARMIN_SYNC_JOB_KIND = "garmin_sync"
+WORKLOAD_JOB_KINDS = frozenset({BACKUP_JOB_KIND, OURA_SYNC_JOB_KIND, GARMIN_SYNC_JOB_KIND})
+SYNC_RANGE_MAX_DAYS = {OURA_SYNC_JOB_KIND: 30, GARMIN_SYNC_JOB_KIND: 90}
 WORKLOAD_JOB_MAX_ATTEMPTS = 3
 JOB_TRIGGERS = frozenset({"manual", "scheduled", "webhook"})
 _MANUAL_NONCE_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -106,11 +108,15 @@ def _successor_payload(kind: str, running_payload_json: str, requested: dict) ->
     running = _payload_object(running_payload_json)
     if kind == BACKUP_JOB_KIND:
         return {"trigger": _merged_trigger(running.get("trigger"), requested.get("trigger"))}
-    if kind == OURA_SYNC_JOB_KIND:
+    if kind in SYNC_RANGE_MAX_DAYS:
         running_days = running.get("days_back")
         requested_days = requested.get("days_back")
-        if not isinstance(running_days, int) or isinstance(running_days, bool) or not 1 <= running_days <= 30:
-            raise ActiveWorkloadConflictError("Running Oura sync range is invalid")
+        if (
+            not isinstance(running_days, int)
+            or isinstance(running_days, bool)
+            or not 1 <= running_days <= SYNC_RANGE_MAX_DAYS[kind]
+        ):
+            raise ActiveWorkloadConflictError("Running sync range is invalid")
         return {
             "days_back": max(running_days, requested_days),
             "trigger": _merged_trigger(running.get("trigger"), requested.get("trigger")),
@@ -129,7 +135,7 @@ def _queued_job_satisfies(kind: str, existing_payload_json: str, requested_paylo
         return False
     if existing == requested_payload or kind == BACKUP_JOB_KIND:
         return True
-    if kind == OURA_SYNC_JOB_KIND:
+    if kind in SYNC_RANGE_MAX_DAYS:
         existing_days = existing.get("days_back")
         requested_days = requested_payload.get("days_back")
         return isinstance(existing_days, int) and isinstance(requested_days, int) and existing_days >= requested_days
@@ -207,6 +213,24 @@ async def enqueue_oura_sync_job(
     return await _enqueue_workload(
         db,
         OURA_SYNC_JOB_KIND,
+        {"days_back": days_back, "trigger": normalized_trigger},
+        idempotency_key=idempotency_key,
+    )
+
+
+async def enqueue_garmin_sync_job(
+    db: aiosqlite.Connection,
+    *,
+    trigger: str,
+    days_back: int,
+    idempotency_key: str,
+) -> EnqueueResult:
+    normalized_trigger = _trigger(trigger, frozenset({"manual", "scheduled"}))
+    if not isinstance(days_back, int) or isinstance(days_back, bool) or not 1 <= days_back <= 90:
+        raise ValueError("Garmin sync days_back must be between 1 and 90")
+    return await _enqueue_workload(
+        db,
+        GARMIN_SYNC_JOB_KIND,
         {"days_back": days_back, "trigger": normalized_trigger},
         idempotency_key=idempotency_key,
     )

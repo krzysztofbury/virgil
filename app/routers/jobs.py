@@ -31,6 +31,7 @@ _KIND_LABELS = {
     "andy_generation": N_("A.N.D.Y. suggestions"),
     "backup": N_("Backup"),
     "experiment_summary": N_("Experiment week summary"),
+    "garmin_sync": N_("Garmin sync"),
     "medical_import": N_("Medical record import"),
     "morning_briefing": N_("Morning briefing"),
     "onboarding_enrichment": N_("Onboarding AI extras"),

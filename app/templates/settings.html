@@ -622,6 +622,10 @@
     <p class="settings-status">
         {% if garmin_integration.last_sync_at %}{% trans when=garmin_integration.last_sync_at[:16] | replace('T', ' ') %}Last synced {{ when }}.{% endtrans %}{% else %}{{ _("Not synced yet.") }}{% endif %}
     </p>
+    <form method="POST" action="/settings/garmin/sync" class="settings-actions">
+        <input type="hidden" name="job_nonce" value="{{ job_nonce }}">
+        <button type="submit" class="btn btn-primary btn-sm">{{ _("Sync now") }}</button>
+    </form>
     <details class="settings-more settings-subsection">
         <summary>{{ _("Connection details") }}</summary>
         <p class="settings-note">{{ _("Virgil keeps Garmin's sign-in tokens, encrypted, and never your password. Disconnecting deletes the tokens and keeps data already synced.") }}</p>

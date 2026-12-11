@@ -227,29 +227,61 @@ async def disconnect(db, user_id: str) -> bool:
     return cursor.rowcount == 1
 
 
-async def open_session(db) -> GarminSession | None:
-    """A session from the stored tokens, or None when there are none or Garmin refused them.
+@dataclass(frozen=True)
+class OpenedSession:
+    """A session and the encrypted bundle stored for it, to tell whether the account connected again since."""
+
+    session: GarminSession
+    token_enc: str
+
+
+async def open_session(db) -> OpenedSession | None:
+    """A session from the stored tokens, or None when there are none, Garmin refused them, or they were replaced.
 
     A refusal sets the integration to `error`, which shows the reconnect prompt.
+    A refreshed bundle is stored only over the tokens the session was opened
+    from, so a reconnect made while it opened keeps its own tokens.
     `GarminRateLimited` and `GarminUnavailable` reach the caller and change nothing.
     """
+    stored_enc = await connected_tokens(db)
+    if stored_enc is None:
+        return None
+    stored = decrypt(stored_enc)
+    try:
+        session = await on_garmin_pool(garmin_client().open_session, stored)
+    except GarminTokenRefused:
+        await mark_needs_reconnect(db, stored_enc)
+        return None
+    if session.token_bundle != stored:
+        refreshed_enc = encrypt(session.token_bundle)
+        cursor = await db.execute(
+            "UPDATE integrations SET access_token_enc = ? WHERE provider = ? AND access_token_enc = ?",
+            (refreshed_enc, PROVIDER, stored_enc),
+        )
+        await db.commit()
+        if cursor.rowcount != 1:
+            return None
+        stored_enc = refreshed_enc
+    return OpenedSession(session, stored_enc)
+
+
+async def on_garmin_pool(call, *args):
+    """Run a blocking Garmin call on the Garmin pool, waiting for a free worker."""
+    return await asyncio.get_running_loop().run_in_executor(_executor, call, *args)
+
+
+async def mark_needs_reconnect(db, token_enc: str) -> None:
+    """Garmin refused `token_enc`: stop syncing and show the reconnect prompt, unless the account connected again."""
+    logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
+    await db.execute(
+        "UPDATE integrations SET status = 'error' WHERE provider = ? AND access_token_enc = ?", (PROVIDER, token_enc)
+    )
+    await db.commit()
+
+
+async def connected_tokens(db) -> str | None:
+    """The encrypted token bundle of a connected Garmin integration, or None."""
     rows = await db.execute_fetchall(
         "SELECT access_token_enc FROM integrations WHERE provider = ? AND status = 'connected'", (PROVIDER,)
     )
-    if not rows or not rows[0]["access_token_enc"]:
-        return None
-    stored = decrypt(rows[0]["access_token_enc"])
-    try:
-        session = await asyncio.get_running_loop().run_in_executor(_executor, garmin_client().open_session, stored)
-    except GarminTokenRefused:
-        logger.warning("Garmin refused the stored tokens; the integration needs reconnecting")
-        await db.execute("UPDATE integrations SET status = 'error' WHERE provider = ?", (PROVIDER,))
-        await db.commit()
-        return None
-    if session.token_bundle != stored:
-        await db.execute(
-            "UPDATE integrations SET access_token_enc = ? WHERE provider = ?",
-            (encrypt(session.token_bundle), PROVIDER),
-        )
-        await db.commit()
-    return session
+    return rows[0]["access_token_enc"] if rows and rows[0]["access_token_enc"] else None

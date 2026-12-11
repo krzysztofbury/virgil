@@ -555,7 +555,7 @@ async def apply_staged(db: aiosqlite.Connection, stem: str, token: str) -> None:
             now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S.%f")
             await db.execute(
                 "UPDATE main.jobs SET status = 'cancelled', finished_at = ?, updated_at = ? "
-                "WHERE status = 'queued' AND kind NOT IN ('backup', 'oura_sync')",
+                "WHERE status = 'queued' AND kind NOT IN ('backup', 'garmin_sync', 'oura_sync')",
                 (now, now),
             )
             await db.commit()
