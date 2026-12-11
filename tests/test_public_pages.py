@@ -1,5 +1,7 @@
 """The privacy policy, the terms and Plausible on the public pages (#179)."""
 
+import re
+
 import pytest
 
 from app import config
@@ -125,14 +127,21 @@ def test_the_privacy_policy_says_how_garmin_is_connected_and_what_is_read(public
     assert [phrase for phrase in stated if phrase not in garmin] == []
 
 
-@pytest.mark.parametrize(("language", "basis"), [("en", "art. 49(1)(b) GDPR"), ("pl", "art. 49 ust. 1 lit. b RODO")])
-def test_the_privacy_policy_names_the_basis_for_sending_garmin_sign_in_outside_the_eea(public, language, basis):
+@pytest.mark.parametrize(
+    ("language", "stated"),
+    [
+        ("en", ("Garmin Würzburg GmbH (Germany", "Data Privacy Framework", "Swiss-US", "model contractual clauses")),
+        ("pl", ("Garmin Würzburg GmbH (Niemcy", "Data Privacy Framework", "Swiss-US", "modelowe klauzule umowne")),
+    ],
+)
+def test_the_privacy_policy_names_garmin_as_the_recipient_and_no_gdpr_article_for_the_transfer(
+    public, language, stated
+):
     public.cookies.set("virgil_lang", language)
     transfers = " ".join(_section(public.get("/privacy").text, 11).split())
     garmin = transfers[transfers.index("Garmin") :]
-    assert [
-        phrase for phrase in (basis, "Garmin Würzburg GmbH", "Data Privacy Framework") if phrase not in garmin
-    ] == []
+    assert [phrase for phrase in stated if phrase not in garmin] == []
+    assert re.search(r"\b49\b|\bart(\.|icle)", transfers, re.IGNORECASE) is None
 
 
 @pytest.mark.parametrize(("language", "unofficial"), [("en", "unofficial"), ("pl", "nieoficjaln")])

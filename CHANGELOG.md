@@ -35,9 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lists the Garmin data Virgil reads, says the password is never stored, the
   pending code step stays in the server's memory for 5 minutes at most and
   no cookie is set, and the tokens are encrypted; it names Garmin as a
-  recipient, Garmin Würzburg GmbH, and the basis for sending the Garmin
-  sign-in outside the EEA (art. 49(1)(b) GDPR) beside Garmin's own transfer
-  safeguards, and says how long the tokens are kept. Section 10 is now "Oura
+  recipient, Garmin Würzburg GmbH (Germany), says that any transfer outside
+  the EEA is made by Garmin under its own Data Privacy Framework
+  certification and model contractual clauses, and says how long the tokens
+  are kept. Section 10 is now "Oura
   and Garmin". The terms say Garmin is a Beta feature used through the
   person's own Garmin account and an unofficial client that Garmin can block
   at any time.
