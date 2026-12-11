@@ -21,9 +21,10 @@ What it pins:
   OpenSSH's default list instead of naming the hybrids: OpenSSH 9.6 (Ubuntu
   24.04) keeps `sntrup761x25519-sha512@openssh.com`, and an OpenSSH that has
   ML-KEM offers `mlkem768x25519-sha256` with no config change. Naming
-  `mlkem768x25519-sha256` would make `sshd -t` fail on 9.6. A client without
-  sntrup761 or ML-KEM (OpenSSH older than 8.5, some mobile apps) is refused
-  with `no matching key exchange method found`;
+  `mlkem768x25519-sha256` would make `sshd -t` fail on 9.6. On 9.6 a client
+  needs `sntrup761x25519-sha512@openssh.com`: one without that exact name is
+  refused with `no matching key exchange method found`, even if it has ML-KEM
+  (OpenSSH older than 8.5 and some mobile apps lack it);
 - UFW denying everything inbound on IPv4 and IPv6 (public SSH is allowed only
   until the tailnet cutover);
 - unattended security upgrades without automatic reboot, Tailscale included;
