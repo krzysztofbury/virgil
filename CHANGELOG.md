@@ -106,6 +106,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- Hourly Garmin syncs are spread across the hour (#352). Each account syncs
+  at its own minute in the first 50 of the hour, derived from its id and the
+  same after a restart, instead of every connected account calling Garmin at
+  :00. One sync per clock hour and the backoff are unchanged.
+- The wearables page says when the hourly Garmin sync is backing off and until
+  when, in the server's time zone, under Sync Garmin in the Garmin and All
+  devices views (#352), as the Settings card does.
+- The landing page's wearables image shows the monthly readiness trend of
+  both Oura and Garmin, matching its caption (#352). `scripts/screenshots.py
+  --landing` retakes it from `scripts/seed_demo.py` data.
 - The Add month form on the wearables page chooses the device being viewed,
   so a month saved from the Garmin view lands in that view; All devices still
   chooses the primary device (#348). Deleting a month returns to the same
@@ -303,6 +313,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- On a phone, the wearables history cards place their values in as many
+  columns as their labels allow, so long Polish labels such as "Gotowość",
+  "Aktywność" and "Tętno spoczynkowe" no longer run into each other (#352).
 - Paragraphs on the privacy and terms pages have space between them, and
   their links reach 4.97:1 on the light theme's card instead of about 3.4:1
   (#348).

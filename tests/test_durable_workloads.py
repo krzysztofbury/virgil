@@ -174,8 +174,8 @@ def test_scheduled_producers_coalesce_and_registered_handlers_execute_once(auth_
         control = await aiosqlite.connect(user_db_path())
         control.row_factory = aiosqlite.Row
         try:
-            await scheduler._enqueue_due_jobs(control)
-            await scheduler._enqueue_due_jobs(control)
+            await scheduler._enqueue_due_jobs(control, "account")
+            await scheduler._enqueue_due_jobs(control, "account")
             queued = await control.execute_fetchall(
                 "SELECT kind, payload_json, retry_policy, status FROM jobs ORDER BY id"
             )

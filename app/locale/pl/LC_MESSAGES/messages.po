@@ -7957,6 +7957,11 @@ msgid "Sync Garmin"
 msgstr "Synchronizuj Garmin"
 
 #: app/templates/wearables.html
+#, python-format
+msgid "Garmin did not answer the last sync, so the hourly sync is backing off until %(when)s. Sync Garmin tries at once."
+msgstr "Garmin nie odpowiedział przy ostatniej synchronizacji, więc synchronizacja co godzinę czeka do %(when)s. „Synchronizuj Garmin” spróbuje od razu."
+
+#: app/templates/wearables.html
 msgid "Device"
 msgstr "Urządzenie"
 
