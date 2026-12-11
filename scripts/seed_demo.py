@@ -95,6 +95,7 @@ async def _seed_garmin(db) -> None:
             (d(1), "load_balance", None, "Optimal"),
             (d(5), "endurance_score", 6120.0, None),
             (d(5), "lactate_threshold_hr", 168.0, None),
+            (d(5), "lactate_threshold_pace", 272.0, None),
         ],
     )
     await db.executemany(

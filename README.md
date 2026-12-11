@@ -17,7 +17,7 @@ Virgil tracks daily habits, training sessions, health metrics, goals, experiment
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/training.png" alt="Training"><br><sub><b>Training</b> - free-text capture, grouped PBs, and calendar history</sub></td>
-<td width="50%"><img src="docs/screenshots/oura.png" alt="Oura Ring data"><br><sub><b>Oura</b> - readiness against baseline, grouped vitals, monthly and daily trends</sub></td>
+<td width="50%"><img src="docs/screenshots/wearables.png" alt="Wearables page"><br><sub><b>Wearables</b> - Oura and Garmin side by side: readiness against baseline, grouped vitals, monthly and daily trends, body battery and fitness readings</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/freedom.png" alt="Freedom habit tracker"><br><sub><b>Freedom</b> - every habit you are breaking checked off in one tap, then one habit's bricks, day log and timeline</sub></td>
