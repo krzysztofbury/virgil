@@ -106,6 +106,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The host's `sshd` accepts only post-quantum hybrid key exchange (#347).
+  The hardening drop-in removes curve25519, ECDH and finite-field
+  Diffie-Hellman from the default list, so OpenSSH 9.6 offers only
+  `sntrup761x25519-sha512@openssh.com` and a later OpenSSH adds
+  `mlkem768x25519-sha256` by itself; `site.yml` checks the effective list
+  before it reloads `sshd`. On the host's OpenSSH 9.6 a client needs
+  `sntrup761x25519-sha512@openssh.com`: one without it, such as OpenSSH
+  older than 8.5 or a client with ML-KEM only, is refused at the handshake.
 - Hourly Garmin syncs are spread across the hour (#352). Each account syncs
   at its own minute in the first 50 of the hour, derived from its id and the
   same after a restart, instead of every connected account calling Garmin at

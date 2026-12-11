@@ -589,6 +589,8 @@
               - "'allowtcpforwarding no' in sshd_effective.stdout"
               - "'allowstreamlocalforwarding no' in sshd_effective.stdout"
               - "'denyusers root' not in sshd_effective.stdout"
+              # Why: the drop-in only subtracts from the default list, so a classic method it does not match would stay offered (#347).
+              - sshd_effective.stdout is search('(?im)^kexalgorithms (?:mlkem|sntrup)[-a-z0-9.@]*(?:,(?:mlkem|sntrup)[-a-z0-9.@]*)*$')
 
         - name: Reload SSH only after effective validation
           ansible.builtin.systemd_service:

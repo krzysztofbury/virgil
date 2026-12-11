@@ -15,7 +15,16 @@ What it pins:
 - root login by key only, through the dedicated `virgil_mikrus_ed25519` key;
   the root password stays in the password manager as console recovery and
   cannot authenticate over SSH;
-- a hardened `sshd` drop-in: no forwarding of any kind, no agent, no X11;
+- a hardened `sshd` drop-in: no forwarding of any kind, no agent, no X11,
+  and post-quantum hybrid key exchange only (#347). The drop-in removes the
+  classic methods (`-curve25519-sha256*,ecdh-sha2-*,diffie-hellman-*`) from
+  OpenSSH's default list instead of naming the hybrids: OpenSSH 9.6 (Ubuntu
+  24.04) keeps `sntrup761x25519-sha512@openssh.com`, and an OpenSSH that has
+  ML-KEM offers `mlkem768x25519-sha256` with no config change. Naming
+  `mlkem768x25519-sha256` would make `sshd -t` fail on 9.6. On 9.6 a client
+  needs `sntrup761x25519-sha512@openssh.com`: one without that exact name is
+  refused with `no matching key exchange method found`, even if it has ML-KEM
+  (OpenSSH older than 8.5 and some mobile apps lack it);
 - UFW denying everything inbound on IPv4 and IPv6 (public SSH is allowed only
   until the tailnet cutover);
 - unattended security upgrades without automatic reboot, Tailscale included;
@@ -95,7 +104,8 @@ ANSIBLE_CONFIG=infra/ansible/ansible.cfg uvx --from ansible-core==2.21.4 \
 The playbook refuses a host that is not Ubuntu 24.04 in an LXC guest with the
 expected hostname. A changed `sshd` drop-in is validated and proven with a
 fresh login before the old connection closes; a failure restores the prior
-drop-in.
+drop-in. The effective-configuration check (`sshd -T`) also requires every
+`kexalgorithms` entry to be an `sntrup` or `mlkem` hybrid.
 
 ## Tailnet SSH
 
