@@ -21,6 +21,7 @@ Config (env):
 
 Run:
     uv run --locked --script mcp_server/virgil_mcp.py
+    uv run --locked --script mcp_server/virgil_mcp.py --http --host 127.0.0.1 --port 8182
 
 Register in Claude Code:
     claude mcp add virgil \
@@ -32,6 +33,7 @@ The Virgil app also serves these same tools over Streamable HTTP at /mcp
 (app/mcp_endpoint.py), so a client can connect without a local checkout.
 """
 
+import argparse
 import os
 import re
 from urllib.parse import quote
@@ -1024,5 +1026,34 @@ def set_feature(name: str, enabled: bool) -> dict:
     return _put(f"/api/features/{quote(name, safe='')}", {"enabled": enabled})
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Virgil MCP server")
+    parser.add_argument(
+        "--http",
+        action="store_true",
+        help="serve Streamable HTTP on localhost instead of stdio (shared across local sessions)",
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="loopback bind address for --http (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=8182, help="listen port for --http (default: 8182)")
+    args = parser.parse_args(argv)
+
+    if args.http:
+        # Why: local --http carries the process's VIRGIL_API_KEY without per-request auth, so refuse non-loopback binds.
+        if args.host not in _LOOPBACK_HOSTS:
+            parser.error(f"--host must be a loopback address ({', '.join(sorted(_LOOPBACK_HOSTS))}), got {args.host!r}")
+        mcp.run(
+            transport="streamable-http",
+            host=args.host,
+            port=args.port,
+            stateless_http=True,
+            json_response=True,
+        )
+    else:
+        mcp.run()
+
+
 if __name__ == "__main__":
-    mcp.run()
+    main()

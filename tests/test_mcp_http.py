@@ -2,8 +2,13 @@
 
 import importlib
 import json
+import socket
+import subprocess
+import sys
+import time
 from datetime import date, timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -133,3 +138,59 @@ def test_get_health_reports_a_red_healthz_as_data_beside_a_green_livez(client, m
         "livez": {"status_code": 200, "body": {"status": "live"}},
         "healthz": {"status_code": 503, "body": {"status": "degraded"}},
     }
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.0.2.1"])
+def test_local_http_cli_refuses_non_loopback_host(host):
+    with pytest.raises(SystemExit) as exc:
+        virgil_mcp.main(["--http", "--host", host])
+    assert exc.value.code == 2
+
+
+def test_local_http_cli_serves_loopback_and_rejects_untrusted_origin():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "mcp_server.virgil_mcp", "--http", "--host", "127.0.0.1", "--port", str(port)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    url = f"http://127.0.0.1:{port}/mcp"
+    init_body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}},
+    }
+    try:
+        deadline = time.monotonic() + 10.0
+        resp = None
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                raise AssertionError(f"virgil_mcp exited early ({proc.returncode}): {proc.stderr.read()}")
+            try:
+                resp = httpx.post(url, headers=MCP_HEADERS, json=init_body, timeout=1.0)
+                break
+            except httpx.ConnectError:
+                time.sleep(0.05)
+        assert resp is not None, "virgil_mcp --http did not accept connections within 10s"
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["result"]["serverInfo"]["name"] == "virgil"
+
+        evil = httpx.post(
+            url,
+            headers={**MCP_HEADERS, "Origin": "https://evil.example"},
+            json=init_body,
+            timeout=2.0,
+        )
+        assert evil.status_code == 403
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=5)
