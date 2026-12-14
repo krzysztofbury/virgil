@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `mcp_server/virgil_mcp.py` accepts `--http` (`--host`, default `127.0.0.1`;
+  `--port`, default `8182`) to serve a single shared Streamable HTTP MCP
+  instance on loopback instead of spawning one stdio process per client
+  session. Non-loopback bind addresses are refused and default stdio behavior
+  is unchanged.
 - The wearables page has a Sync Garmin button ("Synchronizuj Garmin") in the
   Garmin view, and in All devices once Garmin is connected (#348). It posts to
   the same route as Sync now in Settings > Integrations, queues the same
