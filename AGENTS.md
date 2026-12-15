@@ -49,6 +49,13 @@ issue after that step.
   designing, adding, pruning or reviewing substantive Python or SQL tests.
 - Write Business Tests at the owning boundary. Never add a `to_delete`
   marker; a marked test goes when its issue is done.
+- A reviewer reports every missing test it can find, by mutation or
+  otherwise, in its first verdict on a pull request. From the second round
+  on, `VERDICT: CHANGES` is only for a behavior bug, an earlier finding left
+  open, or an untested guard on a path that deletes or overwrites the user's
+  data; any other untested boundary found later goes under Notes for the
+  approver. A developer mutates each such guard before reporting
+  `STATUS: READY`.
 
 ## Comments
 

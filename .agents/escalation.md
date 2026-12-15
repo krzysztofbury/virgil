@@ -14,9 +14,12 @@ what the owner keeps waving through, and give the reason in the PR.
   `app/security_headers.py`.
 - How an API or MCP credential is read, checked or scoped: `authenticate`,
   `require_scope` and the database dependencies in `app/routers/api.py`,
-  token creation and scopes, MCP authentication in `app/mcp_endpoint.py` and
-  `mcp_server/**`. Also any new or changed endpoint or tool that writes data,
-  or that reads data without the scope dependency its neighbours use.
+  token creation and scopes, MCP authentication, credential and transport
+  code in `app/mcp_endpoint.py` and `mcp_server/**`. Also any new or changed
+  endpoint or tool that writes data, or that reads data without the scope
+  dependency its neighbours use. A new read-only tool that only forwards to a
+  REST route follows the read-only item under "May merge without the owner",
+  in either MCP entry point.
 - Storing or using a third-party credential: a password, token or session for
   an outside service, and the encryption around it.
 - Per-account data isolation: `app/user_db.py`, `app/central_db.py`, and any
