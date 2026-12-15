@@ -295,6 +295,72 @@ def test_a_hand_session_logged_after_the_import_takes_over_the_untouched_gym_imp
     ]
 
 
+def _arm_manual_sets(client, session_id):
+    token = csrf_token(client, "/training")
+    assert client.post(f"/training/session/{session_id}/manual", data={"_csrf_token": token}).status_code == 200
+
+
+def _add_a_set_without_the_edit_mark(_client, session_id):
+    _with_one_set(session_id)
+
+
+@pytest.mark.parametrize(
+    "start", [_arm_manual_sets, _add_a_set_without_the_edit_mark], ids=["manual-entry-armed", "has-sets"]
+)
+def test_a_hand_session_logged_later_leaves_an_import_the_user_started_on_alone(auth_client, start):
+    path = user_db_path()
+    _primary(path, "garmin")
+    _workout(path, "g-gym", "strength_training")
+    _feed(path)
+    imported = _session_of(path, "g-gym")
+    start(auth_client, imported)
+    before = _dump(path)
+    hand = _hand_session(path, notes="logged later")
+
+    assert _feed(path) is True
+
+    after = _dump(path)
+    assert [(row["id"], row["source_id"], row["origin"]) for row in _log(path)] == [
+        (imported, "g-gym", "imported"),
+        (hand, None, None),
+    ]
+    assert after["training_sessions"][0] == before["training_sessions"][0], "the pending parse or sets survive"
+    assert after["training_device_links"] == before["training_device_links"]
+
+
+def test_a_workout_dated_after_today_waits_for_its_date(account, monkeypatch):
+    tomorrow = date.today() + timedelta(days=1)
+    _workout(account, "g-tomorrow", "running", day=tomorrow.isoformat())
+
+    _feed(account)
+
+    assert _log(account) == []
+    assert _rows(account, "SELECT COUNT(*) AS n FROM training_device_links") == [{"n": 0}]
+
+    class Tomorrow(date):
+        @classmethod
+        def today(cls):
+            return tomorrow
+
+    monkeypatch.setattr(device_training, "date", Tomorrow)
+    _feed(account)
+
+    assert [(row["date"], row["source_id"], row["origin"]) for row in _log(account)] == [
+        (tomorrow.isoformat(), "g-tomorrow", "imported")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("device_minutes", "session_minutes"), [(0, None), (1, 1), (1440, 1440), (1441, 1440), (2000, 1440)]
+)
+def test_an_imports_duration_is_left_empty_without_one_and_capped_at_a_day(account, device_minutes, session_minutes):
+    _workout(account, "g-swim", "lap_swimming", duration_minutes=device_minutes)
+
+    _feed(account)
+
+    assert [(row["source_id"], row["duration_minutes"]) for row in _log(account)] == [("g-swim", session_minutes)]
+
+
 def test_an_untouched_import_follows_the_device(account):
     _workout(account, "g-swim", "lap_swimming", duration_minutes=40)
     _feed(account)
