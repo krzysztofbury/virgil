@@ -206,6 +206,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   legal copy go to the owner.
 - The chief of staff runs one agent at a time on this board (`max_parallel`
   1 in `.agents/cos.json`), so two long runs no longer share the usage limit.
+- `.agents/cos.json` names the chat channel for the board's asks, urgent
+  notices and daily digest (`bombadil_channel`); the factory pass sends
+  nothing for a project without it.
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
   smoke test still cannot skip there (#317). Only pull request runs share a
