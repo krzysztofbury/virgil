@@ -701,6 +701,15 @@ def test_the_workouts_read_refuses_a_bad_range_or_device(synced, params):
     assert client.get("/api/wearables/workouts", headers=KEY, params=params).status_code == 422
 
 
+def test_the_workouts_read_accepts_the_longest_range_of_366_days_both_ends_included(synced):
+    client, _hand = synced
+
+    response = client.get("/api/wearables/workouts", headers=KEY, params={"start": "2024-01-01", "end": "2024-12-31"})
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["start"], response.json()["end"]) == ("2024-01-01", "2024-12-31")
+
+
 def test_the_training_reads_show_each_sessions_device_origin(synced):
     client, hand = synced
 
