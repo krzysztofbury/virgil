@@ -199,6 +199,22 @@
                 {% if s.duration_minutes %}<span class="text-muted">{{ s.duration_minutes }} min</span>{% endif %}
                 {% if s.wod_parsed %}<a href="/training/wod/confirm/{{ s.id }}">{{ _("Finish") }}</a>{% endif %}
             </div>
+            {% if s.device %}
+            {% set d = s.device %}
+            <div class="training-device" data-training-device="{{ d.source }}">
+                <p><strong>{{ d.activity | replace('_', ' ') | capitalize }}</strong> <small class="text-muted">{% trans device=device_names[d.source] %}from {{ device }}{% endtrans %}</small></p>
+                <dl class="training-device-stats">
+                    {% if d.distance_meters %}<div><dt>{{ _("Distance") }}</dt><dd>{{ '%g km'|format((d.distance_meters / 1000)|round(2)) }}</dd></div>{% endif %}
+                    {% if d.calories %}<div><dt>{{ _("Calories") }}</dt><dd>{{ d.calories|round|int }} kcal</dd></div>{% endif %}
+                    {% if d.avg_hr %}<div><dt>{{ _("Average HR") }}</dt><dd>{{ d.avg_hr|round|int }} bpm</dd></div>{% endif %}
+                    {% if d.max_hr %}<div><dt>{{ _("Max HR") }}</dt><dd>{{ d.max_hr|round|int }} bpm</dd></div>{% endif %}
+                    {% if d.aerobic_effect is not none %}<div><dt>{{ _("Aerobic effect") }}</dt><dd>{{ d.aerobic_effect }}</dd></div>{% endif %}
+                    {% if d.anaerobic_effect is not none %}<div><dt>{{ _("Anaerobic effect") }}</dt><dd>{{ d.anaerobic_effect }}</dd></div>{% endif %}
+                    {% if d.perceived_effort %}<div><dt>{{ _("RPE") }}</dt><dd>{{ d.perceived_effort }}/10</dd></div>{% endif %}
+                    {% if d.feel %}<div><dt>{{ _("Feel") }}</dt><dd>{{ d.feel }}/5</dd></div>{% endif %}
+                </dl>
+            </div>
+            {% endif %}
             {% if s.notes %}<p class="training-session-note">{{ s.notes }}</p>{% endif %}
             {% if s.parsing %}
             <p class="text-muted" role="status" aria-live="polite">
@@ -253,7 +269,7 @@
             </div>
             {% elif s.entry_count %}
             <p class="text-muted"><small>{{ _("Stored entries could not be rendered.") }}</small></p>
-            {% else %}
+            {% elif not s.device %}
             <p class="text-muted"><small>{{ _("No entries") }}</small></p>
             {% endif %}
             {% if s.entries_overflow %}

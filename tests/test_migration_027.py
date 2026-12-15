@@ -175,7 +175,7 @@ def test_full_migration_chain_records_latest_version(tmp_path):
             await db.close()
 
     marker, tables = asyncio.run(scenario())
-    assert marker == (42, "042_bound_queued_garmin_sync.py")
+    assert marker == (43, "043_training_device_links.py")
     assert tables == {"jobs", "llm_publications"}
 
 

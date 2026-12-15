@@ -28,6 +28,7 @@ from app.config import API_KEY, API_USER_EMAIL
 from app.db import FEATURE_FLAGS, get_feature_flags, set_setting
 from app.library_validation import LibraryWriteError, normalize_tag
 from app.services.daily_log import DailyLogError, delete_daily_log, get_daily_log, upsert_daily_log
+from app.services.device_training import device_by_session
 from app.services.experiment_weeks import experiment_calendar, experiment_week_number
 from app.services.freedom_log import (
     FreedomWriteError,
@@ -275,6 +276,41 @@ async def api_wearables_today(db: ApiDb, source: Literal["oura", "garmin"] | Non
     if row is None:
         raise HTTPException(status_code=404, detail=f"No {source or 'wearable'} data")
     return row
+
+
+WORKOUT_RANGE_MAX_DAYS = 366
+
+
+@router.get("/wearables/workouts")
+async def api_wearables_workouts(
+    db: ApiDb,
+    start: str | None = None,
+    end: str | None = None,
+    source: Literal["oura", "garmin"] | None = None,
+):
+    """Synced device workouts from `start` to `end` (YYYY-MM-DD, both included; the last 7
+    days by default, at most 366), oldest first, with the neutral column names.
+    `source` keeps one device. `training_session_id` names the training-log session the
+    workout is in, or is null when it is not (another device's workout, or one the user deleted)."""
+    last = _iso_day(end) if end else date.today().isoformat()
+    first = _iso_day(start) if start else (date.fromisoformat(last) - timedelta(days=6)).isoformat()
+    if first > last:
+        raise HTTPException(status_code=422, detail="start must not be after end")
+    if (date.fromisoformat(last) - date.fromisoformat(first)).days >= WORKOUT_RANGE_MAX_DAYS:
+        raise HTTPException(status_code=422, detail=f"The range spans at most {WORKOUT_RANGE_MAX_DAYS} days")
+    clause, args = ("AND w.source = ?", (source,)) if source else ("", ())
+    rows = await db.execute_fetchall(
+        f"SELECT w.source, w.source_id, w.date, w.activity, w.start_datetime, w.end_datetime, "  # noqa: S608
+        f"w.duration_minutes, w.distance_meters, w.calories, w.intensity, w.avg_hr, w.max_hr, "
+        f"w.aerobic_effect, w.anaerobic_effect, w.training_load, w.perceived_effort, w.feel, "
+        f"s.id AS training_session_id FROM wearable_workouts w "
+        f"LEFT JOIN training_device_links l ON l.source = w.source AND l.source_id = w.source_id "
+        f"LEFT JOIN training_sessions s ON s.id = l.session_id "
+        f"WHERE w.date >= ? AND w.date <= ? {clause} "
+        f"ORDER BY w.date, w.start_datetime IS NULL, w.start_datetime, w.id",
+        (first, last, *args),
+    )
+    return {"start": first, "end": last, "source": source, "workouts": [dict(row) for row in rows]}
 
 
 @router.get("/habits")
@@ -768,7 +804,12 @@ async def api_training(
         "WHERE s.date BETWEEN ? AND ? GROUP BY s.id ORDER BY s.date DESC",
         (since, today.isoformat()),
     )
-    return {"range_days": days, "since": since, "sessions": [dict(r) for r in rows]}
+    devices = await device_by_session(db, [r["id"] for r in rows])
+    return {
+        "range_days": days,
+        "since": since,
+        "sessions": [{**dict(r), "device": devices.get(r["id"])} for r in rows],
+    }
 
 
 @router.get("/training/detail")
@@ -803,9 +844,11 @@ async def api_training_detail(
         for r in all_entries:
             entries_by_session.setdefault(r["session_id"], []).append(r)
 
+    devices = await device_by_session(db, [s["id"] for s in sessions])
     result = []
     for s in sessions:
         sess = dict(s)
+        sess["device"] = devices.get(sess["id"])
         # Why: two exercises may share a name, and their sets must not merge.
         exercises: dict = {}
         order: list = []

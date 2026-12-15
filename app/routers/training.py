@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.feedback import error_redirect, success_redirect
 from app.i18n import N_, LocalizedError, _, month_short, ngettext
 from app.main import templates
+from app.services.device_training import device_by_session, mark_edited
 from app.services.job_producers import ActiveWorkloadConflictError
 from app.services.llm_jobs import enqueue_paid_llm_job, paid_llm_job_key
 from app.services.movement_vocab import EQUIPMENT, valid_equipment
@@ -24,6 +25,7 @@ from app.services.training_log import (
     delete_entry,
     update_entry,
 )
+from app.services.wearable_source import SOURCE_NAMES
 from app.services.wod_movements import resolve_movement
 from app.services.wod_parser import canonical_movements
 from app.user_db import get_user_db_from_request
@@ -374,13 +376,15 @@ async def _training_day_details(
         (WOD_PARSE_JOB_KIND, *session_ids),
     )
     parsing_ids = {row["session_id"] for row in parsing_rows}
+    devices = await device_by_session(db, session_ids)
     for session in sessions:
+        session["device"] = devices.get(session["id"])
         session["entry_count"] = entry_count_by_session.get(session["id"], 0)
         session["entries"] = entries_by_session.get(session["id"], [])
         session["entries_overflow"] = session["entry_count"] > len(session["entries"])
         session["parsing"] = session["id"] in parsing_ids
         session["stranded"] = (
-            bool(session["notes"])
+            bool(session["notes"] or session["device"])
             and session["entry_count"] == 0
             and not session["wod_parsed"]
             and not session["parsing"]
@@ -577,6 +581,7 @@ async def training_page(
             "day_has_newer": day_has_newer,
             "day_has_older": day_has_older,
             "personal_bests_overflow": personal_bests_overflow,
+            "device_names": SOURCE_NAMES,
         },
     )
 
@@ -1011,6 +1016,7 @@ async def confirm_wod(request: Request):
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         rows,
     )
+    await mark_edited(db, session_id)
     await db.commit()
 
     if skipped:
