@@ -429,8 +429,8 @@ def test_a_deleted_device_session_is_not_recreated(auth_client, delete, activity
     ((session_id,),) = [(row["id"],) for row in _log(path)]
 
     delete(auth_client, session_id)
-    _feed(path)
-    _feed(path)
+
+    assert (_feed(path), _feed(path)) == (True, True)
 
     assert _log(path) == []
     assert _rows(path, "SELECT source_id, session_id FROM training_device_links") == [
@@ -445,7 +445,7 @@ def test_a_session_deleted_without_foreign_keys_is_not_recreated_either(account)
         conn.execute("DELETE FROM training_sessions")
         conn.commit()
 
-    _feed(account)
+    assert _feed(account) is True
 
     assert _log(account) == []
 

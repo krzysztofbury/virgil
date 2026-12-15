@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Bests and the exercise library are unchanged. A day's dialog on
   `/training` shows the activity and its device data (distance, calories,
   average and max heart rate, aerobic and anaerobic effect, RPE, feel) and
-  names the device ("z Garmin"); an imported session offers "Enter sets by
+  names the device ("z urządzenia Garmin"); an imported session offers "Enter sets by
   hand". The sync keeps a session current until the user changes it (date,
   duration, notes or sets, over the web or the API), and never brings back
   a session the user deleted. Only the main device feeds the log, and a
