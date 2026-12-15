@@ -328,6 +328,39 @@ def test_a_hand_session_logged_later_leaves_an_import_the_user_started_on_alone(
     assert after["training_device_links"] == before["training_device_links"]
 
 
+def test_a_hand_session_logged_later_leaves_a_linked_session_the_user_wrote_alone(account):
+    written = _sql(account, "INSERT INTO training_sessions (date, notes) VALUES (?, 'easy mobility day')", (D,))
+    _workout(account, "g-gym", "strength_training")
+    _feed(account)
+    before = _dump(account)
+    hand = _hand_session(account, notes="logged later")
+
+    assert _feed(account) is True
+
+    assert [(row["id"], row["notes"], row["source_id"], row["origin"]) for row in _log(account)] == [
+        (written, "easy mobility day", "g-gym", "linked"),
+        (hand, "logged later", None, None),
+    ]
+    assert _dump(account)["training_device_links"] == before["training_device_links"]
+
+
+@pytest.mark.parametrize("activity", ["running", "lap_swimming"])
+def test_a_hand_session_logged_later_leaves_an_untouched_import_of_another_kind_alone(account, activity):
+    _workout(account, "g-cardio", activity)
+    _feed(account)
+    imported = _session_of(account, "g-cardio")
+    before = _dump(account)
+    hand = _hand_session(account, notes="logged later")
+
+    assert _feed(account) is True
+
+    assert [(row["id"], row["source_id"], row["origin"], row["sets"]) for row in _log(account)] == [
+        (imported, "g-cardio", "imported", 0),
+        (hand, None, None, 2),
+    ]
+    assert _dump(account)["training_device_links"] == before["training_device_links"]
+
+
 def test_a_workout_dated_after_today_waits_for_its_date(account, monkeypatch):
     tomorrow = date.today() + timedelta(days=1)
     _workout(account, "g-tomorrow", "running", day=tomorrow.isoformat())
