@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 import httpx
 
 from app.formatting import time_ago
+from app.services.device_training import feed_training_log
 from app.services.encryption import decrypt, encrypt
 from app.services.experiment_weeks import experiment_calendar
 
@@ -697,6 +698,7 @@ async def sync_oura_from_api(db, days_back: int = 30) -> OuraSyncResult:
     now = datetime.now(UTC).isoformat()
     await db.execute("UPDATE integrations SET last_sync_at = ? WHERE provider = 'oura'", (now,))
     await db.commit()
+    await feed_training_log(db)
     return OuraSyncResult(
         days=count,
         failed_daily_endpoints=tuple(sorted(failed)),

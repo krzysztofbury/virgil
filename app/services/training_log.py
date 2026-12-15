@@ -12,6 +12,7 @@ silently dropped set would be lost history.
 """
 
 from app.i18n import N_, LocalizedError
+from app.services.device_training import device_by_session, mark_edited
 from app.services.movement_vocab import EQUIPMENT, valid_equipment
 from app.services.wod_movements import resolve_movement
 from app.validation import past_or_today
@@ -208,6 +209,7 @@ async def update_session(db, session_id: int, changes: dict) -> dict:
         if rows is not None:
             await db.execute("DELETE FROM training_entries WHERE session_id = ?", (session_id,))
             await _write_entries(db, session_id, rows)
+        await mark_edited(db, session_id)
         await db.commit()
     except BaseException:
         await db.rollback()
@@ -227,7 +229,7 @@ async def update_entry(db, entry_id: int, entry: dict) -> str:
     await _begin(db)
     try:
         rows = await db.execute_fetchall(
-            "SELECT ts.date, te.exercise_id, tex.name FROM training_entries te "
+            "SELECT ts.date, te.session_id, te.exercise_id, tex.name FROM training_entries te "
             "JOIN training_sessions ts ON ts.id = te.session_id "
             "JOIN training_exercises tex ON tex.id = te.exercise_id WHERE te.id = ?",
             (entry_id,),
@@ -251,6 +253,7 @@ async def update_entry(db, entry_id: int, entry: dict) -> str:
             "notes = ?, equipment = ? WHERE id = ?",
             (exercise_id, set_number, reps, weight, duration, note, equipment, entry_id),
         )
+        await mark_edited(db, rows[0]["session_id"])
         await db.commit()
     except BaseException:
         await db.rollback()
@@ -261,12 +264,14 @@ async def update_entry(db, entry_id: int, entry: dict) -> str:
 async def delete_entry(db, entry_id: int) -> str:
     """Delete one stored set; returns its session's date. The session stays, even if now empty."""
     rows = await db.execute_fetchall(
-        "SELECT ts.date FROM training_entries te JOIN training_sessions ts ON ts.id = te.session_id WHERE te.id = ?",
+        "SELECT ts.date, te.session_id FROM training_entries te JOIN training_sessions ts ON ts.id = te.session_id "
+        "WHERE te.id = ?",
         (entry_id,),
     )
     if not rows:
         raise TrainingWriteError(404, N_("That set no longer exists"))
     await db.execute("DELETE FROM training_entries WHERE id = ?", (entry_id,))
+    await mark_edited(db, rows[0]["session_id"])
     await db.commit()
     return rows[0]["date"]
 
@@ -290,4 +295,5 @@ async def session_summary(db, session_id: int) -> dict:
     )
     summary = dict(sessions[0])
     summary["entries"] = [dict(row) for row in entries]
+    summary["device"] = (await device_by_session(db, [session_id])).get(session_id)
     return summary

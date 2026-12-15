@@ -2283,6 +2283,10 @@ msgid "Training entries"
 msgstr "Pozycje treningów"
 
 #: app/services/data_transfer.py
+msgid "Device workouts in training"
+msgstr "Treningi z urządzeń w dzienniku treningów"
+
+#: app/services/data_transfer.py
 msgid "Exercise tags"
 msgstr "Tagi ćwiczeń"
 
@@ -7869,6 +7873,43 @@ msgstr "Sesja %(number)s"
 
 #: app/templates/training.html
 #, python-format
+msgid "from %(device)s"
+msgstr "z %(device)s"
+
+#: app/templates/training.html app/templates/wearables.html
+msgid "Distance"
+msgstr "Dystans"
+
+#: app/templates/training.html
+msgid "Calories"
+msgstr "Kalorie"
+
+#: app/templates/training.html
+msgid "Average HR"
+msgstr "Średnie tętno"
+
+#: app/templates/training.html
+msgid "Max HR"
+msgstr "Maks. tętno"
+
+#: app/templates/training.html
+msgid "Aerobic effect"
+msgstr "Efekt tlenowy"
+
+#: app/templates/training.html
+msgid "Anaerobic effect"
+msgstr "Efekt beztlenowy"
+
+#: app/templates/training.html
+msgid "RPE"
+msgstr "RPE"
+
+#: app/templates/training.html
+msgid "Feel"
+msgstr "Samopoczucie"
+
+#: app/templates/training.html
+#, python-format
 msgid "Reading your note - <a href=\"/training/wod/confirm/%(id)s\">wait for the entries</a>."
 msgstr "Odczytuję notatkę. <a href=\"/training/wod/confirm/%(id)s\">Poczekaj na pozycje</a>."
 
@@ -8126,10 +8167,6 @@ msgstr "Sen (h)"
 #: app/templates/wearables.html
 msgid "Hours"
 msgstr "Godziny"
-
-#: app/templates/wearables.html
-msgid "Distance"
-msgstr "Dystans"
 
 #: app/templates/wearables.html
 msgid "Avg HR"

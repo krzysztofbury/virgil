@@ -338,6 +338,12 @@ reads back what was logged:
 - Personal Bests - compact per-movement groups with records split by rep count or timed duration, over the shared 4, 12 or 26-week window (12 by default);
   a set on other equipment than the movement's usual one (a dumbbell hang snatch) is its own record
 - `Unfinished` - every session whose parse is still waiting, whatever its date
+- Device workouts: after each Oura or Garmin sync, every workout of the main
+  device is in the log, with its activity and device data (distance, calories,
+  heart rate, training effect, RPE, feel) and the device it came from. A gym
+  workout joins the session you logged by hand that day; a run, swim or ride is
+  its own session. The sync keeps a session current until you change it, and a
+  session you delete stays deleted ([ADR 0049](docs/adr/0049-device-workouts-in-the-training-log.md))
 - Year calendar history - duration heatmap with hover and keyboard summaries;
   selecting a training day opens bounded pages of its sessions, sets, notes,
   recovery actions, and delete actions. Navigation keeps every recorded year reachable.
@@ -552,7 +558,10 @@ Time-boxed experiments over 1..N tracked **metrics**. Each metric has a kind:
     `update_brick` / `delete_brick` → `PATCH/DELETE /api/freedom/bricks/{id}`,
     and `update_habit` → `PATCH /api/freedom/{habit}` (name, slip definition,
     start date, target days, why)
-  - `get_training_session` → `GET /api/training/sessions/{id}`
+  - `get_training_session` → `GET /api/training/sessions/{id}`; this and
+    `get_training` / `get_training_detail` return `device` for a session a
+    wearable's workout is in (source, activity, its data, `origin` imported
+    or linked, `edited`), else null
   - `get_measurements`, `log_measurements`, `delete_measurements` →
     `GET /api/measurements`, `PUT/DELETE /api/measurements/{date}`, with the
     same bounds the daily form now applies
@@ -833,6 +842,7 @@ Central registry migrations:
 - `daily_briefings` — AI-generated morning briefings
 - `training_exercises` — the row every logged set references; seeded, no longer a UI-managed protocol
 - `training_sessions` + `training_entries` — workout logs
+- `training_device_links` - one row per device workout in the training log: its session (null once deleted), imported or linked, edited, and the device data
 - `habits` - Freedom habits: slip label and definition, amount unit and threshold, near-miss label, start date, target, why, tracked flag
 - `feniks_daily`, `feniks_bricks` - Freedom day logs and bricks, keyed by habit
 - `pmo_events` - relapse/reset events, keyed by habit
@@ -905,6 +915,11 @@ Both take the same credential and scope (`read`) as the rest of the API:
   with 422.
 - `get_oura_stats` → `GET /api/oura/today`: Oura rows only, with the pre-041
   field names and stress in seconds, as before Garmin existed.
+- `get_wearable_workouts` → `GET /api/wearables/workouts?start=&end=&source=`:
+  the synced workouts from `start` to `end` (the last 7 days by default, at
+  most 366), oldest first, with the neutral column names of
+  `wearable_workouts` and `training_session_id`, the training-log session the
+  workout is in, or null (another device's workout, or one you deleted).
 
 ## Markdown Export
 
