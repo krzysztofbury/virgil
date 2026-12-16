@@ -8,6 +8,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The main device's workouts reach the training log (#362, ADR 0049). After
+  every Oura or Garmin sync, each workout of the account's main device
+  either joins the session logged by hand on its date, when both are gym
+  work (strength training, HIIT, CrossFit, indoor cardio and the like), or
+  becomes a session of its own, without sets, so weekly volume, Personal
+  Bests and the exercise library are unchanged. A day's dialog on
+  `/training` shows the activity and its device data (distance, calories,
+  average and max heart rate, aerobic and anaerobic effect, RPE, feel) and
+  names the device ("z urządzenia Garmin"); an imported session offers "Enter sets by
+  hand". The sync keeps a session current until the user changes it (date,
+  duration, notes or sets, over the web or the API), and never brings back
+  a session the user deleted. Only the main device feeds the log, and a
+  date already fed by the other device is left to it, so switching the main
+  device neither rewrites nor doubles what was imported. The first sync
+  after the upgrade imports every workout already synced, and a failure to
+  write the log never fails the sync: the next one catches up. Migration
+  043 adds `training_device_links`, which data exports carry; an older
+  export still imports. `GET /api/wearables/workouts` and the MCP tool
+  `get_wearable_workouts` return the synced workouts for a date range
+  (`start`, `end`, the last 7 days by default, at most 366) and an optional
+  `source`, with the neutral column names and the training session each one
+  is in. `/api/training`, `/api/training/detail` and
+  `/api/training/sessions/{id}` (MCP `get_training`, `get_training_detail`,
+  `get_training_session`) return each session's `device`, or null.
+- `mcp_server/virgil_mcp.py` accepts `--http` (`--host`, default `127.0.0.1`;
+  `--port`, default `8182`) to serve a single shared Streamable HTTP MCP
+  instance on loopback instead of spawning one stdio process per client
+  session. Non-loopback bind addresses are refused and default stdio behavior
+  is unchanged.
 - The wearables page has a Sync Garmin button ("Synchronizuj Garmin") in the
   Garmin view, and in All devices once Garmin is connected (#348). It posts to
   the same route as Sync now in Settings > Integrations, queues the same
@@ -26,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   most once a day into `wearable_fitness` and stored only when new or
   changed. A group Garmin cannot answer keeps the values it filled before,
   and the job reports a partial sync; Body Battery never stands in for
-  readiness, and Garmin activities stay out of the training log. Workouts,
+  readiness. Workouts,
   days and their months are written as soon as they are read, so a sync cut
   short by a throttle or a timeout keeps them; a sync Garmin answered nothing
   for fails and is retried, without marking the account synced. Tokens
@@ -177,6 +206,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   legal copy go to the owner.
 - The chief of staff runs one agent at a time on this board (`max_parallel`
   1 in `.agents/cos.json`), so two long runs no longer share the usage limit.
+- `.agents/cos.json` names the chat channel for the board's asks, urgent
+  notices and daily digest (`bombadil_channel`); the factory pass sends
+  nothing for a project without it.
 - CI runs the suite under pytest-xdist (`pytest -q -n auto`, new dev
   dependency `pytest-xdist` 3.8.0 with `execnet` 2.1.2), and the browser
   smoke test still cannot skip there (#317). Only pull request runs share a

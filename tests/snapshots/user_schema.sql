@@ -55,6 +55,9 @@ CREATE INDEX idx_pmo_events_habit_date ON pmo_events(habit_id, date);
 -- index idx_sessions_capture_token
 CREATE UNIQUE INDEX idx_sessions_capture_token ON training_sessions(capture_token) WHERE capture_token IS NOT NULL;
 
+-- index idx_training_device_links_date
+CREATE INDEX idx_training_device_links_date ON training_device_links(date);
+
 -- index idx_training_entries_session_id
 CREATE INDEX idx_training_entries_session_id ON training_entries(session_id);
 
@@ -571,6 +574,34 @@ CREATE TABLE sync_log (
     message TEXT DEFAULT '',
     created_at TEXT DEFAULT (datetime('now'))
 );
+
+-- table training_device_links
+CREATE TABLE training_device_links (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source TEXT NOT NULL CHECK(source IN ('oura', 'garmin')),
+            source_id TEXT NOT NULL,
+            session_id INTEGER UNIQUE REFERENCES training_sessions(id) ON DELETE SET NULL,
+            origin TEXT NOT NULL CHECK(origin IN ('imported', 'linked')),
+            edited INTEGER NOT NULL DEFAULT 0 CHECK(edited IN (0, 1)),
+            date TEXT NOT NULL,
+            activity TEXT NOT NULL DEFAULT '',
+            start_datetime TEXT,
+            end_datetime TEXT,
+            duration_minutes INTEGER,
+            distance_meters REAL,
+            calories REAL,
+            intensity TEXT DEFAULT '',
+            avg_hr REAL,
+            max_hr REAL,
+            aerobic_effect REAL,
+            anaerobic_effect REAL,
+            training_load REAL,
+            perceived_effort INTEGER,
+            feel INTEGER,
+            created_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now')),
+            UNIQUE(source, source_id)
+        );
 
 -- table training_entries
 CREATE TABLE training_entries (
