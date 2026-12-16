@@ -13,6 +13,32 @@ Coverage, a test count or green CI alone is not an entry
 [the recovery guide](docs/recovery.md#restore-drill-record) and load checks to
 [docs/load-check.md](docs/load-check.md).
 
+## Release of 82a1a32: code scanning fixes, cloudflared 2026.12.0, Actions updates (#369, 2026-12-16)
+
+- **Revision:** [`82a1a32`](https://github.com/krzysztofbury/virgil/commit/82a1a32e2752bf3b2b4a2d39ef89d1c9651ad61c),
+  the merge of [#367](https://github.com/krzysztofbury/virgil/pull/367). It
+  carries the code scanning fixes for #366 (#367), cloudflared 2026.11.2 to
+  2026.12.0 in `infra/compose/compose.yaml`
+  ([#360](https://github.com/krzysztofbury/virgil/pull/360)) and the GitHub
+  Actions updates ([#359](https://github.com/krzysztofbury/virgil/pull/359)).
+  Main [CI run](https://github.com/krzysztofbury/virgil/actions/runs/49837283464) succeeded.
+- **Command:** with the owner's approval on #369,
+  `uv run python scripts/deploy.py release 82a1a32e2752bf3b2b4a2d39ef89d1c9651ad61c`.
+- **Outcome:**
+  - The release pinned
+    `sha256:a2ab108cd5c016d9ae1da7f7823f09b076d61589ce07adb0bc30dfcc1eee0312`,
+    replacing the pin of `40fb649`, and its public check passed.
+  - `/livez` 200, `/healthz` 200 `{"status":"ok"}`. The startup log reported
+    `Virgil version=82a1a32e…` with the central migration ok and user
+    migrations OK for 1 database, 0 failed. Memory was 283.8 MiB of 640 MiB;
+    host disk 27% used.
+  - `Service images:` showed `cloudflared` at 2026.12.0 by digest.
+  - Full record in the
+    [release comment](https://github.com/krzysztofbury/virgil/issues/369#issuecomment-7777104760).
+- **Not proved by this record:** a signed-in page, including the `/oura`
+  redirect and MFA cookie changes from #367, password and MFA sign-in, and
+  load.
+
 ## Garmin before launch: what is and is not proved (#333, part of #57, 2026-12-11)
 
 - **Revision:** the branch of the pull request that closes #333, before
