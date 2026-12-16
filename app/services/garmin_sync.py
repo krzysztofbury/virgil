@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
 from app.db import get_setting, set_setting
+from app.services.device_training import feed_training_log
 from app.services.garmin import connected_tokens, mark_needs_reconnect, on_garmin_pool, open_session
 from app.services.garmin_client import (
     DAILY_GROUPS,
@@ -211,6 +212,7 @@ async def _sync(garmin: _Connection, days: list[str]) -> GarminSyncResult:
         await _write_workouts(db, workouts)
         await _auto_populate_experiments(db)
         await db.commit()
+        await feed_training_log(db)
 
     written = 0
     failed: set[str] = set()

@@ -2322,6 +2322,11 @@ details > :not(summary) { margin-top: 1rem; }
 .training-session-head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.6rem; }
 .training-session-head a { margin-left: auto; color: var(--accent); font-size: 0.78rem; }
 .training-session-note { margin-bottom: 0.75rem; color: var(--text-secondary); white-space: pre-wrap; }
+.training-device { margin-bottom: 0.75rem; }
+.training-device p { margin-bottom: 0.35rem; }
+.training-device-stats { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; margin: 0; font-size: 0.85rem; }
+.training-device-stats dt { color: var(--text-secondary); font-size: 0.72rem; }
+.training-device-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
 .training-session-delete { margin-top: 0.75rem; }
 .training-session-delete summary { color: var(--text-secondary); font-size: 0.75rem; cursor: pointer; }
 .training-session-delete form { margin-top: 0.5rem; }

@@ -21,6 +21,7 @@ Config (env):
 
 Run:
     uv run --locked --script mcp_server/virgil_mcp.py
+    uv run --locked --script mcp_server/virgil_mcp.py --http --host 127.0.0.1 --port 8182
 
 Register in Claude Code:
     claude mcp add virgil \
@@ -32,6 +33,7 @@ The Virgil app also serves these same tools over Streamable HTTP at /mcp
 (app/mcp_endpoint.py), so a client can connect without a local checkout.
 """
 
+import argparse
 import os
 import re
 from urllib.parse import quote
@@ -157,6 +159,19 @@ def get_wearable_stats(source: str | None = None) -> dict:
     answers, or the other device when only it has the newest day. `source` in the result
     says which device the row came from."""
     return _get("/api/wearables/today", {"source": source} if source is not None else None)
+
+
+@mcp.tool()
+def get_wearable_workouts(start: str = "", end: str = "", source: str | None = None) -> dict:
+    """Workouts the wearables recorded from `start` to `end` (YYYY-MM-DD, both included;
+    the last 7 days by default, at most 366), oldest first: activity, duration in minutes,
+    distance in meters, calories, average and max HR, aerobic and anaerobic training effect,
+    training load, RPE 1-10 and feel 1-5 when the device has them. `source` keeps one device
+    ("oura" or "garmin"). `training_session_id` is the training-log session the workout is in
+    (see get_training), or null when it is not: only the main device's workouts reach the
+    log, and a session the user deleted stays deleted."""
+    params = {key: value for key, value in {"start": start, "end": end, "source": source}.items() if value}
+    return _get("/api/wearables/workouts", params or None)
 
 
 @mcp.tool()
@@ -395,7 +410,11 @@ def log_experiment_entry(experiment_id: int, metric: str, value: int = 1, notes:
 
 @mcp.tool()
 def get_training(days: int = 7) -> dict:
-    """Training sessions in the last N days (1-90) with entry counts and volume."""
+    """Training sessions in the last N days (1-90) with entry counts and volume. A session
+    from the main wearable has `device` set: its source, activity, duration, distance,
+    calories, heart rate, training effect, RPE and feel, `origin` "imported" (the device
+    created it) or "linked" (a hand-logged session the device's workout joined), and
+    `edited` once the user changed it. Such a session often has no sets."""
     return _get("/api/training", params={"range": days})
 
 
@@ -405,7 +424,8 @@ def get_training_detail(days: int = 7) -> dict:
     exercises and sets (reps+weight, or weight+seconds for timed lifts like carries/holds).
     Each set carries `notes`, which holds the metcon result the athlete recorded for that
     movement (a finishing time, or rounds plus reps for an AMRAP) - read it before judging
-    a session by volume alone.
+    a session by volume alone. A session from the main wearable carries `device` as in
+    get_training.
     Use when the volume summary from get_training isn't enough and you need what was actually done."""
     return _get("/api/training/detail", params={"range": days})
 
@@ -664,7 +684,8 @@ def update_training(
     entries: list[dict] | None = None,
 ) -> dict:
     """Edit a training session (ids from get_training). Only the supplied fields change;
-    `entries`, when given, replaces every set of the session (same shape as log_training)."""
+    `entries`, when given, replaces every set of the session (same shape as log_training).
+    After an edit, later wearable syncs leave the session as it is."""
     fields = {"date": date, "duration_minutes": duration_minutes, "notes": notes, "entries": entries}
     payload = {key: value for key, value in fields.items() if value is not None}
     if not payload:
@@ -674,7 +695,8 @@ def update_training(
 
 @mcp.tool()
 def delete_training(session_id: int) -> dict:
-    """Delete a training session and its sets permanently."""
+    """Delete a training session and its sets permanently. A wearable's workout in it is
+    not brought back by later syncs."""
     return _delete(f"/api/training/sessions/{session_id}")
 
 
@@ -761,7 +783,7 @@ def update_habit(
 @mcp.tool()
 def get_training_session(session_id: int) -> dict:
     """One training session with every set (movement, set number, reps, weight, duration,
-    equipment, note)."""
+    equipment, note), and `device` as in get_training when a wearable's workout is in it."""
     return _get(f"/api/training/sessions/{session_id}")
 
 
@@ -1024,5 +1046,34 @@ def set_feature(name: str, enabled: bool) -> dict:
     return _put(f"/api/features/{quote(name, safe='')}", {"enabled": enabled})
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Virgil MCP server")
+    parser.add_argument(
+        "--http",
+        action="store_true",
+        help="serve Streamable HTTP on localhost instead of stdio (shared across local sessions)",
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="loopback bind address for --http (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=8182, help="listen port for --http (default: 8182)")
+    args = parser.parse_args(argv)
+
+    if args.http:
+        # Why: local --http carries the process's VIRGIL_API_KEY without per-request auth, so refuse non-loopback binds.
+        if args.host not in _LOOPBACK_HOSTS:
+            parser.error(f"--host must be a loopback address ({', '.join(sorted(_LOOPBACK_HOSTS))}), got {args.host!r}")
+        mcp.run(
+            transport="streamable-http",
+            host=args.host,
+            port=args.port,
+            stateless_http=True,
+            json_response=True,
+        )
+    else:
+        mcp.run()
+
+
 if __name__ == "__main__":
-    mcp.run()
+    main()
