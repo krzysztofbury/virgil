@@ -14,6 +14,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.routers.wearables import METRICS
 from tests.helpers import csrf_token, user_db_path
 
 TODAY = date.today()
@@ -101,6 +102,22 @@ def test_oura_and_its_metric_pages_redirect_to_the_wearables_page(auth_client):
     assert (page.status_code, page.headers["location"]) == (301, "/wearables")
     assert (metric.status_code, metric.headers["location"]) == (301, "/wearables/readiness?weeks=4&source=garmin")
     assert auth_client.get("/oura").url.path == "/wearables"
+
+
+@pytest.mark.parametrize("metric", [m[0] for m in METRICS])
+def test_an_old_oura_link_to_each_metric_lands_on_that_metrics_wearables_page(auth_client, metric):
+    response = auth_client.get(f"/oura/{metric}", follow_redirects=False)
+
+    assert (response.status_code, response.headers["location"]) == (301, f"/wearables/{metric}")
+
+
+@pytest.mark.parametrize("metric", ["unknown", "readiness%20", "READINESS", "sleep_score.."])
+def test_an_old_oura_link_to_an_unknown_metric_lands_on_the_wearables_page(auth_client, metric):
+    """The wearables page shows its first metric for a name it does not know, so the
+    redirect goes there without carrying the name over (code scanning alert 28)."""
+    response = auth_client.get(f"/oura/{metric}?weeks=4", follow_redirects=False)
+
+    assert (response.status_code, response.headers["location"]) == (301, "/wearables?weeks=4")
 
 
 def test_each_device_gets_its_own_monthly_series_over_the_shared_months(two_devices):

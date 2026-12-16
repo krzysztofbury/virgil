@@ -1,11 +1,11 @@
 import logging
-from urllib.parse import quote
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app.feedback import error_redirect, success_redirect
 from app.i18n import _
+from app.routers.wearables import METRICS
 from app.user_db import get_user_db_from_request
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,8 @@ router = APIRouter()
 @router.get("/oura/{metric}")
 async def oura_moved(request: Request, metric: str = ""):
     """The Oura page became the wearables page; old bookmarks and links land there."""
-    path = f"/wearables/{quote(metric, safe='')}" if metric else "/wearables"
+    known = next((name for name, _label, _unit in METRICS if name == metric), None)
+    path = f"/wearables/{known}" if known else "/wearables"
     query = request.url.query
     return RedirectResponse(f"{path}?{query}" if query else path, status_code=301)
 

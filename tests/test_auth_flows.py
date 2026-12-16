@@ -324,6 +324,39 @@ def test_an_unfinished_mfa_login_can_start_over_instead_of_looping(client, monke
     assert expired.status_code == 303 and expired.headers["location"].startswith("/login")
 
 
+def test_a_password_login_with_mfa_sets_a_cookie_that_holds_only_the_signed_account_and_epoch(client):
+    """The pending MFA cookie names the account and its session epoch, signed; the
+    password the login checked never reaches the browser (code scanning alert 26)."""
+    import pyotp
+
+    from app.auth import SESSION_COOKIE, validate_session
+    from app.services.encryption import encrypt
+
+    central = _central_conn()
+    central.execute(
+        "UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE email = ?",
+        (encrypt(pyotp.random_base32()), TEST_EMAIL),
+    )
+    central.commit()
+    try:
+        user_id, epoch = central.execute(
+            "SELECT id, session_epoch FROM users WHERE email = ?", (TEST_EMAIL,)
+        ).fetchone()
+        response = client.post(
+            "/login",
+            data={"username": TEST_EMAIL, "password": TEST_PASSWORD, "_csrf_token": csrf_token(client, "/login")},
+            follow_redirects=False,
+        )
+    finally:
+        central.close()
+
+    assert response.headers["location"] == "/mfa/verify"
+    set_cookie = response.headers["set-cookie"]
+    assert TEST_PASSWORD not in set_cookie
+    token = set_cookie.removeprefix(f"{SESSION_COOKIE}=").split(";", 1)[0]
+    assert validate_session(token) == f"_mfa_pending:{user_id}|{epoch}"
+
+
 def _wrong_code(secret: str) -> str:
     """A code outside the one-step window /mfa/verify accepts."""
     from datetime import datetime, timedelta

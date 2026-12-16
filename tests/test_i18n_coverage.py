@@ -33,7 +33,9 @@ _JINJA_TRANS = re.compile(r"{%-?\s*trans\b.*?{%-?\s*endtrans\s*-?%}", re.S)
 _JINJA = re.compile(r"{{.*?}}|{%.*?%}|{#.*?#}", re.S)
 # Why: code samples (commands to paste) are not translated.
 _HIDDEN = re.compile(
-    r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<pre\b.*?</pre>|<code\b.*?</code>", re.S | re.I
+    r"<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>|<!--.*?--!?>"
+    r"|<pre\b.*?</pre\b[^>]*>|<code\b.*?</code\b[^>]*>",
+    re.S | re.I,
 )
 _TEXT_ATTRIBUTES = re.compile(
     r'\b(?:placeholder|title|aria-label|alt|data-confirm|data-label|data-pending-label)="([^"]*)"'
@@ -41,7 +43,7 @@ _TEXT_ATTRIBUTES = re.compile(
 _TEXT_NODE = re.compile(r">([^<>]+)<")
 # Why: chart labels and titles live in inline scripts, outside the text nodes.
 _SCRIPT_TEXT = re.compile(r"""\b(?:label|title|text)\s*:\s*(['"])([A-Z][a-z][^'"]*)\1""")
-_SCRIPT = re.compile(r"<script\b.*?</script>", re.S | re.I)
+_SCRIPT = re.compile(r"<script\b.*?</script\b[^>]*>", re.S | re.I)
 # Why: an English literal inside an Alpine expression that renders text is shown as is.
 _ALPINE_TEXT = re.compile(r"""\b(?:x-text|x-html|:aria-label|:title|:placeholder)=(["'])(.*?)\1""", re.S)
 # Why: a quoted Jinja literal that reads like a sentence or a label is shown as is.
@@ -65,6 +67,19 @@ def _untranslated_template_text(source: str) -> list[str]:
         if WORD.search(SAME_IN_BOTH.sub("", text)):
             found.append(" ".join(text.split()))
     return found
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        '<script>var shown = "<b>Hello world</b>";</script >',
+        "<SCRIPT>var shown = '<b>Hello world</b>';</SCRIPT\n>",
+        "<style>p::after { content: '<b>Hello world</b>'; }</style >",
+        "<!-- <b>Hello world</b> --!>",
+    ],
+)
+def test_hidden_markup_ends_at_any_end_tag_the_browser_accepts(hidden):
+    assert _untranslated_template_text(f"{hidden}<p>{{{{ _('Saved') }}}}</p>") == []
 
 
 def test_templates_have_no_untranslated_text():
