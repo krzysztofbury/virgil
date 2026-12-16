@@ -357,6 +357,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migrations in order, so the branch could not run. No behavior change.
 
 ### Fixed
+- An old `/oura/<metric>` link to a metric the wearables page does not know now
+  redirects to `/wearables`, which shows the same first metric, instead of
+  carrying the unknown name into the redirect (#366, code scanning alert 28).
 - A `site.yml` run can no longer leave the hosted site unreachable while
   ending green (#356). An `nftables` upgrade had restarted
   `nftables.service`, which flushed Docker's NAT and FORWARD rules, and the
