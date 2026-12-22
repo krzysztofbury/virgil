@@ -470,6 +470,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `opentelemetry-api` moves to 1.45.2 in both lockfiles for CVE-2026-126360,
   ahead of the `exclude-newer` cutoff.
 
+### Security
+- Virgil no longer depends on Pillow, which had no fixed release for
+  CVE-2026-137940 (#372). The authenticator setup QR code is now drawn with
+  `pypng`, a pure Python package, at the same size and with the same content.
+
 ## [0.10.0] - 2026-11-08
 
 ### Added

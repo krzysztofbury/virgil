@@ -9,6 +9,7 @@ import pyotp
 import qrcode
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from qrcode.image.pure import PyPNGImage
 
 from app import config
 from app.auth import (
@@ -103,9 +104,9 @@ def _totp_secret_stored(plain: str) -> str:
 
 
 def _qr_png(data: str) -> bytes:
-    img = qrcode.make(data, box_size=6, border=2)
+    img = qrcode.make(data, image_factory=PyPNGImage, box_size=6, border=2)
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf)
     return buf.getvalue()
 
 

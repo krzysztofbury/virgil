@@ -216,22 +216,26 @@ def test_user_db_closes_when_feature_flags_fail(auth_client, monkeypatch):
                 auth_client.portal.call(real_close, db)
 
 
-def _png_pixels(data: bytes) -> bytes:
-    import io
+def _png_pixels(data: bytes) -> list[list[int]]:
+    import png
 
-    from PIL import Image
+    _, _, rows, _ = png.Reader(bytes=data).read()
+    return [list(row) for row in rows]
 
-    with Image.open(io.BytesIO(data)) as img:
-        return img.tobytes()
+
+def _qr_pixels(data: str) -> list[list[int]]:
+    """The greyscale pixels of the QR for `data`, six to a module inside a two-module border."""
+    import qrcode
+
+    code = qrcode.QRCode(border=2)
+    code.add_data(data)
+    return [[int(not dark) for dark in row for _ in range(6)] for row in code.get_matrix() for _ in range(6)]
 
 
 def test_mfa_setup_never_puts_the_totp_secret_in_a_url(auth_client, client):
     """The QR is built for the signed-in user. The otpauth URI must not ride in a query string,
     and neither the page nor the image may be cached."""
-    import io
-
     import pyotp
-    import qrcode
 
     from app.auth import SESSION_COOKIE
     from app.services.encryption import decrypt
@@ -255,12 +259,8 @@ def test_mfa_setup_never_puts_the_totp_secret_in_a_url(auth_client, client):
         assert image.headers["content-type"] == "image/png"
         assert image.headers["cache-control"] == "no-store"
         expected_uri = pyotp.TOTP(secret).provisioning_uri(name=TEST_EMAIL, issuer_name="Virgil")
-        expected = io.BytesIO()
-        qrcode.make(expected_uri, box_size=6, border=2).save(expected, format="PNG")
-        attacker_png = io.BytesIO()
-        qrcode.make(attacker, box_size=6, border=2).save(attacker_png, format="PNG")
-        assert _png_pixels(image.content) == _png_pixels(expected.getvalue())
-        assert _png_pixels(image.content) != _png_pixels(attacker_png.getvalue())
+        assert _png_pixels(image.content) == _qr_pixels(expected_uri)
+        assert _png_pixels(image.content) != _qr_pixels(attacker)
 
         assert client.get("/mfa/qr.png", follow_redirects=False).status_code == 303
 
