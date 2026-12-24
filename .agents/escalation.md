@@ -9,6 +9,10 @@ what the owner keeps waving through, and give the reason in the PR.
 
 - Agent rules: `.agents/**`, `AGENTS.md` and `CLAUDE.md`. Agent rules and the
   policy that gates merges do not change without the owner.
+  Exception: a `.agents/audit-baseline.json` whose counts only go down compared
+  with `main` does not escalate; an entry removed because its count reached
+  zero is a count going down. A raised count, an added file or any other
+  change to the baseline escalates.
 - Authentication, sessions, CSRF, TOTP, rate limiting and security headers:
   `app/auth.py`, `app/csrf.py`, `app/rate_limit.py`,
   `app/security_headers.py`.
