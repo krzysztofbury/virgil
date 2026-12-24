@@ -135,6 +135,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The escalation policy no longer sends a `.agents/audit-baseline.json` whose
+  counts only go down to the owner. A raised count, an added file or any other
+  change to the baseline still goes to the owner, as does every other agent
+  rules file (#376).
 - When the host needs a reboot, `site.yml` now names the SSH command
   (`systemd-run --on-active=5 /bin/systemctl reboot`), with the mikr.us panel
   as the fallback when SSH is down, and the Ansible README gains a Reboot
