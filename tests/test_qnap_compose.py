@@ -48,6 +48,23 @@ def test_nothing_is_published_and_no_container_controls_docker(stack):
         assert service["restart"] == "always", f"{name} must come back after a NAS restart"
 
 
+def test_neither_container_gets_root_or_extra_rights(stack):
+    for name, service in stack["services"].items():
+        assert not service.get("privileged"), name
+        assert "cap_add" not in service, name
+        assert service["cap_drop"] == ["ALL"], name
+        assert "no-new-privileges:true" in service["security_opt"], name
+    assert stack["services"]["tailscale"]["user"] == "1000:1000", "the image's own user is root"
+    assert "user" not in stack["services"]["virgil"], "the image's own user is uid 1000"
+
+
+def test_the_stack_is_not_mistaken_for_an_older_one_on_the_same_nas(stack):
+    assert stack["name"] == "virgil-tailnet", "a folder named virgil already is the project virgil"
+    for name, service in stack["services"].items():
+        for volume in service["volumes"]:
+            assert volume["source"].startswith("/share/Container/virgil-tailnet/"), name
+
+
 def test_virgil_listens_only_where_tailscale_is_the_one_peer(stack):
     ingress = stack["networks"]["ingress"]
     assert ingress["internal"] is True

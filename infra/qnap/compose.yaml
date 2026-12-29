@@ -8,7 +8,9 @@
 #
 # There is no ports: section, no Watchtower and no Docker socket. Updating means
 # changing the image line below on purpose.
-name: virgil
+# Not `virgil`: Compose would take an older setup in a folder of that name for
+# this one.
+name: virgil-tailnet
 
 services:
   virgil:
@@ -48,13 +50,13 @@ services:
       # create_host_path: false makes a missing or mistyped directory an error
       # instead of an empty one owned by root.
       - type: bind
-        source: /share/Container/virgil/data
+        source: /share/Container/virgil-tailnet/data
         target: /data
         bind:
           create_host_path: false
       # EDIT if you can: another disk or volume with a Linux filesystem.
       - type: bind
-        source: /share/Container/virgil/backups
+        source: /share/Container/virgil-tailnet/backups
         target: /backups
         bind:
           create_host_path: false
@@ -95,13 +97,13 @@ services:
       TS_SERVE_CONFIG: /config/serve.json
     volumes:
       - type: bind
-        source: /share/Container/virgil/tailscale/state
+        source: /share/Container/virgil-tailnet/tailscale/state
         target: /var/lib/tailscale
         bind:
           create_host_path: false
       # The directory, not the file: Tailscale watches it for changes.
       - type: bind
-        source: /share/Container/virgil/tailscale/config
+        source: /share/Container/virgil-tailnet/tailscale/config
         target: /config
         read_only: true
         bind:
