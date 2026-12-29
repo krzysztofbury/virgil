@@ -470,6 +470,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `opentelemetry-api` moves to 1.45.2 in both lockfiles for CVE-2026-126360,
   ahead of the `exclude-newer` cutoff.
 
+### Security
+- The dependency audit in CI ignores one Pillow advisory, CVE-2026-137940,
+  until a release fixes it (#375). Virgil does not use `ImageMath`, the
+  affected module, and any other advisory still fails the audit (#382).
+
 ## [0.10.0] - 2026-11-08
 
 ### Added
