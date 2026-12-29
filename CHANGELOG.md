@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A private setup for a QNAP NAS, reachable only over the owner's Tailscale
+  tailnet (#380): `infra/qnap/compose.yaml` runs Virgil and a Tailscale
+  container, with no public address, open port, Watchtower or Docker socket,
+  and images pinned by digest. [The guide](docs/qnap-tailscale.md) covers the
+  first start, moving an existing instance in with checksums and its encryption
+  key, updating, and the way back. The Cloudflare Tunnel setup is unchanged.
 - The main device's workouts reach the training log (#362, ADR 0049). After
   every Oura or Garmin sync, each workout of the account's main device
   either joins the session logged by hand on its date, when both are gym

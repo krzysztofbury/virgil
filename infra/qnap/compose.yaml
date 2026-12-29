@@ -1,0 +1,133 @@
+# A private Virgil on a QNAP NAS, reachable only over the owner's tailnet (#380).
+# The guide is docs/qnap-tailscale.md; the public tunnel setup is
+# docker-compose.yml in the repository root.
+#
+# Container Station's editor neither substitutes variables nor reads .env, so
+# every value here is literal and every host path absolute. Edit the lines
+# marked EDIT, and keep the edited copy private: it holds your settings.
+#
+# There is no ports: section, no Watchtower and no Docker socket. Updating means
+# changing the image line below on purpose.
+# Not `virgil`: Compose would take an older setup in a folder of that name for
+# this one.
+name: virgil-tailnet
+
+services:
+  virgil:
+    # EDIT for an update: the tag names the commit, the digest is what runs.
+    image: ghcr.io/krzysztofbury/virgil:sha-2b65f015ba92f097bd261942267fd01ad0a616f6@sha256:052587bcceeee00ff33a364313bca1f157cf0cd979ba510b9292be325a05b771
+    container_name: virgil
+    # `always`, not `unless-stopped`: after a NAS restart it must not matter how
+    # Container Station stopped the application on the way down.
+    restart: always
+    init: true
+    # The load check peaked at 585 MB on a NAS (docs/load-check.md, #122).
+    mem_limit: 1g
+    pids_limit: 256
+    environment:
+      # EDIT: the machine name below (TS_HOSTNAME) and your tailnet's DNS name.
+      VIRGIL_BASE_URL: https://virgil.YOUR-TAILNET.ts.net
+      # EDIT: the account that administers this instance.
+      VIRGIL_ADMIN_EMAILS: you@example.com
+      # EDIT: decides when "today" ends.
+      TZ: Europe/Warsaw
+      # Add your other settings here (README, Configuration). Leave
+      # VIRGIL_ENCRYPTION_KEY out when /data holds virgil.key: a different value
+      # here would win over the file and stored secrets could not be read.
+      VIRGIL_REGISTRATION_OPEN: "false"
+      VIRGIL_ENV: prod
+      VIRGIL_CENTRAL_DB_PATH: /data/virgil-central.db
+      VIRGIL_BACKUP_DIR: /backups
+      # Listen on the ingress network only, where Tailscale is the one peer.
+      VIRGIL_HOST: 172.31.81.3
+      # The Tailscale container overwrites X-Forwarded-For with the device's
+      # tailnet address, so rate limits count each device. No other peer may set
+      # it, and nothing here speaks for Cloudflare.
+      FORWARDED_ALLOW_IPS: 172.31.81.2
+      VIRGIL_TRUST_CLOUDFLARE_HEADERS: "false"
+      VIRGIL_TRUSTED_PROXY_IPS: ""
+    volumes:
+      # create_host_path: false makes a missing or mistyped directory an error
+      # instead of an empty one owned by root.
+      - type: bind
+        source: /share/Container/virgil-tailnet/data
+        target: /data
+        bind:
+          create_host_path: false
+      # EDIT if you can: another disk or volume with a Linux filesystem.
+      - type: bind
+        source: /share/Container/virgil-tailnet/backups
+        target: /backups
+        bind:
+          create_host_path: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      # Liveness only: /healthz stays 503 while a database failed its
+      # migrations, and a restart cannot fix that.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://172.31.81.3:8123/livez')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+    networks:
+      ingress:
+        ipv4_address: 172.31.81.3
+      egress:
+
+  tailscale:
+    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    container_name: virgil-tailscale
+    restart: always
+    # Not root: userspace networking needs no tun device and no capability.
+    user: "1000:1000"
+    mem_limit: 256m
+    pids_limit: 128
+    environment:
+      TS_HOSTNAME: virgil
+      TS_USERSPACE: "true"
+      # The login survives in this directory; without it every start is a new
+      # machine with a new address.
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTH_ONCE: "true"
+      # How long the first start waits for you to open the login link.
+      TS_BOOT_TIMEOUT: 10m
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - type: bind
+        source: /share/Container/virgil-tailnet/tailscale/state
+        target: /var/lib/tailscale
+        bind:
+          create_host_path: false
+      # The directory, not the file: Tailscale watches it for changes.
+      - type: bind
+        source: /share/Container/virgil-tailnet/tailscale/config
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # No depends_on: the address stays up when Virgil does not and answers 502,
+    # which is the visible failure.
+    networks:
+      ingress:
+        ipv4_address: 172.31.81.2
+      egress:
+
+networks:
+  # Internal: nothing is routed in or out, so the home network cannot reach
+  # Virgil's plain-http port even with a route through the NAS.
+  ingress:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.81.0/24
+  # Outgoing connections: Tailscale, Oura, Garmin, AI providers, off-site copies.
+  egress:
+    driver: bridge
