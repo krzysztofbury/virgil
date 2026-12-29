@@ -32,8 +32,9 @@ updates:
         patterns: ["*"]
   - package-ecosystem: docker-compose
     # The root file is for self-hosting; infra/compose is the hosted instance,
-    # whose pins reach the host only with `scripts/deploy.py release`.
-    directories: ["/", "/infra/compose"]
+    # whose pins reach the host only with `scripts/deploy.py release`;
+    # infra/qnap is the private setup, which each owner updates by hand.
+    directories: ["/", "/infra/compose", "/infra/qnap"]
     schedule:
       interval: weekly
       day: monday
@@ -42,6 +43,9 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    ignore:
+      # Virgil's own image: its sha-<commit> tags have no order to compare.
+      - dependency-name: "*krzysztofbury/virgil"
     groups:
       docker-compose:
         patterns: ["*"]

@@ -60,6 +60,11 @@ docker compose up -d --build
 
 ### QNAP NAS Deployment
 
+For an instance only you use, prefer
+[a private Virgil over Tailscale](docs/qnap-tailscale.md): no public address, no
+domain and no tunnel. The rest of this section publishes Virgil on the internet
+through Cloudflare.
+
 Virgil runs on QNAP via Docker with Cloudflare Tunnel for zero-port exposure:
 
 ```
@@ -256,6 +261,7 @@ All configuration via environment variables:
 | `VIRGIL_CONTACT_EMAIL` | (empty) | Where the landing page's Request access panel, and an invite-only sign-up page, send people |
 | `VIRGIL_TRUST_CLOUDFLARE_HEADERS` | `false` | Trust `CF-Connecting-IP` for rate limiting. Enable only when Cloudflare Tunnel is the sole ingress |
 | `VIRGIL_TRUSTED_PROXY_IPS` | (empty) | Comma-separated proxy IPs or CIDR ranges allowed to supply `CF-Connecting-IP`. Behind the compose tunnel, use the `virgil-net` subnet: cloudflared changes address when recreated. Without trust, every visitor shares one rate-limit bucket, and the log warns the first time the header arrives untrusted |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | Read by the web server (Uvicorn): comma-separated proxy IPs or CIDR ranges whose `X-Forwarded-For` and `X-Forwarded-Proto` it believes. Set it only to a proxy that overwrites those headers, as the [Tailscale setup](docs/qnap-tailscale.md) does |
 | `VIRGIL_INTERNAL_LLM_MODEL` | `gemini/gemini-3-flash-preview` | Internal LLM for onboarding/system features |
 | `VIRGIL_WORKER_WAKE` | `true` | Start a queued job at once instead of waiting for the next scheduler tick |
 | `VIRGIL_INTERNAL_LLM_KEY` | (empty) | API key for internal LLM |
