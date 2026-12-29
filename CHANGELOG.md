@@ -135,6 +135,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository (union merge in `.gitattributes`).
 
 ### Changed
+- The escalation policy no longer sends a `.agents/audit-baseline.json` whose
+  counts only go down to the owner. A raised count, an added file or any other
+  change to the baseline still goes to the owner, as does every other agent
+  rules file (#376).
 - When the host needs a reboot, `site.yml` now names the SSH command
   (`systemd-run --on-active=5 /bin/systemctl reboot`), with the mikr.us panel
   as the fallback when SSH is down, and the Ansible README gains a Reboot
@@ -469,6 +473,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   press off the button and waits for the pressed state instead of a fixed 200 ms.
 - `opentelemetry-api` moves to 1.45.2 in both lockfiles for CVE-2026-126360,
   ahead of the `exclude-newer` cutoff.
+
+### Security
+- The dependency audit in CI ignores one Pillow advisory, CVE-2026-137940,
+  until a release fixes it (#375). Virgil does not use `ImageMath`, the
+  affected module, and any other advisory still fails the audit (#382).
 
 ## [0.10.0] - 2026-11-08
 
