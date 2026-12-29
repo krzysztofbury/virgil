@@ -70,9 +70,10 @@ jobs:
           uv lock --check --script mcp_server/virgil_mcp.py
           uv run --locked --extra dev python scripts/check_mcp.py
       - name: Audit locked dependencies
+        # Why: no Pillow release fixes CVE-2026-137940 yet and Virgil does not use ImageMath, the affected module; #375 removes the exception.
         run: |
           uv export --locked --extra dev --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/requirements.txt"
-          uv run --locked --extra dev pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          uv run --locked --extra dev pip-audit --strict --disable-pip --require-hashes --ignore-vuln CVE-2026-137940 -r "$RUNNER_TEMP/requirements.txt"
           uv export --locked --script mcp_server/virgil_mcp.py --format requirements-txt --output-file "$RUNNER_TEMP/mcp-requirements.txt"
           uv run --locked --extra dev pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/mcp-requirements.txt"
 
