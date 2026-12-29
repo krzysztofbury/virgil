@@ -170,9 +170,10 @@ The first request can take some seconds while the certificate is issued.
   ```
 
   On macOS the route commands are `sudo route -n add 172.31.81.0/24 <NAS address>`,
-  `route -n get 172.31.81.3` and `sudo route -n delete 172.31.81.0/24`. If the
-  second `curl` prints an answer, stop Virgil: this Docker version does not isolate
-  the network.
+  `route -n get 172.31.81.3` and `sudo route -n delete 172.31.81.0/24`. There the
+  second command prints `gateway: <NAS address>` in place of `via`. If the second
+  `curl` prints an answer, stop Virgil: this Docker version does not isolate the
+  network.
 - No other NAS account can read the data. Signed in as an account that is not an
   administrator, try to open `virgil-tailnet` in the Container share over SMB and
   in File Station: both must refuse. If you have no such account, make one for the
@@ -288,14 +289,18 @@ be removed (step 5) before the new ones can start, since both use the name
 
    ```bash
    # On the NAS, as root
-   mkdir -m 700 /share/Container/virgil-move
-   chown <SSH user> /share/Container/virgil-move
+   mkdir -m 700 /share/Container/virgil-move &&
+     chown <SSH user> /share/Container/virgil-move
    # On the old machine, with sudo if your account may not read the bundle
    rsync -a <old folder>/backups/move <SSH user>@<NAS address>:/share/Container/virgil-move/
    # On the NAS, as root
-   cp -a /share/Container/virgil-move/move /share/Container/virgil-tailnet/backups/move
-   rm -r /share/Container/virgil-move
+   cp -a /share/Container/virgil-move/move /share/Container/virgil-tailnet/backups/move &&
+     rm -r /share/Container/virgil-move
    ```
+
+   If `mkdir` answers `File exists`, stop and look at the folder
+   (`ls -la /share/Container/virgil-move`) before you go on: an earlier attempt
+   left it, or another account made it.
 
 **On the NAS**, after step 2 above and before the first start. `IMAGE` is the
 value of Virgil's `image:` line in `compose.yaml`:
@@ -371,14 +376,17 @@ To another machine, through a private folder, as in step 6 of the move:
 
 ```bash
 # On the NAS, as root, still in /share/Container/virgil-tailnet
-mkdir -m 700 /share/Container/virgil-move
-cp -a backups/way-back /share/Container/virgil-move/
-chown -R <SSH user> /share/Container/virgil-move
+mkdir -m 700 /share/Container/virgil-move &&
+  cp -a backups/way-back /share/Container/virgil-move/ &&
+  chown -R <SSH user> /share/Container/virgil-move
 # On the old machine
 rsync -a <SSH user>@<NAS address>:/share/Container/virgil-move/way-back <old folder>/
 # On the NAS, as root
 rm -r /share/Container/virgil-move
 ```
+
+Here too, if `mkdir` answers `File exists`, stop and look at the folder before
+you go on, and do not run the other commands.
 
 Then on the machine of the old instance, as root, with `IMAGE` set to the same
 value. `data` is its data directory:
