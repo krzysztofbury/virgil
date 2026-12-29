@@ -151,23 +151,44 @@ The first request can take some seconds while the certificate is issued.
 - `docker exec virgil-tailscale tailscale --socket=/tmp/tailscaled.sock serve status`
   says `tailnet only`.
 - `docker ps` shows no published port (`0.0.0.0:...->`) for either container.
-- The home network cannot reach Virgil even through a route. On a Linux machine
-  at home, with Tailscale off:
+- The home network cannot reach Virgil even through a route. If you changed the
+  range (`Pool overlaps`, below), use yours in place of `172.31.81.` here. First,
+  on the NAS itself, the request must answer, or the failure further down proves
+  nothing:
+
+  ```bash
+  curl --connect-timeout 5 http://172.31.81.3:8123/livez    # must answer
+  ```
+
+  Then on a Linux machine at home, with Tailscale off:
 
   ```bash
   sudo ip route add 172.31.81.0/24 via <NAS address>
+  ip route get 172.31.81.3                                  # must say: via <NAS address>
   curl --connect-timeout 5 http://172.31.81.3:8123/livez    # must fail
   sudo ip route del 172.31.81.0/24
   ```
 
-  On macOS the route commands are `sudo route -n add 172.31.81.0/24 <NAS address>`
-  and `sudo route -n delete 172.31.81.0/24`. If `curl` prints an answer, stop
-  Virgil: this Docker version does not isolate the network.
+  On macOS the route commands are `sudo route -n add 172.31.81.0/24 <NAS address>`,
+  `route -n get 172.31.81.3` and `sudo route -n delete 172.31.81.0/24`. If the
+  second `curl` prints an answer, stop Virgil: this Docker version does not isolate
+  the network.
 - No other NAS account can read the data. Signed in as an account that is not an
   administrator, try to open `virgil-tailnet` in the Container share over SMB and
   in File Station: both must refuse. If you have no such account, make one for the
   test. `ls -ld /share/Container/virgil-tailnet` as root shows `drwx------` and
   `root`.
+- That account cannot swap the folder for one of its own, whose `compose.yaml`
+  you would then run as root. As that account, try to rename `virgil-tailnet`,
+  over SMB and in File Station: both must refuse. Renaming depends on the share,
+  not on the folder's mode (`ls -ld /share/Container/` shows it). If it works,
+  rename it back and take away the write access to the Container share of every
+  account that is not an administrator.
+- If you created the application in Container Station, it may keep its own copy
+  of `compose.yaml` outside the folder. `docker compose ls --all` prints the path
+  under `CONFIG FILES`. `sudo -u <that account> cat <path>` must say
+  `Permission denied`. If it prints the file, keep secrets out of it: set them in
+  Settings > Server, and leave `VIRGIL_ENCRYPTION_KEY` out.
 - Restart the NAS, wait a few minutes and open the address again.
 - Settings > Data shows the newest backup, and the off-site copy if you use one.
   `/share/Container/virgil-tailnet/backups` has files dated today.
@@ -179,7 +200,7 @@ means Tailscale works and Virgil does not: read `docker logs virgil`.
 
 If the start fails with `Pool overlaps`, another network on the NAS uses
 `172.31.81.0/24`. Pick a free range and change every `172.31.81.` in
-`compose.yaml` and in `serve.json`.
+`compose.yaml` and in `serve.json`, and use the new range in the route check above.
 
 ## API and MCP clients
 
@@ -256,9 +277,25 @@ be removed (step 5) before the new ones can start, since both use the name
    Do not delete the application in Container Station instead: if its data is in
    the application's own folder, it could go too. Do not start it there either.
 6. Copy the `move` directory from the old backup directory to
-   `/share/Container/virgil-tailnet/backups/move`: from another machine for example
-   with `rsync -a` over SSH, on the same NAS with
-   `cp -a <old folder>/backups/move /share/Container/virgil-tailnet/backups/move`.
+   `/share/Container/virgil-tailnet/backups/move`. On the same NAS, as root:
+
+   ```bash
+   cp -a <old folder>/backups/move /share/Container/virgil-tailnet/backups/move
+   ```
+
+   From another machine, an SSH login that is not root cannot write there, so
+   copy into a private folder of that login first:
+
+   ```bash
+   # On the NAS, as root
+   mkdir -m 700 /share/Container/virgil-move
+   chown <SSH user> /share/Container/virgil-move
+   # On the old machine, with sudo if your account may not read the bundle
+   rsync -a <old folder>/backups/move <SSH user>@<NAS address>:/share/Container/virgil-move/
+   # On the NAS, as root
+   cp -a /share/Container/virgil-move/move /share/Container/virgil-tailnet/backups/move
+   rm -r /share/Container/virgil-move
+   ```
 
 **On the NAS**, after step 2 above and before the first start. `IMAGE` is the
 value of Virgil's `image:` line in `compose.yaml`:
@@ -290,9 +327,11 @@ Continue with [3. Start](#3-start) and [4. Check](#4-check), and also check that
 - API and MCP clients work with the new address;
 - the next off-site copy succeeds, if you use them.
 
-**The way back.** The old instance's data and settings are untouched. Remove the
-new containers first, or they start again with the NAS and sync beside the old
-ones:
+Keep the old instance down for a week or two, then remove its data, its
+tunnel and DNS record, and both `move` bundles.
+
+**The way back.** The old instance's data is untouched. Remove the new containers
+first, or they start again with the NAS and sync beside the old ones:
 
 ```bash
 cd /share/Container/virgil-tailnet && docker compose down
@@ -300,18 +339,62 @@ cd /share/Container/virgil-tailnet && docker compose down
 
 If Container Station created the new instance, take its name from
 `docker compose ls --all` and run `docker compose -p <name> down`. Then
-`docker ps -a` on the NAS must list neither `virgil` nor `virgil-tailscale`. Now
-start the old instance: `docker compose up -d` in its folder (with `-p <name>` if
-you used it above).
+`docker ps -a` on the NAS must list neither `virgil` nor `virgil-tailscale`. What
+you entered in the new instance stays in its folder; to take it along, do
+[the steps below](#take-the-new-entries-back) now. Then start the old instance:
+`docker compose up -d` in its folder (with `-p <name>` if you used it above). If
+"Instant updates" was on before the move, turn it on again there, in Settings >
+Integrations. If a sync ran on the new instance, Oura may need to be connected
+again.
 
-What you entered in the new instance stays in its folder. To take it along, make a
-bundle as in [Update](#update) before the `down`, and restore it for the old
-instance as in the [recovery guide](recovery.md#verify-and-restore); the old
-instance then needs the same image version or a newer one. If a sync ran on the
-new instance, Oura may need to be connected again.
+### Take the new entries back
 
-Keep the old instance down for a week or two, then remove its data, its
-tunnel and DNS record, and both `move` bundles.
+This puts the new instance's data in place of the old instance's, which is kept
+aside. Do it only with both stopped. On the NAS, as root, with `IMAGE` set to the
+current `image:` value (if `compose.yaml` sets `VIRGIL_ENCRYPTION_KEY`, pass it as
+in [Update](#update)):
+
+```bash
+cd /share/Container/virgil-tailnet
+docker run --rm --network none -v "$PWD/data:/data" -v "$PWD/backups:/backups" "$IMAGE" \
+  /app/.venv/bin/python scripts/recovery.py create --central /data/virgil-central.db \
+  --destination /backups/way-back --stopped
+```
+
+Copy `way-back` into the old instance's folder. On the same NAS:
+
+```bash
+cp -a backups/way-back <old folder>/way-back
+```
+
+To another machine, through a private folder, as in step 6 of the move:
+
+```bash
+# On the NAS, as root, still in /share/Container/virgil-tailnet
+mkdir -m 700 /share/Container/virgil-move
+cp -a backups/way-back /share/Container/virgil-move/
+chown -R <SSH user> /share/Container/virgil-move
+# On the old machine
+rsync -a <SSH user>@<NAS address>:/share/Container/virgil-move/way-back <old folder>/
+# On the NAS, as root
+rm -r /share/Container/virgil-move
+```
+
+Then on the machine of the old instance, as root, with `IMAGE` set to the same
+value. `data` is its data directory:
+
+```bash
+cd <old folder>
+mv data data-before-way-back
+docker run --rm --network none --user 0:0 -v "$PWD:/virgil" "$IMAGE" \
+  /app/.venv/bin/python scripts/recovery.py restore /virgil/way-back --destination /virgil/data
+chown -R 1000:1000 data
+```
+
+The old instance needs the same image version or a newer one: with the root
+`docker-compose.yml`, run `docker compose pull` there before you start it. Once it
+has run well, delete both `way-back` bundles, which hold the key in the clear, and
+later `data-before-way-back`.
 
 ## Update
 
